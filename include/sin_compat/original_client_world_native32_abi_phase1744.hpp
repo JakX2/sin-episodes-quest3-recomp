@@ -49,6 +49,9 @@ inline constexpr std::uint32_t kSourceNetworkWrapperVA=0x240FCB10u;
 inline constexpr std::size_t kSourceVirtual44Index=0x44u/4u;
 inline constexpr std::size_t kSourceNetworkWrapperIndex=0x94u/4u;
 inline constexpr std::uint32_t kSourceClientClassCreatorVA=0x240FC920u;
+inline constexpr std::uint32_t kSourceGetClientClassVA=0x240FC970u;
+inline constexpr std::size_t kSourceGetClientClassVirtualIndex=2u;
+inline constexpr std::uint32_t kSourceTertiaryClientClassVtableVA=0x2429628Cu;
 inline constexpr std::uint32_t kSourceNetworkWrapperLength=44u;
 inline constexpr std::uint32_t kSourceClientClassCreatorLength=40u;
 inline constexpr std::size_t kBoundedPrimaryEntries=64u;
@@ -80,7 +83,11 @@ struct NativeVtableAnchor final {
 #endif
         primary=Primary().data();
         secondary=Secondary().data();
+#if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+        tertiary=ClientNetworkable().data();
+#else
         tertiary=Unsupported().data();
+#endif
         quaternary=Unsupported().data();
         active=true;
     }
@@ -93,6 +100,13 @@ struct NativeVtableAnchor final {
         testHostNetworkGate_=gate;
     }
 #endif
+#if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+    static void SetTestClassDescriptor(const void* ptr) noexcept {
+        // Only a test-internal source-layout descriptor is allowed here.
+        // No original .data pointer and no retail RecvTable is used.
+        testClassDescriptor_=ptr;
+    }
+#endif
     std::uint8_t* Raw() noexcept {
         return reinterpret_cast<std::uint8_t*>(this);
     }
@@ -102,7 +116,11 @@ struct NativeVtableAnchor final {
     bool SourceShapeVerified() const noexcept {
         return active && primary==Primary().data() &&
                secondary==Secondary().data() &&
+#if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+               tertiary==ClientNetworkable().data() &&
+#else
                tertiary==Unsupported().data() &&
+#endif
                quaternary==Unsupported().data();
     }
 private:
@@ -182,6 +200,22 @@ private:
                testHostNetworkGate_(owner,first,second)?1u:0u;
     }
     inline static TestHostNetworkGate testHostNetworkGate_=nullptr;
+#endif
+#if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+    // Original tertiary CWorld networkable+8 vtable slot+8 resolves
+    // to the full 6B 0x240FC970: MOV EAX,0x242FA3BC; RET.
+    // Instead of returning an invalid old-module VA, this native
+    // fixture returns a verified local six-DWORD ClientClass record
+    // with an explicitly NULL (unimplemented) RecvTable.
+    static void* __fastcall GuardedGetClientClass(
+        void* adjustedThis,void*) noexcept {
+        if(!adjustedThis)return nullptr;
+        auto* const owner=reinterpret_cast<NativeVtableAnchor*>(
+            static_cast<std::uint8_t*>(adjustedThis)-8u);
+        if(!owner->SourceShapeVerified())std::abort();
+        return const_cast<void*>(testClassDescriptor_);
+    }
+    inline static const void* testClassDescriptor_=nullptr;
 #endif
     static void* __fastcall OriginalLeaf44(void* object,void*) noexcept {
         auto* const owner=static_cast<NativeVtableAnchor*>(object);
@@ -265,6 +299,17 @@ private:
         }();
         return table;
     }
+#if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+    static std::array<SourceThunk,kBoundedSecondaryEntries>& ClientNetworkable() noexcept {
+        static std::array<SourceThunk,kBoundedSecondaryEntries> table=[] {
+            std::array<SourceThunk,kBoundedSecondaryEntries> out{};
+            out.fill(&FatalUnimplemented);
+            out[kSourceGetClientClassVirtualIndex]=&GuardedGetClientClass;
+            return out;
+        }();
+        return table;
+    }
+#endif
     static std::array<SourceThunk,kBoundedSecondaryEntries>& Unsupported() noexcept {
         static std::array<SourceThunk,kBoundedSecondaryEntries> table=[] {
             std::array<SourceThunk,kBoundedSecondaryEntries> out{};
