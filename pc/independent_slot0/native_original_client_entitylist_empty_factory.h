@@ -300,9 +300,10 @@ private:
 };
 
 // Actual owner PRIMARY 3 virtuals, with original ABI signatures.
-// Original parent slots0/1 are the ONLY insertion/removal path.
-// These are deliberately fatal until source entity ownership,
-// serial generations and callback graph can be integrated.
+// Original parent slots0/1 are manager OnAddEntity/OnRemoveEntity callbacks,
+// called FROM the separate 106B/176B CBaseEntityList base insertion/removal.
+// The standard client.dll retains fatal guards. The Phase1750-only
+// fixture models this distinction using separate explicit base stages.
 // The primary virtual deleting destructor is also fatal because
 // the owner is retained for the whole engine diagnostic session.
 class Owner final {
