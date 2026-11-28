@@ -557,8 +557,13 @@ public:
             case 3u:return sourceRenderList_.count;
             case 4u:return sourceRenderList_.highwater;
             case 5u:return sourceRenderHandle_;
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+            case 6u:return sin_compat::original_client_renderable_growth_phase1752::
+                           Check(sourceRenderList_)?1u:0u;
+#else
             case 6u:return sin_compat::original_client_renderable_list_phase1751::
                            Check(sourceRenderList_)?1u:0u;
+#endif
             default:return 0xFFFFFFFFu;
         }
     }
@@ -625,7 +630,12 @@ private:
         const auto token=static_cast<std::uint32_t>(
             reinterpret_cast<std::uintptr_t>(renderable));
         const auto inserted=linked::Append(sourceRenderList_,token);
-        if(inserted.status!=linked::Status::Inserted ||
+        if(inserted.status!=
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+           linked::base::Status::Inserted ||
+#else
+           linked::Status::Inserted ||
+#endif
            inserted.index==linked::kInvalid ||
            !linked::Check(sourceRenderList_))
             Refuse("phase1751-render-list-insert-refused");
@@ -666,7 +676,12 @@ private:
             reinterpret_cast<std::uintptr_t>(&fixtureWorld_));
         const auto removed=linked::Remove(
             sourceRenderList_,sourceRenderHandle_,token);
-        if(removed.status!=linked::Status::Removed ||
+        if(removed.status!=
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+           linked::base::Status::Removed ||
+#else
+           linked::Status::Removed ||
+#endif
            !linked::Check(sourceRenderList_))
             Refuse("phase1751-render-list-unlink-refused");
         secondary_.SourceManagerRemoveRenderable(i,sourceRenderHandle_);
