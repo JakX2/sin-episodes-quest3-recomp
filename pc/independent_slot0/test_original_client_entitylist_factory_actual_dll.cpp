@@ -178,6 +178,18 @@ bool invoke_two_void(void* owner,void* fn,void* entity,
     }
     return before==after;
 }
+bool invoke_noarg_ptr(void* owner,void* fn,std::uintptr_t expected) {
+    std::uintptr_t before=0u,after=0u,result=0u;
+    __asm {
+        mov before,esp
+        mov ecx,owner
+        mov eax,fn
+        call eax
+        mov result,eax
+        mov after,esp
+    }
+    return before==after && result==expected;
+}
 bool init_production(const char* path,HMODULE& module,
                      Factory& create,void*& client,
                      void**& clientVtable) {
@@ -383,12 +395,31 @@ int main(int argc,char** argv) {
         auto token=reinterpret_cast<SourceToken>(tokenFn);
         void* const fixtureEntity=token();
         if(!fixtureEntity)return fail(38,"fixture token before native entity binding");
+        // This synthetic entity is now the genuine Phase1744 native
+        // CWorld 1200-byte owner with four module-owned vtables. No
+        // guessed retail entity/vtable methods are published to engine.
+        auto** worldPrimary=*reinterpret_cast<void***>(fixtureEntity);
+        auto* const worldSub=static_cast<std::uint8_t*>(fixtureEntity)+4u;
+        auto** worldSecondary=*reinterpret_cast<void***>(worldSub);
+        if(!worldPrimary || !worldSecondary ||
+           !owned(module,worldPrimary[17u]) ||
+           !owned(module,worldSecondary[0u]) ||
+           !invoke_noarg_ptr(worldSub,worldSecondary[0u],
+                             reinterpret_cast<std::uintptr_t>(fixtureEntity)))
+            return fail(48,"real module-owned native CWorld source ABI and this adjustment");
         constexpr unsigned kIndex=7u;
         constexpr std::uint32_t kFirstHandle=0x01234007u;
         constexpr std::uint32_t kSecondHandle=0x01235007u;
         if(!invoke_two_void(reinterpret_cast<void*>(base),
                             parentSlots[0],fixtureEntity,kFirstHandle))
             return fail(39,"native parent slot0 register RET8 stack balance");
+        // Original CWorld primary virtual +0x44 is dispatched via the
+        // independently compiled client module, not a standalone EXE.
+        if(!invoke_noarg_ptr(fixtureEntity,worldPrimary[17u],
+                             reinterpret_cast<std::uintptr_t>(fixtureEntity)+0x10u) ||
+           static_cast<const std::uint8_t*>(fixtureEntity)[0x24u]!=1u ||
+           read32(fixtureEntity,0x28u)!=0u)
+            return fail(49,"real client.dll CWorld primary virtual +0x44");
         if(read32(reinterpret_cast<void*>(base),
                   api::kOriginalRawOffset+
                   kIndex*api::kOriginalRawStride)!=
