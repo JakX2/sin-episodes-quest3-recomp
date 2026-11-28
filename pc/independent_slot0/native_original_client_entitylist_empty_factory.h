@@ -358,6 +358,11 @@ public:
         return secondary_.Active() && fixtureWorld_.SourceShapeVerified()
             ? static_cast<void*>(&fixtureWorld_):nullptr;
     }
+    sin_compat::original_client_world_native32_abi_phase1744::NativeVtableAnchor*
+    FixtureWorldAddress() noexcept {
+        return secondary_.Active() && fixtureWorld_.SourceShapeVerified()
+            ? &fixtureWorld_ : nullptr;
+    }
     std::uint32_t FixtureHandle() const noexcept {return fixtureEntity_.handle;}
     unsigned FixtureInsertions() const noexcept {return fixtureEntity_.insertions;}
     unsigned FixtureRemovals() const noexcept {return fixtureEntity_.removals;}
