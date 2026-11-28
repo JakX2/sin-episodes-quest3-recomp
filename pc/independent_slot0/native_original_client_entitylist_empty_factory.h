@@ -40,6 +40,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+// Fixture-only host registry. The normal client.dll build NEVER includes
+// or publishes this path, and the original source callback graph remains
+// unsupported for arbitrary retail entities.
+#include "sin_compat/original_client_entity_registry_phase1740.hpp"
+#endif
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error Phase1689 source PE32 native entitylist ABI requires MSVC x86
@@ -93,14 +99,25 @@ public:
         if(index<0 || static_cast<unsigned>(index)>=kMirrorCount)
             return nullptr;
         const void* const value=mirrors_[static_cast<unsigned>(index)].networkable;
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        // The entity is an internally owned test sentinel, NOT C_BaseEntity.
+        return const_cast<void*>(value);
+#else
         if(value)Refuse("VClientEntityList003.nonempty-networkable-unmodeled");
         return nullptr;
+#endif
     }
     virtual void* __thiscall GetClientNetworkableFromHandle(
             std::uint32_t handle) noexcept {
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        return GetClientUnknownFromHandle(handle)
+            ? GetClientNetworkable(static_cast<int>(handle & kOriginalEhandleIndexMask))
+            : nullptr;
+#else
         return GetClientUnknownFromHandle(handle)
             ? RefusePointer("VClientEntityList003.unknown-networkable-unmodeled")
             : nullptr;
+#endif
     }
     virtual void* __thiscall GetClientUnknownFromHandle(
             std::uint32_t handle) noexcept {
@@ -111,37 +128,53 @@ public:
         const auto& record=raw_[index];
         if(record.serial!=(handle>>kOriginalEhandleSerialShift))
             return nullptr;
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        return record.unknown;
+#else
         if(record.unknown)
             Refuse("VClientEntityList003.nonempty-raw-owner-unmodeled");
         return nullptr;
+#endif
     }
     virtual void* __thiscall GetClientEntity(int index) noexcept {
         MustBeActive();
         if(index<0 || static_cast<unsigned>(index)>=kRawCount)
             return nullptr;
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        return raw_[static_cast<unsigned>(index)].unknown;
+#else
         if(raw_[static_cast<unsigned>(index)].unknown)
             Refuse("VClientEntityList003.nonempty-raw-owner-unmodeled");
         return nullptr;
+#endif
     }
     virtual void* __thiscall GetClientEntityFromHandle(
             std::uint32_t handle) noexcept {
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        return GetClientUnknownFromHandle(handle);
+#else
         return GetClientUnknownFromHandle(handle)
             ? RefusePointer("VClientEntityList003.unknown-entity-unmodeled")
             : nullptr;
+#endif
     }
     virtual int __thiscall NumberOfEntities(
             bool include_secondary) noexcept {
         MustBeActive();
+#if !defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         if(networked_!=0 || flagged_!=0)
             Refuse("VClientEntityList003.nonempty-count-unmodeled");
+#endif
         // Source special case for include_secondary==1; both
         // terms remain zero because registration is unimplemented.
         return networked_+(include_secondary?flagged_:0);
     }
     virtual int __thiscall GetHighestEntityIndex() noexcept {
         MustBeActive();
+#if !defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         if(highest_!=-1)
             Refuse("VClientEntityList003.nonempty-highwater-unmodeled");
+#endif
         return highest_;
     }
     virtual void __thiscall SetMaxEntities(int value) noexcept {
@@ -157,6 +190,30 @@ public:
         MustBeActive();
         return max_entities_;
     }
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+    // Fixture-only one-source-entity mirror. Source-visible Secondary offsets
+    // and its nine virtual signatures are identical in both builds.
+    void FixtureInsert(unsigned index,void* token) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !token ||
+           mirrors_[index].networkable)Refuse("fixture-insert-invalid");
+        mirrors_[index].networkable=token;
+        ++networked_;
+        if(static_cast<int>(index)>highest_)
+            highest_=static_cast<int>(index);
+    }
+    void FixtureRemove(unsigned index,void* token) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !token ||
+           mirrors_[index].networkable!=token || networked_<=0)
+            Refuse("fixture-remove-invalid");
+        mirrors_[index].networkable=nullptr;
+        --networked_;
+        // The fixture only owns one in-flight entity, so after removal
+        // there can be no remaining high-water slot.
+        if(networked_==0)highest_=-1;
+    }
+#endif
     void BindEmpty() noexcept {
         mirrors_.fill(MirrorRecord{});
         networked_=flagged_=0;
@@ -204,12 +261,58 @@ public:
         secondary_(raw_.data(),refuse),refuse_(refuse) {}
 
     virtual void __thiscall RegisterEntity(
-        void*,std::uint32_t) noexcept {
+        void* entity,std::uint32_t packedHandle) noexcept {
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        namespace registry=sin_compat::original_client_entity_registry_phase1740;
+        const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
+        const auto serial=packedHandle>>kOriginalEhandleSerialShift;
+        if(!secondary_.Active() || entity!=&fixtureEntity_ ||
+           fixtureEntity_.handle!=kInvalidEhandle ||
+           packedHandle==kInvalidEhandle || index>=kNetworkedLiveLimit ||
+           serial>registry::kSerialMask || raw_[index].unknown)
+            Refuse("fixture-register-untrusted-or-occupied");
+        const auto outcome=registry::AddNetworkable(
+            fixtureRegistry_,index,static_cast<std::uint32_t>(
+                reinterpret_cast<std::uintptr_t>(entity)),
+            static_cast<std::int32_t>(serial));
+        if(outcome.status!=registry::Status::AddedInertEntity ||
+           outcome.sourceHandleBits!=packedHandle)
+            Refuse("fixture-register-host-registry-rejected");
+        raw_[index].unknown=entity;
+        raw_[index].serial=serial;
+        secondary_.FixtureInsert(index,entity);
+        fixtureEntity_.handle=packedHandle;
+        ++fixtureEntity_.insertions;
+#else
+        (void)entity;(void)packedHandle;
         Refuse("CClientEntityList.primary-register-unsupported");
+#endif
     }
     virtual void __thiscall UnregisterEntity(
-        void*,std::uint32_t) noexcept {
+        void* entity,std::uint32_t packedHandle) noexcept {
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        namespace registry=sin_compat::original_client_entity_registry_phase1740;
+        const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
+        if(!secondary_.Active() || entity!=&fixtureEntity_ ||
+           index>=kNetworkedLiveLimit ||
+           fixtureEntity_.handle!=packedHandle ||
+           raw_[index].unknown!=entity ||
+           registry::Lookup(fixtureRegistry_,packedHandle)!=
+                static_cast<std::uint32_t>(
+                    reinterpret_cast<std::uintptr_t>(entity)))
+            Refuse("fixture-unregister-not-current-owned-entity");
+        const auto removed=registry::Remove(fixtureRegistry_,packedHandle);
+        if(removed.status!=registry::Status::RemovedInertEntity)
+            Refuse("fixture-unregister-host-registry-rejected");
+        secondary_.FixtureRemove(index,entity);
+        raw_[index].unknown=nullptr;
+        raw_[index].serial=fixtureRegistry_.slots[index].serial;
+        fixtureEntity_.handle=kInvalidEhandle;
+        ++fixtureEntity_.removals;
+#else
+        (void)entity;(void)packedHandle;
         Refuse("CClientEntityList.primary-unregister-unsupported");
+#endif
     }
     virtual ~Owner() noexcept {
         Refuse("CClientEntityList.primary-destructor-unsupported");
@@ -231,12 +334,31 @@ public:
             slot.intrusive_prev=&slot;
         }
         secondary_.BindEmpty();
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+        namespace registry=sin_compat::original_client_entity_registry_phase1740;
+        fixtureRegistry_=registry::HostOwnedRegistry{};
+        const auto zeroSeed=[](std::size_t,void*) noexcept -> std::uint32_t {
+            return 0u; // explicit host-only seed, never original RNG
+        };
+        if(registry::Init(fixtureRegistry_,zeroSeed).status!=
+           registry::Status::InitializedInertRegistry)
+            Refuse("fixture-init-host-registry-rejected");
+        fixtureEntity_=FixtureEntity{};
+#endif
         return &secondary_;
     }
     void Revoke() noexcept {secondary_.Revoke();}
     Secondary* Interface() noexcept {return &secondary_;}
     bool Active() const noexcept {return secondary_.Active();}
     void* RawAddress() noexcept {return raw_.data();}
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+    void* FixtureEntityAddress() noexcept {
+        return secondary_.Active()?static_cast<void*>(&fixtureEntity_):nullptr;
+    }
+    std::uint32_t FixtureHandle() const noexcept {return fixtureEntity_.handle;}
+    unsigned FixtureInsertions() const noexcept {return fixtureEntity_.insertions;}
+    unsigned FixtureRemovals() const noexcept {return fixtureEntity_.removals;}
+#endif
 
 private:
     [[noreturn]] void Refuse(const char* label) noexcept {
@@ -251,5 +373,16 @@ private:
     std::array<std::uint32_t,4> original_gap_{};
     Secondary secondary_;
     RefuseCallback refuse_=nullptr;
+#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+    struct FixtureEntity final {
+        std::uint32_t handle=kInvalidEhandle;
+        unsigned insertions=0u;
+        unsigned removals=0u;
+    } fixtureEntity_{};
+    // Host-only metadata AFTER all retail source-visible parent and
+    // secondary fields. No live engine pointers enter this registry.
+    sin_compat::original_client_entity_registry_phase1740::HostOwnedRegistry
+        fixtureRegistry_{};
+#endif
 };
 } // namespace sin_independent::native_original_client_entitylist_factory
