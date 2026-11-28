@@ -22,6 +22,11 @@ inline constexpr std::uint32_t kSourceSecondaryVtableVA=0x242962C4u;
 inline constexpr std::uint32_t kSourceTertiaryVtableVA=0x2429628Cu;
 inline constexpr std::uint32_t kSourceQuaternaryVtableVA=0x24296274u;
 inline constexpr std::uint32_t kSourceVirtual44VA=0x24054E80u;
+inline constexpr std::uint32_t kSourceSetRefEHandleVA=0x240C46B0u;
+inline constexpr std::uint32_t kSourceGetRefEHandleVA=0x240C46C0u;
+inline constexpr std::size_t kSourceSetRefVtableIndex=1u;
+inline constexpr std::size_t kSourceGetRefVtableIndex=2u;
+inline constexpr std::size_t kSourceRefEHandleField=0xB4u;
 inline constexpr std::uint32_t kSourceThisMinus4VA=0x24054EC0u;
 inline constexpr std::uint32_t kSourceNetworkWrapperVA=0x240FCB10u;
 inline constexpr std::size_t kSourceVirtual44Index=0x44u/4u;
@@ -69,6 +74,29 @@ private:
         // immediately rather than guessing stack cleanup/return values.
         std::abort();
     }
+#if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
+    // Original PE32 client.dll at 0x240C46B0 is EXACTLY 15 bytes:
+    // MOV EAX,[ESP+4]; MOV EDX,[EAX]; MOV [ECX+0xB4],EDX; RET4.
+    // __fastcall(ECX=this,EDX=unused,stack=pointer) is binary-compatible
+    // with an original MSVC x86 __thiscall single-pointer argument.
+    static void __fastcall OriginalSetRefEHandle(
+        void* object,void*,const std::uint32_t* handle) noexcept {
+        auto* const owner=static_cast<NativeVtableAnchor*>(object);
+        if(!owner || !owner->SourceShapeVerified() || !handle)std::abort();
+        std::uint32_t sourceBits=0u;
+        std::memcpy(&sourceBits,handle,sizeof(sourceBits));
+        std::memcpy(owner->Raw()+kSourceRefEHandleField,
+                    &sourceBits,sizeof(sourceBits));
+    }
+    // Complete original 7-byte getter 0x240C46C0:
+    // LEA EAX,[ECX+0xB4]; RET, no stack arguments.
+    static void* __fastcall OriginalGetRefEHandle(
+        void* object,void*) noexcept {
+        auto* const owner=static_cast<NativeVtableAnchor*>(object);
+        if(!owner || !owner->SourceShapeVerified())std::abort();
+        return owner->Raw()+kSourceRefEHandleField;
+    }
+#endif
     static void* __fastcall OriginalLeaf44(void* object,void*) noexcept {
         auto* const owner=static_cast<NativeVtableAnchor*>(object);
         if(!owner || !owner->SourceShapeVerified())std::abort();
@@ -91,6 +119,19 @@ private:
         static std::array<SourceThunk,kBoundedPrimaryEntries> table=[] {
             std::array<SourceThunk,kBoundedPrimaryEntries> out{};
             out.fill(&FatalUnimplemented);
+#if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
+            // The original SetRefEHandle has ONE pushed argument and
+            // RET4, unlike a no-arg generic SourceThunk. Store only
+            // the 32-bit function-pointer bits, NEVER call it through
+            // the generic table type; callers dispatch __thiscall RET4.
+            using SetRefThunk=void (__fastcall*)(
+                void*,void*,const std::uint32_t*) noexcept;
+            static_assert(sizeof(SetRefThunk)==sizeof(SourceThunk));
+            SetRefThunk setter=&OriginalSetRefEHandle;
+            std::memcpy(&out[kSourceSetRefVtableIndex],
+                        &setter,sizeof(setter));
+            out[kSourceGetRefVtableIndex]=&OriginalGetRefEHandle;
+#endif
             out[kSourceVirtual44Index]=&OriginalLeaf44;
             // Source virtual+0x94 -> 0x240FCB10 invokes the *engine*
             // network initializer. It remains FATAL in this fixture.
