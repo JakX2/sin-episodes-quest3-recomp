@@ -438,6 +438,12 @@ int main(int argc,char** argv) {
                             parentSlots[1],fixtureEntity,kSecondHandle) ||
            !invoke_one(secondary,slots[0],kIndex,0u))
             return fail(44,"native slot reuse and stale serial isolation");
+        // Even in the synthetic-only live build, an arbitrary entity
+        // pointer presented to the real parent vtable must terminate.
+        // This child process sends the untrusted g_predict pointer and
+        // verifies the same fail-closed diagnostic exit used by retail.
+        if(!check_guard_in_child(argv[1]))
+            return fail(47,"fixture accepted untrusted entity pointer");
         if(!invoke_void(client,clientVtable[1]) ||
            create(api::kInterfaceName,nullptr) ||
            token()!=nullptr)
