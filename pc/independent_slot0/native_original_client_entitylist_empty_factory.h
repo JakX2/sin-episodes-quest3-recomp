@@ -505,6 +505,44 @@ public:
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
     // Test-only introspection of source 16-bit linked-list geometry.
     // These are HOST state values, not real commercial engine pointers.
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+    bool FixtureSourceGrowthProbe() noexcept {
+        namespace g=sin_compat::original_client_renderable_growth_phase1752;
+        if(!Active() || sourceStage_!=SourceManagerStage::Empty ||
+           sourceRenderHandle_!=g::kInvalid ||
+           sourceRenderList_.capacity!=4u ||
+           sourceRenderList_.count!=0u ||
+           sourceRenderList_.highwater!=1u ||
+           sourceRenderList_.free!=0u ||
+           !g::Check(sourceRenderList_))return false;
+        // Real source 116B growth: first 0->4 already occurred during
+        // manager OnAdd. Reusing the original free slot0 does not grow.
+        // Allocate eight host-only renderable tokens to force 4->8
+        // through genuine host new(nothrow) & preserve 8B node contents.
+        std::uint16_t ids[8]{};
+        for(std::uint32_t i=0u;i<8u;++i) {
+            const auto v=g::Append(sourceRenderList_,0x0F001000u+i);
+            if(v.status!=g::base::Status::Inserted)return false;
+            ids[i]=v.index;
+            if(!g::Check(sourceRenderList_))return false;
+        }
+        if(sourceRenderList_.capacity!=8u ||
+           sourceRenderList_.count!=8u ||
+           sourceRenderList_.highwater!=8u)return false;
+        for(std::uint32_t i=0u;i<8u;++i) {
+            if(g::Remove(sourceRenderList_,ids[i],0x0F001000u+i).status!=
+               g::base::Status::Removed ||
+               !g::Check(sourceRenderList_))return false;
+        }
+        return sourceRenderList_.capacity==8u &&
+               sourceRenderList_.count==0u &&
+               sourceRenderList_.highwater==8u &&
+               sourceRenderList_.head==g::kInvalid &&
+               sourceRenderList_.tail==g::kInvalid &&
+               sourceRenderList_.free==ids[7u] &&
+               g::Check(sourceRenderList_);
+    }
+#endif
     std::uint32_t FixtureRenderListField(std::uint32_t index) const noexcept {
         switch(index) {
             case 0u:return sourceRenderList_.head;
