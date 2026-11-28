@@ -48,6 +48,9 @@ inline constexpr std::uint32_t kSourceThisMinus4VA=0x24054EC0u;
 inline constexpr std::uint32_t kSourceNetworkWrapperVA=0x240FCB10u;
 inline constexpr std::size_t kSourceVirtual44Index=0x44u/4u;
 inline constexpr std::size_t kSourceNetworkWrapperIndex=0x94u/4u;
+inline constexpr std::uint32_t kSourceClientClassCreatorVA=0x240FC920u;
+inline constexpr std::uint32_t kSourceNetworkWrapperLength=44u;
+inline constexpr std::uint32_t kSourceClientClassCreatorLength=40u;
 inline constexpr std::size_t kBoundedPrimaryEntries=64u;
 inline constexpr std::size_t kBoundedSecondaryEntries=32u;
 using SourceThunk=void*(__fastcall*)(void*,void*) noexcept;
@@ -82,6 +85,14 @@ struct NativeVtableAnchor final {
         active=true;
     }
     void Revoke() noexcept {active=false;}
+#if defined(SIN_SOURCE_CLIENT_CLASS_CREATOR_PHASE1753)
+    using TestHostNetworkGate=bool(*)(void*,std::uint32_t,std::uint32_t) noexcept;
+    // One test-owned CWorld singleton per isolated DLL process.
+    // These callbacks are NEVER exposed in ordinary client.dll.
+    static void SetTestHostNetworkGate(TestHostNetworkGate gate) noexcept {
+        testHostNetworkGate_=gate;
+    }
+#endif
     std::uint8_t* Raw() noexcept {
         return reinterpret_cast<std::uint8_t*>(this);
     }
@@ -150,6 +161,28 @@ private:
         return nullptr;
     }
 #endif
+#if defined(SIN_SOURCE_CLIENT_CLASS_CREATOR_PHASE1753)
+    // 0x240FCB10: original 44B CWorld network wrapper, called through
+    // primary source virtual byte+0x94 with two stack DWORD arguments.
+    // It first clears owner+0x480, invokes two global-zero source leaves,
+    // then calls original 75B 0x240C8FE0 initializer.
+    //
+    // This guarded fixture reproduces its initial write and *ABI*, but
+    // deliberately substitutes a caller-controlled HOST status gate for
+    // the still-UNPORTED retail 75B engine initializer. Returning TRUE
+    // here only acknowledges a synthetic callback, NEVER a game entity.
+    // Signature: ECX=world, EDX=unused, stack first/second, callee RET8.
+    static std::uint32_t __fastcall GuardedWorldNetworkWrapper(
+        void* object,void*,std::uint32_t first,std::uint32_t second) noexcept {
+        auto* const owner=static_cast<NativeVtableAnchor*>(object);
+        if(!owner || !owner->SourceShapeVerified())std::abort();
+        const std::uint32_t zero=0u;
+        std::memcpy(owner->Raw()+0x480u,&zero,sizeof(zero));
+        return testHostNetworkGate_ &&
+               testHostNetworkGate_(owner,first,second)?1u:0u;
+    }
+    inline static TestHostNetworkGate testHostNetworkGate_=nullptr;
+#endif
     static void* __fastcall OriginalLeaf44(void* object,void*) noexcept {
         auto* const owner=static_cast<NativeVtableAnchor*>(object);
         if(!owner || !owner->SourceShapeVerified())std::abort();
@@ -200,8 +233,21 @@ private:
             out[kSourceRenderableFlagsIndex]=&SourceReturnZero;
 #endif
             out[kSourceVirtual44Index]=&OriginalLeaf44;
-            // Source virtual+0x94 -> 0x240FCB10 invokes the *engine*
-            // network initializer. It remains FATAL in this fixture.
+#if defined(SIN_SOURCE_CLIENT_CLASS_CREATOR_PHASE1753)
+            // Install the exact original *call-site ABI* for virtual
+            // +0x94 with two stack DWORD arguments. The real source
+            // engine-calling initializer stays blocked behind an
+            // explicit host-only gate. Do not call via SourceThunk.
+            using NetworkThunk=std::uint32_t(__fastcall*)(
+                void*,void*,std::uint32_t,std::uint32_t) noexcept;
+            static_assert(sizeof(NetworkThunk)==sizeof(SourceThunk));
+            NetworkThunk network=&GuardedWorldNetworkWrapper;
+            std::memcpy(&out[kSourceNetworkWrapperIndex],
+                        &network,sizeof(network));
+#else
+            // Source virtual+0x94 invokes the real engine initializer.
+            // Production and older fixture variants keep it FATAL.
+#endif
             return out;
         }();
         return table;
