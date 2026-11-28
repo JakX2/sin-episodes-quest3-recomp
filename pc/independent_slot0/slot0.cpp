@@ -2310,6 +2310,22 @@ extern "C" __declspec(dllexport) void* __cdecl CreateInterface(
     return result;
 }
 
+// Phase1746: this export exists only in a SEPARATELY BUILT fixture-only
+// client module. It never appears in the standard independent client.dll.
+// Return the ONE trusted test sentinel only after the normal owner/session
+// factory gates and real PE32 VClientEntityList003 BindEmpty path succeeded.
+// No arbitrary user pointers, retail entities or original DLL calls.
+#if defined(SIN_ROLE_client) && defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+extern "C" __declspec(dllexport)
+void* __cdecl SiNTestGetNativeEntityTokenPhase1746() noexcept {
+    if(!g_entityListReady || !g_entityListOwner ||
+       !g_entityListOwner->Active() ||
+       !clientEntityListFactoryProbeEnabled())
+        return nullptr;
+    return g_entityListOwner->FixtureEntityAddress();
+}
+#endif
+
 // The following exports only exist in the SEPARATE synthetic test DLL.
 // They never appear in the independently distributed client.dll.
 #if defined(SIN_ROLE_client) && defined(SIN_SYNTHETIC_SLOT33_OWNED)
