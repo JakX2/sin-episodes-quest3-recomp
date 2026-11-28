@@ -1,0 +1,36 @@
+name: SiN Phase1744 original CWorld native MSVC x86 ABI fixture
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-world-native32-vtable-phase1744.yml'
+      - 'include/sin_compat/original_client_world_native32_abi_phase1744.hpp'
+      - 'tests/test_original_client_world_native32_abi_phase1744.cpp'
+      - 'research/tools/audit_sin_original_client_world_native32_abi_phase1744.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check CWorld source ABI fingerprint mutation refusals
+        run: python3 research/tools/audit_sin_original_client_world_native32_abi_phase1744.py --self-test
+  native32-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Compile strict native 32-bit CWorld source vtable ABI fixture
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_world_native32_abi_phase1744.cpp /Fe:sin-phase1744-native-world.exe
+          sin-phase1744-native-world.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1744-win32-cworld-native-abi-fixture
+          path: sin-phase1744-native-world.exe
+          if-no-files-found: error
+          retention-days: 7
