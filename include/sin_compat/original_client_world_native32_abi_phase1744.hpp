@@ -60,6 +60,15 @@ struct NativeVtableAnchor final {
     NativeVtableAnchor() noexcept { Bind(); }
     void Bind() noexcept {
         std::memset(fields.data(),0,fields.size());
+#if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
+        // Original 573B CWorld ctor at 0x240CCE8B sets EDI=-1
+        // then MOV [ESI+0xB4],EDI at 0x240CCE8E. The fixture must
+        // begin with this native invalid handle, NOT allocator zero.
+        const std::uint32_t originalInvalidHandle=0xFFFFFFFFu;
+        std::memcpy(reinterpret_cast<std::uint8_t*>(this)+
+                    kSourceRefEHandleField,&originalInvalidHandle,
+                    sizeof(originalInvalidHandle));
+#endif
         primary=Primary().data();
         secondary=Secondary().data();
         tertiary=Unsupported().data();
