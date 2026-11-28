@@ -9,6 +9,9 @@
 #include <windows.h>
 #include "server_console_object_abi.h"
 #include "native_original_client_entitylist_empty_factory.h"
+#if defined(SIN_PHASE1747_TEST_SPATIAL)
+#include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
+#endif
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -56,6 +59,12 @@ struct FakeCvar {
     ca::Variable* predict=nullptr;
 };
 FakeCvar g_cvar{};
+#if defined(SIN_PHASE1747_TEST_SPATIAL)
+namespace source_spatial=
+    sin_compat::original_client_world_native32_spatial_phase1745;
+source_spatial::FixturePartition g_fixtureSpatial{nullptr};
+bool g_fixtureSpatialEnabled=false;
+#endif
 ca::Variable g_predict{};
 std::uint32_t g_ignoredFactory=0u;
 unsigned g_factoryCalls=0u;
@@ -68,6 +77,11 @@ void* __cdecl appFactory(const char* name,int* status) {
     ++g_factoryCalls;
     if(name && std::strcmp(name,"VEngineCvar002")==0)
         return &g_cvar;
+#if defined(SIN_PHASE1747_TEST_SPATIAL)
+    if(g_fixtureSpatialEnabled && name &&
+       std::strcmp(name,"SpatialPartition001")==0)
+        return &g_fixtureSpatial;
+#endif
     return &g_ignoredFactory;
 }
 void* __cdecl physicsFactory(const char*,int*) {
@@ -291,6 +305,10 @@ int main(int argc,char** argv) {
        !env("SIN_INDEPENDENT_CLIENT_PREDICTION_CVAR_REGISTER_PROBE","0") ||
        !env("SIN_INDEPENDENT_CLIENT_SOUND_PROBE","0"))
         return fail(4,"cannot reset inherited session flags");
+#if defined(SIN_PHASE1747_TEST_SPATIAL)
+    if(argc==3 && std::strcmp(argv[2],"--fixture-spatial-phase1747")==0)
+        g_fixtureSpatialEnabled=true;
+#endif
     HMODULE module=nullptr;
     Factory create=nullptr;
     void* client=nullptr;
@@ -386,7 +404,15 @@ int main(int argc,char** argv) {
     // The ordinary client.dll stays EMPTY-only/fatal on all primary
     // register/remove calls. Only this fixture-only DLL contains a
     // trusted locally owned sentinel and host-side serial registry.
-    if(argc==3 && std::strcmp(argv[2],"--fixture-live-phase1746")==0) {
+    const bool phase1746Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1747_TEST_SPATIAL)
+    const bool phase1747Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-spatial-phase1747")==0;
+#else
+    const bool phase1747Fixture=false;
+#endif
+    if(phase1746Fixture || phase1747Fixture) {
         using SourceToken=void*(__cdecl *)() noexcept;
         const auto tokenFn=GetProcAddress(
             module,"SiNTestGetNativeEntityTokenPhase1746");
@@ -407,6 +433,32 @@ int main(int argc,char** argv) {
            !invoke_noarg_ptr(worldSub,worldSecondary[0u],
                              reinterpret_cast<std::uintptr_t>(fixtureEntity)))
             return fail(48,"real module-owned native CWorld source ABI and this adjustment");
+#if defined(SIN_PHASE1747_TEST_SPATIAL)
+        if(phase1747Fixture) {
+            // g_fixtureSpatial came from the ACTUAL 13th VClient011
+            // appFactory request. The test only now binds its trusted
+            // owner, after client.dll exposed the independent CWorld.
+            g_fixtureSpatial.SetExpectedOwner(fixtureEntity);
+            using RoundTrip=std::uint32_t(__cdecl *)() noexcept;
+            const auto api=GetProcAddress(
+                module,"SiNTestRunSpatialFactoryRoundTripPhase1747");
+            if(!api || !owned(module,reinterpret_cast<const void*>(api)))
+                return fail(50,"source spatial host handoff export missing");
+            auto run=reinterpret_cast<RoundTrip>(api);
+            const auto result=run();
+            if(result!=0x137u || g_fixtureSpatial.Created()!=1u ||
+               g_fixtureSpatial.Destroyed()!=1u ||
+               g_fixtureSpatial.LastDestroyed()!=0x137u ||
+               run()!=0u)
+                return fail(51,"real engineFactory spatial native roundtrip not one-shot");
+            std::uint16_t observed=0u;
+            std::memcpy(&observed,
+                static_cast<const std::uint8_t*>(fixtureEntity)+0x192u,
+                sizeof(observed));
+            if(observed!=source_spatial::kInvalid)
+                return fail(52,"CWorld original spatial handle must return to FFFF");
+        }
+#endif
         constexpr unsigned kIndex=7u;
         constexpr std::uint32_t kFirstHandle=0x01234007u;
         constexpr std::uint32_t kSecondHandle=0x01235007u;
@@ -479,7 +531,15 @@ int main(int argc,char** argv) {
            create(api::kInterfaceName,nullptr) ||
            token()!=nullptr)
             return fail(45,"fixture owner must revoke on original client shutdown");
-        std::puts("PASS Phase1746 actual loaded PE32 fixture-only client DLL: "
+        std::puts(phase1747Fixture?
+                  "PASS Phase1747 actual loaded PE32 client DLL: "
+                  "VClient011 21-name original factory route, captured "
+                  "host SpatialPartition001 from appFactory, real "
+                  "CWorld owner+0x16C source getter, cross-DLL native "
+                  "MSVC virtual +4/+8 create/destroy, 16-bit FFFF "
+                  "lifecycle, entity registration, native vtable "
+                  "dispatch and shutdown; retail engine BLOCKED" :
+                  "PASS Phase1746 actual loaded PE32 fixture-only client DLL: "
                   "CreateInterface VClient011/EntityList003, original 21 "
                   "engine factory queries, real primary virtual RET8 "
                   "registration/removal, all nine native secondary slots, "
@@ -528,8 +588,9 @@ int main(int argc,char** argv) {
        create("ClientLeafSystem001",nullptr) ||
        create("VClientEntityList004",nullptr))
         return fail(31,"cannot invent next unimplemented factories");
-    if(GetProcAddress(module,"SiNTestGetNativeEntityTokenPhase1746"))
-        return fail(46,"production client.dll accidentally exports fixture token");
+    if(GetProcAddress(module,"SiNTestGetNativeEntityTokenPhase1746") ||
+       GetProcAddress(module,"SiNTestRunSpatialFactoryRoundTripPhase1747"))
+        return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
     if(!invoke_void(client,clientVtable[1]) ||
