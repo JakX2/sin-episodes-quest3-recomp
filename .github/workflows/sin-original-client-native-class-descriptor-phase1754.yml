@@ -1,0 +1,65 @@
+name: SiN Phase1754 native 24B CWorld ClientClass descriptor and GetClientClass
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-native-class-descriptor-phase1754.yml'
+      - 'include/sin_compat/original_client_world_native32_abi_phase1744.hpp'
+      - 'pc/independent_slot0/native_original_client_class_descriptor_phase1754.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'research/tools/audit_sin_original_client_class_descriptor_phase1754.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm 24B descriptor and 6B GetClientClass original SHA mutation refusal
+        run: python3 research/tools/audit_sin_original_client_class_descriptor_phase1754.py --self-test
+  native-win32-loaded-client:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure retail-safe client.dll and separate native 24B ClientClass fixture
+        run: cmake -S pc/independent_slot0 -B build-phase1754 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original diagnostic, native ClientClass callback and 24B descriptor fixtures
+        run: |
+          cmake --build build-phase1754 --config Release --target sin_original_client_entitylist_factory_actual_dll_test sin_original_client_class_phase1753_creator_test sin_original_client_class_phase1754_descriptor_test --parallel
+      - name: Run actual Win32 LoadLibrary source ClientClass descriptor/networkable getter tests
+        run: |
+          ctest --test-dir build-phase1754 -C Release --output-on-failure -R "^independent_client_(entitylist_factory_actual_dll|class_creator_phase1753_actual_dll|class_descriptor_phase1754_actual_dll)_native$"
+      - name: Check standalone and fixture-only native PE32 original-byte isolation
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1754')
+          files=[
+            root/'bin/Release/client.dll',
+            root/'fixture-only/Release/client_class_creator_fixture_phase1753.dll',
+            root/'fixture-only/Release/client_class_descriptor_fixture_phase1754.dll',
+          ]
+          for f in files:
+              assert f.exists(),f
+              b=f.read_bytes()
+              assert b[:2]==b'MZ'
+              pe,=struct.unpack_from('<I',b,0x3c)
+              assert b[pe:pe+4]==bytes((80,69,0,0))
+              assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+              assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+              assert b'sin_original_client.dll' not in b.lower()
+              print('PASS independent MSVC PE32 module, nonforwarding:',f)
+          assert len({f.resolve() for f in files})==3
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1754-win32-native-clientclass-descriptor-fixture-NOT-PLAYABLE
+          path: |
+            build-phase1754/fixture-only/Release/client_class_descriptor_fixture_phase1754.dll
+            build-phase1754/Release/sin_original_client_class_phase1754_descriptor_test.exe
+          if-no-files-found: error
+          retention-days: 7

@@ -9,6 +9,9 @@
 #include <windows.h>
 #include "server_console_object_abi.h"
 #include "native_original_client_entitylist_empty_factory.h"
+#if defined(SIN_PHASE1754_TEST_DESCRIPTOR)
+#include "native_original_client_class_descriptor_phase1754.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -328,7 +331,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-manager-phase1750")==0 ||
         std::strcmp(argv[2],"--fixture-render-list-phase1751")==0 ||
         std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0 ||
-        std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0))
+        std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0 ||
+        std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -428,9 +432,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1754_TEST_DESCRIPTOR)
+    const bool phase1754Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0;
+#else
+    const bool phase1754Fixture=false;
+#endif
 #if defined(SIN_PHASE1753_TEST_CREATOR)
-    const bool phase1753Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0;
+    const bool phase1753Fixture=phase1754Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0);
 #else
     const bool phase1753Fixture=false;
 #endif
@@ -624,6 +635,46 @@ int main(int argc,char** argv) {
                    !owned(module,worldPrimary[0x94u/4u]))
                     return fail(80,"native source ClientClass callback in actual PE32 DLL");
                 const auto createWorld=reinterpret_cast<Creator>(pCreate);
+                Creator selectedCreateWorld=createWorld;
+#if defined(SIN_PHASE1754_TEST_DESCRIPTOR)
+                if(phase1754Fixture) {
+                    namespace desc=
+                        sin_independent::native_original_client_class_descriptor_phase1754;
+                    using DescGetter=const desc::ClientClassRecord*(__cdecl *)() noexcept;
+                    const auto pDescriptor=GetProcAddress(
+                        module,"SiNTestGetClientClassDescriptorPhase1754");
+                    if(!pDescriptor ||
+                       !owned(module,reinterpret_cast<const void*>(pDescriptor)))
+                        return fail(86,"source ClientClass descriptor getter export missing");
+                    auto getter=reinterpret_cast<DescGetter>(pDescriptor);
+                    const auto* const record=getter();
+                    if(!record || getter()!=record ||
+                       !owned(module,record) ||
+                       !record->create ||
+                       !owned(module,reinterpret_cast<const void*>(record->create)) ||
+                       record->create!=createWorld ||
+                       record->createEvent!=nullptr ||
+                       !record->networkName ||
+                       !owned(module,record->networkName) ||
+                       std::strcmp(record->networkName,"CWorld")!=0 ||
+                       record->recvTable!=nullptr ||
+                       record->next!=nullptr || record->classId!=0 ||
+                       sizeof(*record)!=24u)
+                        return fail(87,"authentic 24B CWorld ClientClass fields or safe null RecvTable");
+                    // Source CWorld IClientNetworkable lives at
+                    // owner+8, and tertiary vfptr+8 is the exact
+                    // original 6B 0x240FC970 GetClientClass getter.
+                    auto* const networkable=
+                        static_cast<std::uint8_t*>(fixtureEntity)+8u;
+                    auto** third=*reinterpret_cast<void***>(networkable);
+                    if(!third || !owned(module,third) ||
+                       !owned(module,third[2u]) ||
+                       !invoke_noarg_ptr(networkable,third[2u],
+                           reinterpret_cast<std::uintptr_t>(record)))
+                        return fail(88,"source CWorld+8 networkable GetClientClass native RET0");
+                    selectedCreateWorld=record->create;
+                }
+#endif
                 const auto setGate=reinterpret_cast<SetGate>(pGate);
                 const auto read=reinterpret_cast<Read>(pRead);
                 if(read(0u)!=0u || read(5u)!=0u)
@@ -641,7 +692,7 @@ int main(int argc,char** argv) {
                    read32(fixtureEntity,0x480u)!=0u)
                     return fail(82,"original 44B network wrapper prelude and strict refusal");
                 if(setGate(1u)!=1u ||
-                   createWorld(index,serial)!=
+                   selectedCreateWorld(index,serial)!=
                        static_cast<std::uint8_t*>(fixtureEntity)+8u ||
                    read(0u)!=2u || read(5u)!=1u)
                     return fail(83,"host-allowed only source ClientClass +8 return");
@@ -650,7 +701,7 @@ int main(int argc,char** argv) {
                    read(0u)!=3u)
                     return fail(84,"original vtable+0x94 two-arg RET8 ABI stack balance");
                 if(setGate(0u)!=1u || setGate(2u)!=0u ||
-                   createWorld(index,serial)!=nullptr ||
+                   selectedCreateWorld(index,serial)!=nullptr ||
                    read(0u)!=4u || read(5u)!=0u)
                     return fail(85,"original creator host gate revocation");
             }
@@ -811,7 +862,15 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1753Fixture?
+            std::puts(phase1754Fixture?
+                      "PASS Phase1754 actual loaded PE32 client.dll: "
+                      "original six-DWORD ClientClass descriptor offsets "
+                      "and 24B ABI, source CWorld network class name, "
+                      "native CDECL creator pointer to 40B source route, "
+                      "source +0x94 MSVC RET8 world wrapper, zero event/next "
+                      "and ID; true receive table deliberately NULL and "
+                      "retail registration BLOCKED" :
+                      phase1753Fixture?
                       "PASS Phase1753 loaded PE32 client.dll: complete "
                       "source 40B ClientClass native cdecl creator calls "
                       "real CWorld primary+0x94 two-arg MSVC x86 RET8 "
@@ -1015,7 +1074,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestRunRenderGrowthProbePhase1752") ||
        GetProcAddress(module,"SiNTestCallWorldClientClassCreatorPhase1753") ||
        GetProcAddress(module,"SiNTestSetHostClientClassGatePhase1753") ||
-       GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753"))
+       GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753") ||
+       GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
