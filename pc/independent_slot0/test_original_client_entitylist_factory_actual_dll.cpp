@@ -306,7 +306,9 @@ int main(int argc,char** argv) {
        !env("SIN_INDEPENDENT_CLIENT_SOUND_PROBE","0"))
         return fail(4,"cannot reset inherited session flags");
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
-    if(argc==3 && std::strcmp(argv[2],"--fixture-spatial-phase1747")==0)
+    if(argc==3 &&
+       (std::strcmp(argv[2],"--fixture-spatial-phase1747")==0 ||
+        std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -406,9 +408,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1748_TEST_HANDLE)
+    const bool phase1748Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0;
+#else
+    const bool phase1748Fixture=false;
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
-    const bool phase1747Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-spatial-phase1747")==0;
+    const bool phase1747Fixture=phase1748Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-spatial-phase1747")==0);
 #else
     const bool phase1747Fixture=false;
 #endif
@@ -459,6 +468,27 @@ int main(int argc,char** argv) {
                 return fail(52,"CWorld original spatial handle must return to FFFF");
         }
 #endif
+#if defined(SIN_PHASE1748_TEST_HANDLE)
+        if(phase1748Fixture) {
+            // Complete original CWorld primary vtable+4 (15B RET4)
+            // and +8 (7B RET0), both executed by MSVC x86 module.
+            if(!owned(module,worldPrimary[1u]) ||
+               !owned(module,worldPrimary[2u]) ||
+               !invoke_noarg_ptr(fixtureEntity,worldPrimary[2u],
+                   reinterpret_cast<std::uintptr_t>(fixtureEntity)+0xB4u))
+                return fail(54,"native original Set/GetRefEHandle source slots");
+            std::uint32_t probe=0x5E11DAB1u;
+            if(!invoke_one_void(fixtureEntity,worldPrimary[1u],
+                   reinterpret_cast<std::uintptr_t>(&probe)) ||
+               read32(fixtureEntity,0xB4u)!=probe)
+                return fail(55,"original 15B SetRefEHandle RET4 +0xB4 write");
+            probe=api::kInvalidEhandle;
+            if(!invoke_one_void(fixtureEntity,worldPrimary[1u],
+                   reinterpret_cast<std::uintptr_t>(&probe)) ||
+               read32(fixtureEntity,0xB4u)!=probe)
+                return fail(56,"original source SetRefEHandle FFFF reset");
+        }
+#endif
         constexpr unsigned kIndex=7u;
         constexpr std::uint32_t kFirstHandle=0x01234007u;
         constexpr std::uint32_t kSecondHandle=0x01235007u;
@@ -472,6 +502,10 @@ int main(int argc,char** argv) {
            static_cast<const std::uint8_t*>(fixtureEntity)[0x24u]!=1u ||
            read32(fixtureEntity,0x28u)!=0u)
             return fail(49,"real client.dll CWorld primary virtual +0x44");
+#if defined(SIN_PHASE1748_TEST_HANDLE)
+        if(phase1748Fixture && read32(fixtureEntity,0xB4u)!=kFirstHandle)
+            return fail(57,"original CBaseEntityList AddAtSlot did not call SetRefEHandle");
+#endif
         if(read32(reinterpret_cast<void*>(base),
                   api::kOriginalRawOffset+
                   kIndex*api::kOriginalRawStride)!=
@@ -509,6 +543,11 @@ int main(int argc,char** argv) {
                   api::kOriginalRawOffset+
                   kIndex*api::kOriginalRawStride+4u)!=0x1235u)
             return fail(43,"source fixture unlink and serial invalidation");
+#if defined(SIN_PHASE1748_TEST_HANDLE)
+        if(phase1748Fixture &&
+           read32(fixtureEntity,0xB4u)!=api::kInvalidEhandle)
+            return fail(58,"original RemoveAtSlot did not clear CWorld source handle");
+#endif
         // Re-add to the same physical slot using the incremented
         // serial. Original 12-bit index/15-bit serial lookup remains
         // stable on the exact CreateInterface secondary object.
@@ -521,6 +560,11 @@ int main(int argc,char** argv) {
                             parentSlots[1],fixtureEntity,kSecondHandle) ||
            !invoke_one(secondary,slots[0],kIndex,0u))
             return fail(44,"native slot reuse and stale serial isolation");
+#if defined(SIN_PHASE1748_TEST_HANDLE)
+        if(phase1748Fixture &&
+           read32(fixtureEntity,0xB4u)!=api::kInvalidEhandle)
+            return fail(59,"reused source CWorld handle not invalid after second unlink");
+#endif
         // Even in the synthetic-only live build, an arbitrary entity
         // pointer presented to the real parent vtable must terminate.
         // This child process sends the untrusted g_predict pointer and
@@ -531,7 +575,14 @@ int main(int argc,char** argv) {
            create(api::kInterfaceName,nullptr) ||
            token()!=nullptr)
             return fail(45,"fixture owner must revoke on original client shutdown");
-        std::puts(phase1747Fixture?
+        std::puts(phase1748Fixture?
+                  "PASS Phase1748 loaded PE32 client DLL: complete source "
+                  "CWorld vtable+4/+8 native SetRefEHandle/GetRefEHandle, "
+                  "MSVC RET4/RET0, exact owner+0xB4 writes and FFFF "
+                  "on original entity register/remove slot order, "
+                  "native SpatialPartition001 factory roundtrip; "
+                  "game engine callbacks BLOCKED" :
+                  phase1747Fixture?
                   "PASS Phase1747 actual loaded PE32 client DLL: "
                   "VClient011 21-name original factory route, captured "
                   "host SpatialPartition001 from appFactory, real "
