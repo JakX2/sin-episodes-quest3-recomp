@@ -12,6 +12,9 @@
 #if defined(SIN_PHASE1754_TEST_DESCRIPTOR)
 #include "native_original_client_class_descriptor_phase1754.h"
 #endif
+#if defined(SIN_PHASE1755_TEST_METADATA)
+#include "native_original_client_world_recvtable_metadata_phase1755.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -332,7 +335,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-render-list-phase1751")==0 ||
         std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0 ||
         std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0 ||
-        std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0))
+        std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0 ||
+        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -432,9 +436,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1755_TEST_METADATA)
+    const bool phase1755Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0;
+#else
+    const bool phase1755Fixture=false;
+#endif
 #if defined(SIN_PHASE1754_TEST_DESCRIPTOR)
-    const bool phase1754Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0;
+    const bool phase1754Fixture=phase1755Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0);
 #else
     const bool phase1754Fixture=false;
 #endif
@@ -672,6 +683,46 @@ int main(int argc,char** argv) {
                        !invoke_noarg_ptr(networkable,third[2u],
                            reinterpret_cast<std::uintptr_t>(record)))
                         return fail(88,"source CWorld+8 networkable GetClientClass native RET0");
+#if defined(SIN_PHASE1755_TEST_METADATA)
+                    if(phase1755Fixture) {
+                        namespace meta=sin_independent::
+                            native_original_client_world_recvtable_metadata_phase1755;
+                        using GetMeta=const meta::InertTableMetadata*(__cdecl *)() noexcept;
+                        const auto pMeta=GetProcAddress(
+                            module,"SiNTestGetWorldRecvTableMetadataPhase1755");
+                        if(!pMeta || !owned(module,reinterpret_cast<const void*>(pMeta)))
+                            return fail(89,"original DT_World native metadata fixture missing");
+                        auto getMeta=reinterpret_cast<GetMeta>(pMeta);
+                        const auto* const table=getMeta();
+                        if(!table || getMeta()!=table || !owned(module,table) ||
+                           table->count!=9u ||
+                           table->sourceTableVA!=0x2433F3FCu ||
+                           table->sourcePropArrayVA!=0x2433F454u ||
+                           !table->fields || !owned(module,table->fields) ||
+                           !table->tableName || !owned(module,table->tableName) ||
+                           std::strcmp(table->tableName,"DT_World")!=0 ||
+                           record->recvTable!=nullptr)
+                            return fail(90,"source CWorld RecvTable metadata root or safe unported RecvTable");
+                        constexpr const char* names[9]{
+                            "baseclass","m_flWaveHeight","m_WorldMins",
+                            "m_WorldMaxs","m_bStartDark",
+                            "m_flMaxOccludeeArea","m_flMinOccluderArea",
+                            "m_flMaxPropScreenSpaceWidth",
+                            "m_flMinPropScreenSpaceWidth"};
+                        constexpr std::uint32_t fields[9]{
+                            0xFFFFFFFFu,0x480u,0x484u,0x490u,0x49Cu,
+                            0x4A0u,0x4A4u,0x4ACu,0x4A8u};
+                        for(std::size_t k=0u;k<9u;++k) {
+                            const auto& prop=table->fields[k];
+                            if(!prop.name || !owned(module,prop.name) ||
+                               std::strcmp(prop.name,names[k])!=0 ||
+                               prop.ownerFieldOffset!=fields[k] ||
+                               prop.originalRecvPropVA!=0x2433F454u+60u*k ||
+                               (k!=0u && prop.ownerFieldOffset>=1200u))
+                                return fail(91,"source nine 60B RecvProp names or field offsets");
+                        }
+                    }
+#endif
                     selectedCreateWorld=record->create;
                 }
 #endif
@@ -862,7 +913,15 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1754Fixture?
+            std::puts(phase1755Fixture?
+                      "PASS Phase1755 loaded PE32 client.dll: original "
+                      "DT_World 9 x 60-byte RecvProp source metadata, "
+                      "baseclass plus eight declared source property names "
+                      "and CWorld owner offsets, original constructor "
+                      "table ptr/count/DT_World name, real native "
+                      "GetClientClass through world+8 tertiary vtable; "
+                      "recvproxy and engine table registration BLOCKED" :
+                      phase1754Fixture?
                       "PASS Phase1754 actual loaded PE32 client.dll: "
                       "original six-DWORD ClientClass descriptor offsets "
                       "and 24B ABI, source CWorld network class name, "
@@ -1075,7 +1134,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestCallWorldClientClassCreatorPhase1753") ||
        GetProcAddress(module,"SiNTestSetHostClientClassGatePhase1753") ||
        GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753") ||
-       GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754"))
+       GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754") ||
+       GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
