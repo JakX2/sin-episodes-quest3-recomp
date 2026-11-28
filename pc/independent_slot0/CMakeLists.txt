@@ -2183,6 +2183,40 @@ set_tests_properties(
   PROPERTIES TIMEOUT 90)
 
 
+# Phase1746: compile a SECOND DLL from the same real slot0.cpp client
+# source, but with the one-entity live fixture compile flag. This fixture
+# MUST remain outside the shipping bin/ directory. The standard client.dll
+# target above continues to abort on ALL primary entity registrations.
+# It is not a retail engine interface, a playable DLL or a forwarding proxy.
+add_library(sin_slot0_client_phase1746_fixture SHARED
+  slot0.cpp original_ammo_definitions.cpp weapon_network_contract.cpp
+  native_weapon_datatables.cpp
+  native_client_overlay_watchers.cpp native_client_overlay_history.cpp
+  native_client_overlay_interpolate.cpp native_client_overlay_pool.cpp
+  native_client_overlay_events.cpp native_client_vgui_button.cpp)
+target_compile_features(sin_slot0_client_phase1746_fixture PRIVATE cxx_std_17)
+target_compile_definitions(sin_slot0_client_phase1746_fixture PRIVATE
+  SIN_ROLE_client=1 SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE=1)
+target_include_directories(sin_slot0_client_phase1746_fixture
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+set_target_properties(sin_slot0_client_phase1746_fixture PROPERTIES
+  OUTPUT_NAME "client_entitylist_fixture_phase1746"
+  PREFIX ""
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fixture-only")
+
+add_executable(sin_original_client_entitylist_phase1746_actual_dll_test
+  test_original_client_entitylist_factory_actual_dll.cpp)
+target_compile_features(sin_original_client_entitylist_phase1746_actual_dll_test
+  PRIVATE cxx_std_17)
+add_dependencies(sin_original_client_entitylist_phase1746_actual_dll_test
+  sin_slot0_client_phase1746_fixture)
+add_test(NAME independent_client_entitylist_live_fixture_phase1746_native
+  COMMAND sin_original_client_entitylist_phase1746_actual_dll_test
+    "$<TARGET_FILE:sin_slot0_client_phase1746_fixture>"
+    --fixture-live-phase1746)
+set_tests_properties(independent_client_entitylist_live_fixture_phase1746_native
+  PROPERTIES TIMEOUT 90)
+
 # Phase1689 original-source gate is separate from the loaded
 # replacement DLL regression: public CI uses ONLY invented
 # sparse opcode windows and mutation tests. The owner-only
