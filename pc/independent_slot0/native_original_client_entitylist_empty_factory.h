@@ -45,6 +45,7 @@
 // or publishes this path, and the original source callback graph remains
 // unsupported for arbitrary retail entities.
 #include "sin_compat/original_client_entity_registry_phase1740.hpp"
+#include "sin_compat/original_client_world_native32_abi_phase1744.hpp"
 #endif
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
@@ -266,7 +267,7 @@ public:
         namespace registry=sin_compat::original_client_entity_registry_phase1740;
         const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
         const auto serial=packedHandle>>kOriginalEhandleSerialShift;
-        if(!secondary_.Active() || entity!=&fixtureEntity_ ||
+        if(!secondary_.Active() || entity!=static_cast<void*>(&fixtureWorld_) ||
            fixtureEntity_.handle!=kInvalidEhandle ||
            packedHandle==kInvalidEhandle || index>=kNetworkedLiveLimit ||
            serial>registry::kSerialMask || raw_[index].unknown)
@@ -293,7 +294,7 @@ public:
 #if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         namespace registry=sin_compat::original_client_entity_registry_phase1740;
         const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
-        if(!secondary_.Active() || entity!=&fixtureEntity_ ||
+        if(!secondary_.Active() || entity!=static_cast<void*>(&fixtureWorld_) ||
            index>=kNetworkedLiveLimit ||
            fixtureEntity_.handle!=packedHandle ||
            raw_[index].unknown!=entity ||
@@ -344,6 +345,7 @@ public:
            registry::Status::InitializedInertRegistry)
             Refuse("fixture-init-host-registry-rejected");
         fixtureEntity_=FixtureEntity{};
+        fixtureWorld_.Bind();
 #endif
         return &secondary_;
     }
@@ -353,7 +355,8 @@ public:
     void* RawAddress() noexcept {return raw_.data();}
 #if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
     void* FixtureEntityAddress() noexcept {
-        return secondary_.Active()?static_cast<void*>(&fixtureEntity_):nullptr;
+        return secondary_.Active() && fixtureWorld_.SourceShapeVerified()
+            ? static_cast<void*>(&fixtureWorld_):nullptr;
     }
     std::uint32_t FixtureHandle() const noexcept {return fixtureEntity_.handle;}
     unsigned FixtureInsertions() const noexcept {return fixtureEntity_.insertions;}
@@ -379,6 +382,10 @@ private:
         unsigned insertions=0u;
         unsigned removals=0u;
     } fixtureEntity_{};
+    // The test entity is a REAL native 1200B CWorld ABI object, rather
+    // than a made-up bare pointer. Its engine-backed vtables remain fatal.
+    sin_compat::original_client_world_native32_abi_phase1744::NativeVtableAnchor
+        fixtureWorld_{};
     // Host-only metadata AFTER all retail source-visible parent and
     // secondary fields. No live engine pointers enter this registry.
     sin_compat::original_client_entity_registry_phase1740::HostOwnedRegistry
