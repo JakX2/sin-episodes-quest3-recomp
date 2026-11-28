@@ -27,6 +27,17 @@ inline constexpr std::uint32_t kSourceGetRefEHandleVA=0x240C46C0u;
 inline constexpr std::size_t kSourceSetRefVtableIndex=1u;
 inline constexpr std::size_t kSourceGetRefVtableIndex=2u;
 inline constexpr std::size_t kSourceRefEHandleField=0xB4u;
+// Full source method bodies 0x24054EE0..0x24054F3A. These six no-arg
+// native MSVC x86 virtuals are used by original client entity-list
+// registration to resolve IClientNetworkable and IClientRenderable.
+inline constexpr std::uint32_t kSourceGetInterpVA=0x24054EE0u; // +0x0C
+inline constexpr std::uint32_t kSourceGetNetworkableVA=0x24054EF0u; // +0x10
+inline constexpr std::uint32_t kSourceGetSecondaryVA=0x24054F00u; // +0x14
+inline constexpr std::uint32_t kSourceGetUnknownVA=0x24054F10u; // +0x18
+inline constexpr std::uint32_t kSourceGetRenderableVA=0x24054F20u; // +0x1C
+inline constexpr std::uint32_t kSourceGetFourthVA=0x24054F30u; // +0x20
+inline constexpr std::size_t kSourceGetterFirstIndex=3u;
+inline constexpr std::size_t kSourceGetterLastIndex=8u;
 inline constexpr std::uint32_t kSourceThisMinus4VA=0x24054EC0u;
 inline constexpr std::uint32_t kSourceNetworkWrapperVA=0x240FCB10u;
 inline constexpr std::size_t kSourceVirtual44Index=0x44u/4u;
@@ -97,6 +108,24 @@ private:
         return owner->Raw()+kSourceRefEHandleField;
     }
 #endif
+#if defined(SIN_SOURCE_WORLD_ENTITY_GETTERS_PHASE1749)
+    // All six source methods have zero stack args and RET0.
+    // 0x24054EE0: LEA EAX,[ECX+0x16C], 7 bytes.
+    // 0x24054EF0: test ECX and return ECX+8 or null, 11 bytes.
+    // 0x24054F00: test ECX and return ECX+4 or null, 11 bytes.
+    // 0x24054F10: MOV EAX,ECX, 3 bytes.
+    // 0x24054F20: MOV EAX,ECX, 3 bytes.
+    // 0x24054F30: test ECX and return ECX+0xC or null, 11 bytes.
+    // Because the fixture owns only one trusted world, null/detached
+    // calls abort rather than returning an unbound engine pointer.
+    template<std::size_t Offset>
+    static void* __fastcall SourceGetSubobject(
+        void* object,void*) noexcept {
+        auto* const owner=static_cast<NativeVtableAnchor*>(object);
+        if(!owner || !owner->SourceShapeVerified())std::abort();
+        return owner->Raw()+Offset;
+    }
+#endif
     static void* __fastcall OriginalLeaf44(void* object,void*) noexcept {
         auto* const owner=static_cast<NativeVtableAnchor*>(object);
         if(!owner || !owner->SourceShapeVerified())std::abort();
@@ -132,6 +161,17 @@ private:
                         &setter,sizeof(setter));
             out[kSourceGetRefVtableIndex]=&OriginalGetRefEHandle;
 #endif
+#if defined(SIN_SOURCE_WORLD_ENTITY_GETTERS_PHASE1749)
+            // Six complete original source MSVC x86 RET0 getter ABIs.
+            // These may RETURN interior native pointers, but MUST NOT
+            // dispatch unknown renderable/networkable methods on them.
+            out[3u]=&SourceGetSubobject<0x16Cu>;
+            out[4u]=&SourceGetSubobject<8u>;
+            out[5u]=&SourceGetSubobject<4u>;
+            out[6u]=&SourceGetSubobject<0u>;
+            out[7u]=&SourceGetSubobject<0u>;
+            out[8u]=&SourceGetSubobject<12u>;
+#endif
             out[kSourceVirtual44Index]=&OriginalLeaf44;
             // Source virtual+0x94 -> 0x240FCB10 invokes the *engine*
             // network initializer. It remains FATAL in this fixture.
@@ -164,6 +204,7 @@ static_assert(offsetof(NativeVtableAnchor,tertiary)==8u);
 static_assert(offsetof(NativeVtableAnchor,quaternary)==12u);
 static_assert(offsetof(NativeVtableAnchor,fields)==16u);
 static_assert(offsetof(NativeVtableAnchor,refuse)==kWorldBytes);
+static_assert(kSourceGetterFirstIndex==3u && kSourceGetterLastIndex==8u);
 static_assert(kSourceVirtual44Index==17u);
 static_assert(kSourceNetworkWrapperIndex==37u);
 inline constexpr bool CanPublishRetailCWorld() noexcept {return false;}
