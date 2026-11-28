@@ -192,6 +192,21 @@ bool invoke_two_void(void* owner,void* fn,void* entity,
     }
     return before==after;
 }
+bool invoke_two_return(void* owner,void* fn,std::uint32_t first,
+                       std::uint32_t second,std::uint32_t expected) {
+    std::uintptr_t before=0u,after=0u,result=0u;
+    __asm {
+        mov before,esp
+        push second
+        push first
+        mov ecx,owner
+        mov eax,fn
+        call eax
+        mov result,eax
+        mov after,esp
+    }
+    return before==after && result==expected;
+}
 bool invoke_noarg_ptr(void* owner,void* fn,std::uintptr_t expected) {
     std::uintptr_t before=0u,after=0u,result=0u;
     __asm {
@@ -312,7 +327,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0 ||
         std::strcmp(argv[2],"--fixture-manager-phase1750")==0 ||
         std::strcmp(argv[2],"--fixture-render-list-phase1751")==0 ||
-        std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0))
+        std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0 ||
+        std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -412,13 +428,20 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1753_TEST_CREATOR)
+    const bool phase1753Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0;
+#else
+    const bool phase1753Fixture=false;
+#endif
 #if defined(SIN_PHASE1748_TEST_HANDLE)
 #if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
 #if defined(SIN_PHASE1750_TEST_MANAGER)
 #if defined(SIN_PHASE1751_TEST_RENDER)
 #if defined(SIN_PHASE1752_TEST_GROWTH)
-    const bool phase1752Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0;
+    const bool phase1752Fixture=phase1753Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0);
 #else
     const bool phase1752Fixture=false;
 #endif
@@ -577,6 +600,61 @@ int main(int argc,char** argv) {
             auto begin=reinterpret_cast<Stage>(beginRaw);
             auto prepare=reinterpret_cast<Stage>(prepRaw);
             auto finalize=reinterpret_cast<Stage>(finishRaw);
+#if defined(SIN_PHASE1753_TEST_CREATOR)
+            if(phase1753Fixture) {
+                // Source 40B CWorld ClientClass creator original:
+                // CDECL (first,second) -> global singleton ->
+                // native thiscall world primary byte+0x94, RET8 ->
+                // host-authorized singleton+8 IClientNetworkable pointer.
+                // Fails closed until the still-unported engine
+                // initializer supplies a nonzero completion witness.
+                using Creator=void*(__cdecl *)(std::uint32_t,std::uint32_t) noexcept;
+                using SetGate=std::uint32_t(__cdecl *)(std::uint32_t) noexcept;
+                using Read=std::uint32_t(__cdecl *)(std::uint32_t) noexcept;
+                const auto pCreate=GetProcAddress(
+                    module,"SiNTestCallWorldClientClassCreatorPhase1753");
+                const auto pGate=GetProcAddress(
+                    module,"SiNTestSetHostClientClassGatePhase1753");
+                const auto pRead=GetProcAddress(
+                    module,"SiNTestReadClientClassWitnessPhase1753");
+                if(!pCreate || !pGate || !pRead ||
+                   !owned(module,reinterpret_cast<const void*>(pCreate)) ||
+                   !owned(module,reinterpret_cast<const void*>(pGate)) ||
+                   !owned(module,reinterpret_cast<const void*>(pRead)) ||
+                   !owned(module,worldPrimary[0x94u/4u]))
+                    return fail(80,"native source ClientClass callback in actual PE32 DLL");
+                const auto createWorld=reinterpret_cast<Creator>(pCreate);
+                const auto setGate=reinterpret_cast<SetGate>(pGate);
+                const auto read=reinterpret_cast<Read>(pRead);
+                if(read(0u)!=0u || read(5u)!=0u)
+                    return fail(81,"initial source Class creator witness must be cold");
+                constexpr std::uint32_t index=7u;
+                constexpr std::uint32_t serial=0x1234u;
+                const std::uint32_t stale=0xDEADBEEFu;
+                std::memcpy(static_cast<std::uint8_t*>(fixtureEntity)+0x480u,
+                            &stale,sizeof(stale));
+                // Even when CWorld’s test virtual+0x94 is executable,
+                // no retail game network initialization can be asserted.
+                if(createWorld(index,serial)!=nullptr ||
+                   read(0u)!=1u || read(1u)!=index || read(2u)!=serial ||
+                   read(3u)!=0u || read(4u)!=0u ||
+                   read32(fixtureEntity,0x480u)!=0u)
+                    return fail(82,"original 44B network wrapper prelude and strict refusal");
+                if(setGate(1u)!=1u ||
+                   createWorld(index,serial)!=
+                       static_cast<std::uint8_t*>(fixtureEntity)+8u ||
+                   read(0u)!=2u || read(5u)!=1u)
+                    return fail(83,"host-allowed only source ClientClass +8 return");
+                if(!invoke_two_return(fixtureEntity,worldPrimary[0x94u/4u],
+                                      index,serial,1u) ||
+                   read(0u)!=3u)
+                    return fail(84,"original vtable+0x94 two-arg RET8 ABI stack balance");
+                if(setGate(0u)!=1u || setGate(2u)!=0u ||
+                   createWorld(index,serial)!=nullptr ||
+                   read(0u)!=4u || read(5u)!=0u)
+                    return fail(85,"original creator host gate revocation");
+            }
+#endif
             constexpr unsigned i=7u;
             constexpr std::uint32_t first=0x01234007u;
             constexpr std::uint32_t next=0x01235007u;
@@ -733,7 +811,16 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1752Fixture?
+            std::puts(phase1753Fixture?
+                      "PASS Phase1753 loaded PE32 client.dll: complete "
+                      "source 40B ClientClass native cdecl creator calls "
+                      "real CWorld primary+0x94 two-arg MSVC x86 RET8 "
+                      "44B wrapper ABI, owner+0x480 and synthetic "
+                      "global resets, strictly host-only gate refusal "
+                      "and explicit opt-in creator +8 result; real 75B "
+                      "engine initializer and ClientClass game registration "
+                      "remain BLOCKED" :
+                      phase1752Fixture?
                       "PASS Phase1752 loaded native PE32 client.dll: "
                       "source-authenticated 116B node growth policy "
                       "4-to-8, real host reallocation of exact 8B nodes "
@@ -925,7 +1012,10 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestPrepareBaseRemovePhase1750") ||
        GetProcAddress(module,"SiNTestFinalizeBaseRemovePhase1750") ||
        GetProcAddress(module,"SiNTestGetHostRenderableListStatePhase1751") ||
-       GetProcAddress(module,"SiNTestRunRenderGrowthProbePhase1752"))
+       GetProcAddress(module,"SiNTestRunRenderGrowthProbePhase1752") ||
+       GetProcAddress(module,"SiNTestCallWorldClientClassCreatorPhase1753") ||
+       GetProcAddress(module,"SiNTestSetHostClientClassGatePhase1753") ||
+       GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");

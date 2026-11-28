@@ -2436,6 +2436,89 @@ std::uint32_t __cdecl SiNTestRunRenderGrowthProbePhase1752() noexcept {
 #endif
 #endif
 
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_CLIENT_CLASS_CREATOR_PHASE1753)
+// Source 0x240FC920: original 40-byte ClientClass CWorld creator:
+// reads global singleton; calls its primary vtable byte+0x94 with
+// TWO stack arguments; returns singleton+8 networkable on success.
+// The original ignores the return BOOL. This fixture intentionally
+// FAILS CLOSED if the unported engine initializer is not witnessed.
+namespace phase1753=sin_compat::original_client_world_native32_abi_phase1744;
+static bool g_phase1753GateAllowed=false;
+static std::uint32_t g_phase1753Attempts=0u;
+static std::uint32_t g_phase1753First=0u;
+static std::uint32_t g_phase1753Second=0u;
+static std::uint32_t g_phase1753ResetFirst=0x5E11DAB1u;
+static std::uint32_t g_phase1753ResetSecond=0x4C41105Eu;
+static bool Phase1753OwnerReady() noexcept {
+    return clientEntityListFactoryProbeEnabled() &&
+           g_entityListReady && g_entityListOwner &&
+           g_entityListOwner->Active() &&
+           g_entityListOwner->FixtureWorldAddress();
+}
+static bool Phase1753HostNetworkWitness(void* world,
+                                        std::uint32_t first,
+                                        std::uint32_t second) noexcept {
+    if(!Phase1753OwnerReady() ||
+       world!=g_entityListOwner->FixtureWorldAddress())
+        return false;
+    // Original 44B wrapper runs two full source 11B global-zero
+    // helpers BEFORE calling 75B source shared network initializer.
+    g_phase1753ResetFirst=0u;
+    g_phase1753ResetSecond=0u;
+    g_phase1753First=first;
+    g_phase1753Second=second;
+    ++g_phase1753Attempts;
+    // This is an explicitly controlled host result, NOT the original
+    // 75B engine initializer or real ClientClass registration.
+    return g_phase1753GateAllowed;
+}
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestSetHostClientClassGatePhase1753(
+    std::uint32_t allowed) noexcept {
+    if(!Phase1753OwnerReady() || allowed>1u)return 0u;
+    g_phase1753GateAllowed=allowed!=0u;
+    return 1u;
+}
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestReadClientClassWitnessPhase1753(
+    std::uint32_t field) noexcept {
+    if(!Phase1753OwnerReady())return 0xFFFFFFFFu;
+    switch(field) {
+        case 0u:return g_phase1753Attempts;
+        case 1u:return g_phase1753First;
+        case 2u:return g_phase1753Second;
+        case 3u:return g_phase1753ResetFirst;
+        case 4u:return g_phase1753ResetSecond;
+        case 5u:return g_phase1753GateAllowed?1u:0u;
+        default:return 0xFFFFFFFFu;
+    }
+}
+extern "C" __declspec(dllexport)
+void* __cdecl SiNTestCallWorldClientClassCreatorPhase1753(
+    std::uint32_t first,std::uint32_t second) noexcept {
+    if(!Phase1753OwnerReady())return nullptr;
+    auto* const world=g_entityListOwner->FixtureWorldAddress();
+    if(!world || !world->SourceShapeVerified())return nullptr;
+    phase1753::NativeVtableAnchor::SetTestHostNetworkGate(
+        &Phase1753HostNetworkWitness);
+    // Exact 40B source creator dispatches 0x240FCB10 via
+    // world primary vfptr+0x94, with x86 __thiscall RET8.
+    // The true commercial initializer 0x240C8FE0 remains blocked;
+    // no original engine/networkable state is claimed.
+    using NetworkFn=std::uint32_t(__thiscall*)(
+        void*,std::uint32_t,std::uint32_t) noexcept;
+    static_assert(sizeof(NetworkFn)==4u);
+    NetworkFn call=nullptr;
+    const auto sourceSlot=world->primary[
+        phase1753::kSourceNetworkWrapperIndex];
+    std::memcpy(&call,&sourceSlot,sizeof(call));
+    if(!call || !call(world,first,second))return nullptr;
+    // Source 40B creator returns singleton+8, but after a real
+    // engine initializer. This pointer is fixture-only.
+    return world->Raw()+8u;
+}
+#endif
+
 // The following exports only exist in the SEPARATE synthetic test DLL.
 // They never appear in the independently distributed client.dll.
 #if defined(SIN_ROLE_client) && defined(SIN_SYNTHETIC_SLOT33_OWNED)
