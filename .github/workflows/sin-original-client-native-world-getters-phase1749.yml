@@ -1,0 +1,61 @@
+name: SiN Phase1749 source 2006 CWorld networkable/renderable native getters
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-native-world-getters-phase1749.yml'
+      - 'include/sin_compat/original_client_world_native32_abi_phase1744.hpp'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'research/tools/audit_sin_original_client_world_getters_phase1749.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate full original-free CWorld six virtual getter and manager SHA refusals
+        run: python3 research/tools/audit_sin_original_client_world_getters_phase1749.py --self-test
+  native-win32-entity-getters:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure real client.dll and isolated 2006 source getter fixture using MSVC Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1749 -G "Visual Studio 17 2022" -A Win32
+      - name: Build true PE32 client module and layered source ABI tests
+        run: |
+          cmake --build build-phase1749 --config Release --target sin_original_client_entitylist_factory_actual_dll_test sin_original_client_entitylist_phase1746_actual_dll_test sin_original_client_entitylist_phase1747_spatial_test sin_original_client_entitylist_phase1748_handle_test sin_original_client_entitylist_phase1749_getters_test --parallel
+      - name: Test real loaded Windows DLL source CWorld six getter ABI
+        run: |
+          ctest --test-dir build-phase1749 -C Release --output-on-failure -R "^independent_client_entitylist_(factory_actual_dll|live_fixture_phase1746|spatial_handoff_phase1747|world_refhandle_phase1748|world_getters_phase1749)_native$"
+      - name: Check two binaries remain independent PE32; no original DLL forwarding
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1749')
+          prod=root/'bin/Release/client.dll'
+          fixture=root/'fixture-only/Release/client_entitylist_fixture_phase1746.dll'
+          assert prod.exists() and fixture.exists()
+          assert prod.resolve()!=fixture.resolve()
+          for f in (prod,fixture):
+              b=f.read_bytes()
+              assert b[:2]==b'MZ'
+              pe,=struct.unpack_from('<I',b,0x3c)
+              assert b[pe:pe+4]==bytes((80,69,0,0))
+              assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+              assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+              assert b'sin_original_client.dll' not in b.lower()
+              print('PASS PE32 no original executable forwarding:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1749-win32-native-client-world-accessors-fixture-NOT-PLAYABLE
+          path: |
+            build-phase1749/fixture-only/Release/client_entitylist_fixture_phase1746.dll
+            build-phase1749/Release/sin_original_client_entitylist_phase1749_getters_test.exe
+            build-phase1749/Release/sin_original_client_entitylist_phase1748_handle_test.exe
+          if-no-files-found: error
+          retention-days: 7

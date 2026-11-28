@@ -2198,7 +2198,8 @@ target_compile_features(sin_slot0_client_phase1746_fixture PRIVATE cxx_std_17)
 target_compile_definitions(sin_slot0_client_phase1746_fixture PRIVATE
   SIN_ROLE_client=1 SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE=1
   SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747=1
-  SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748=1)
+  SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748=1
+  SIN_SOURCE_WORLD_ENTITY_GETTERS_PHASE1749=1)
 target_include_directories(sin_slot0_client_phase1746_fixture
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
 set_target_properties(sin_slot0_client_phase1746_fixture PROPERTIES
@@ -2261,6 +2262,28 @@ add_test(NAME independent_client_entitylist_world_refhandle_phase1748_native
     "$<TARGET_FILE:sin_slot0_client_phase1746_fixture>"
     --fixture-refhandle-phase1748)
 set_tests_properties(independent_client_entitylist_world_refhandle_phase1748_native
+  PROPERTIES TIMEOUT 90)
+
+# Phase1749: original source CWorld no-argument virtual getters
+# at source primary vtable bytes +0x0C/+0x10/+0x14/+0x18/+0x1C/+0x20.
+# Only the separately-built native fixture compiles those leaf methods.
+# The ordinary production client.dll stays abort-only for live entities.
+add_executable(sin_original_client_entitylist_phase1749_getters_test
+  test_original_client_entitylist_factory_actual_dll.cpp)
+target_compile_features(sin_original_client_entitylist_phase1749_getters_test
+  PRIVATE cxx_std_17)
+target_compile_definitions(sin_original_client_entitylist_phase1749_getters_test
+  PRIVATE SIN_PHASE1747_TEST_SPATIAL=1 SIN_PHASE1748_TEST_HANDLE=1
+          SIN_PHASE1749_TEST_WORLD_GETTERS=1)
+target_include_directories(sin_original_client_entitylist_phase1749_getters_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_dependencies(sin_original_client_entitylist_phase1749_getters_test
+  sin_slot0_client_phase1746_fixture)
+add_test(NAME independent_client_entitylist_world_getters_phase1749_native
+  COMMAND sin_original_client_entitylist_phase1749_getters_test
+    "$<TARGET_FILE:sin_slot0_client_phase1746_fixture>"
+    --fixture-world-getters-phase1749)
+set_tests_properties(independent_client_entitylist_world_getters_phase1749_native
   PROPERTIES TIMEOUT 90)
 
 # Phase1689 original-source gate is separate from the loaded
