@@ -49,6 +49,9 @@
 #include "sin_compat/original_client_world_native32_abi_phase1744.hpp"
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
 #include "sin_compat/original_client_renderable_list_phase1751.hpp"
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+#include "sin_compat/original_client_renderable_growth_phase1752.hpp"
+#endif
 #endif
 #endif
 
@@ -418,7 +421,12 @@ public:
 #if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
         sourceStage_=SourceManagerStage::Empty;
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+        sourceRenderList_=
+          sin_compat::original_client_renderable_growth_phase1752::DynamicList{};
+#else
         sourceRenderList_={};
+#endif
         sourceRenderHandle_=sin_compat::original_client_renderable_list_phase1751::kInvalid;
 #endif
 #endif
@@ -501,7 +509,13 @@ public:
         switch(index) {
             case 0u:return sourceRenderList_.head;
             case 1u:return sourceRenderList_.tail;
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+            case 2u:return sourceRenderList_.free;
+            case 7u:return sourceRenderList_.capacity;
+            case 8u:return static_cast<std::uint32_t>(sourceRenderList_.growSize);
+#else
             case 2u:return sourceRenderList_.freeHead;
+#endif
             case 3u:return sourceRenderList_.count;
             case 4u:return sourceRenderList_.highwater;
             case 5u:return sourceRenderHandle_;
@@ -563,7 +577,11 @@ private:
         if(renderable!=&fixtureWorld_)
             Refuse("phase1750-renderable-source-offset");
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+        namespace linked=sin_compat::original_client_renderable_growth_phase1752;
+#else
         namespace linked=sin_compat::original_client_renderable_list_phase1751;
+#endif
         if(!linked::Check(sourceRenderList_))
             Refuse("phase1751-render-list-corrupt-before-add");
         const auto token=static_cast<std::uint32_t>(
@@ -601,7 +619,11 @@ private:
            FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
             Refuse("phase1750-renderable-remove-flags");
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+        namespace linked=sin_compat::original_client_renderable_growth_phase1752;
+#else
         namespace linked=sin_compat::original_client_renderable_list_phase1751;
+#endif
         const auto token=static_cast<std::uint32_t>(
             reinterpret_cast<std::uintptr_t>(&fixtureWorld_));
         const auto removed=linked::Remove(
@@ -671,8 +693,13 @@ private:
 #if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
     SourceManagerStage sourceStage_=SourceManagerStage::Empty;
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+    sin_compat::original_client_renderable_growth_phase1752::DynamicList
+        sourceRenderList_{};
+#else
     sin_compat::original_client_renderable_list_phase1751::HostList<64u>
         sourceRenderList_{};
+#endif
     std::uint16_t sourceRenderHandle_=
         sin_compat::original_client_renderable_list_phase1751::kInvalid;
 #endif
