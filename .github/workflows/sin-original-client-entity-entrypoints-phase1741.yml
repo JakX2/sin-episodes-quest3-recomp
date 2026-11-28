@@ -1,0 +1,46 @@
+name: SiN Phase1741 original entity registry entrypoints and callbacks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-entity-entrypoints-phase1741.yml'
+      - 'include/sin_compat/original_client_entity_entrypoints_phase1741.hpp'
+      - 'tests/test_original_client_entity_entrypoints_phase1741.cpp'
+      - 'research/tools/audit_sin_original_client_entity_entrypoints_phase1741.py'
+  workflow_dispatch:
+
+jobs:
+  strict-original-free-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-only original entity registry public wrappers
+        run: python3 research/tools/audit_sin_original_client_entity_entrypoints_phase1741.py --self-test
+      - name: Strict GCC + Clang portable C++17 source entrypoints
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_entity_entrypoints_phase1741.cpp -o /tmp/sin-phase1741-gcc
+          /tmp/sin-phase1741-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_entity_entrypoints_phase1741.cpp -o /tmp/sin-phase1741-clang
+          /tmp/sin-phase1741-clang
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_entity_entrypoints_phase1741.cpp -o /tmp/sin-phase1741-san
+          /tmp/sin-phase1741-san
+  native32-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Execute Win32 C++17 original entity wrapper host test
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_entity_entrypoints_phase1741.cpp /Fe:sin-phase1741.exe
+          sin-phase1741.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1741-win32-source-entrypoints
+          path: sin-phase1741.exe
+          if-no-files-found: error
+          retention-days: 7
