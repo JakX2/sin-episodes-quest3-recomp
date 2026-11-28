@@ -661,6 +661,17 @@ int main(int argc,char** argv) {
                        record->next!=nullptr || record->classId!=0 ||
                        sizeof(*record)!=24u)
                         return fail(87,"authentic 24B CWorld ClientClass fields or safe null RecvTable");
+                    // Source CWorld IClientNetworkable lives at
+                    // owner+8, and tertiary vfptr+8 is the exact
+                    // original 6B 0x240FC970 GetClientClass getter.
+                    auto* const networkable=
+                        static_cast<std::uint8_t*>(fixtureEntity)+8u;
+                    auto** third=*reinterpret_cast<void***>(networkable);
+                    if(!third || !owned(module,third) ||
+                       !owned(module,third[2u]) ||
+                       !invoke_noarg_ptr(networkable,third[2u],
+                           reinterpret_cast<std::uintptr_t>(record)))
+                        return fail(88,"source CWorld+8 networkable GetClientClass native RET0");
                     selectedCreateWorld=record->create;
                 }
 #endif
