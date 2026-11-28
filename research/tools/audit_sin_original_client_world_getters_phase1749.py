@@ -47,6 +47,11 @@ def verify_original(original:bytes)->None:
          'whole original 2006 PE32 client.dll SHA changed')
     verify_original_refhandle(original)
     code_base,code=executable_text(original)
+    # The 573B source ctor initializes the CWorld packed CBaseHandle
+    # at owner+0xB4 to FFFFFFFF before the object can register.
+    need(read(code_base,code,0x240CCE8B,9)==
+         bytes.fromhex('83cfff89beb4000000'),
+         'source CWorld ctor original -1 handle initialization drift')
     rd_base,rd,_,_=pe_section(original,'.rdata')
     for slot,va,n,sha,expected in METHODS:
         blob=read(code_base,code,va,n)
@@ -76,7 +81,7 @@ def verify_original(original:bytes)->None:
          add[-3:]==b'\xc2\x08\x00' and
          rem[-3:]==b'\xc2\x08\x00',
          'manager entity renderable virtual / RET8 source ABI changed')
-    print('PASS Phase1749 owner original 2006 PE32: six complete 3B/7B/11B '
+    print('PASS Phase1749 owner original 2006 PE32: source CWorld ctor +0xB4=FFFFFFFF, six complete 3B/7B/11B '
           'CWorld primary virtual getters +0C/+10/+14/+18/+1C/+20, '
           'original SHA/INT3/vtable routes, genuine +8 networkable, '
           'source renderable owner, owner+0x16C interpolation component; '
