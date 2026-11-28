@@ -1,0 +1,37 @@
+name: SiN Phase1745 native CWorld SpatialPartition001 x86 ABI mock
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-world-native32-spatial-phase1745.yml'
+      - 'include/sin_compat/original_client_world_native32_spatial_phase1745.hpp'
+      - 'tests/test_original_client_world_native32_spatial_phase1745.cpp'
+      - 'research/tools/audit_sin_original_client_world_native32_spatial_phase1745.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-only native x86 SpatialPartition001 ABI metadata
+        run: python3 research/tools/audit_sin_original_client_world_native32_spatial_phase1745.py --self-test
+  native32-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Compile strict MSVC x86 native interpolation and spatial mock fixture
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_world_native32_spatial_phase1745.cpp /Fe:sin-phase1745-spatial-x86.exe
+          if errorlevel 1 exit /b 1
+          sin-phase1745-spatial-x86.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1745-win32-original-spatial-abi-mock
+          path: sin-phase1745-spatial-x86.exe
+          if-no-files-found: error
+          retention-days: 7
