@@ -20,6 +20,9 @@
 #include "native_client_prediction_factory_boundary.h"
 #include "native_client_prediction_convar_registration.h"
 #include "native_original_client_entitylist_empty_factory.h"
+#if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
+#include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
+#endif
 #include "native_original_client_centerprint_cold_factory.h"
 #include "native_original_client_leaf_cold_factory.h"
 #include "client_screen_random_core.h"
@@ -267,6 +270,13 @@ namespace native_entitylist=
     sin_independent::native_original_client_entitylist_factory;
 static native_entitylist::Owner* g_entityListOwner=nullptr;
 static bool g_entityListReady=false;
+#if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
+// Captured ONLY inside separately built owner fixture from the real
+// 21-name VClient011.Init appFactory "SpatialPartition001" response.
+// Never captured, called, exported or retained in normal client.dll.
+static void* g_fixtureSpatialProvider=nullptr;
+static bool g_fixtureSpatialRoundTripUsed=false;
+#endif
 static bool clientEntityListFactoryProbeEnabled() noexcept {
     char flag[2]={};
     return clientPredictionFactoryProbeEnabled() &&
@@ -1409,6 +1419,10 @@ public:
         g_clientFileSystem=nullptr;
         g_clientCvar=nullptr;
         g_clientPhysicsFactory=physicsFactory;
+#if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
+        g_fixtureSpatialProvider=nullptr;
+        g_fixtureSpatialRoundTripUsed=false;
+#endif
         g_predictionOwnerReady=false;
         if(g_predictionOwner)g_predictionOwner->Revoke();
         g_entityListReady=false;
@@ -1426,7 +1440,14 @@ public:
         void* sound=nullptr;
         void* materials=nullptr;
         void* uniform=nullptr;
-        for (const char* version : kRemainingClientVersions)
+        for (const char* version : kRemainingClientVersions) {
+#if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
+            if(std::strcmp(version,"SpatialPartition001")==0) {
+                if(!require(appSystemFactory,version,&g_fixtureSpatialProvider))
+                    return 0;
+                continue;
+            }
+#endif
             if (!require(appSystemFactory, version,
                          std::strcmp(version,"VSoundEmitter001")==0 ? &sound :
                          std::strcmp(version,"VMaterialSystem076")==0 ? &materials :
@@ -1434,6 +1455,7 @@ public:
                          std::strcmp(version,"VEngineVGui001")==0 ? &g_engineVgui :
                          std::strcmp(version,"VFileSystem012")==0 ? &g_clientFileSystem : nullptr))
                 return 0;
+        }
         g_clientSoundEmitter=sound;
 #if defined(SIN_SYNTHETIC_SOUND_CONNECT)
         if (!connectSound(sound,appSystemFactory)) return 0;
@@ -1529,6 +1551,10 @@ public:
     virtual void __thiscall Shutdown() noexcept {
         seen_ = false;
         g_clientPhysicsFactory=nullptr;
+#if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
+        g_fixtureSpatialProvider=nullptr;
+        g_fixtureSpatialRoundTripUsed=false;
+#endif
         g_predictionOwnerReady=false;
         if(g_predictionOwner)g_predictionOwner->Revoke();
         g_entityListReady=false;
@@ -2323,6 +2349,38 @@ void* __cdecl SiNTestGetNativeEntityTokenPhase1746() noexcept {
        !clientEntityListFactoryProbeEnabled())
         return nullptr;
     return g_entityListOwner->FixtureEntityAddress();
+}
+#endif
+
+#if defined(SIN_ROLE_client) && defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestRunSpatialFactoryRoundTripPhase1747() noexcept {
+    namespace spatial=sin_compat::original_client_world_native32_spatial_phase1745;
+    if(!clientEntityListFactoryProbeEnabled() ||
+       !g_entityListReady || !g_entityListOwner ||
+       !g_entityListOwner->Active() ||
+       !g_fixtureSpatialProvider || g_fixtureSpatialRoundTripUsed)
+        return 0u;
+    auto* const owner=g_entityListOwner->FixtureWorldAddress();
+    if(!owner)return 0u;
+    // The test provider was supplied as the exact same real
+    // "SpatialPartition001" factory pointer during VClient011.Init.
+    // The test exe constructs this fixture type; no guessed engine
+    // interface pointers or callbacks are invoked.
+    auto* const provider=static_cast<spatial::FixturePartition*>(
+        g_fixtureSpatialProvider);
+    const auto bound=spatial::Bridge::Bind(*owner);
+    if(bound.status!=spatial::Status::BoundInertSubobject)return 0u;
+    const auto created=spatial::Bridge::Create(*owner,*provider);
+    if(created.status!=spatial::Status::CreatedSourceHandle ||
+       created.sourceHandle==spatial::kInvalid)return 0u;
+    const auto removed=spatial::Bridge::Destroy(*owner,*provider);
+    if(removed.status!=spatial::Status::DestroyedSourceHandle ||
+       removed.sourceHandle!=created.sourceHandle ||
+       spatial::Bridge::Handle(*owner)!=spatial::kInvalid)
+        return 0u;
+    g_fixtureSpatialRoundTripUsed=true;
+    return created.sourceHandle;
 }
 #endif
 
