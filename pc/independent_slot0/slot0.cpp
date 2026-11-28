@@ -2535,6 +2535,15 @@ const sin_independent::native_original_client_class_descriptor_phase1754::
     static cc::ClientClassRecord sourceShapedHostDescriptor=
         cc::MakeDiagnosticDescriptor(
             &SiNTestCallWorldClientClassCreatorPhase1753);
+    // Original CWorld IClientNetworkable subobject+8 has a separate
+    // vtable at source VA 0x2429628C. Its slot+8 6B method returns
+    // precisely the 24B global class descriptor. Do not retain a
+    // stale old module VA or publish an incomplete native RecvTable.
+    using NativeWorld=sin_compat::original_client_world_native32_abi_phase1744::
+        NativeVtableAnchor;
+    auto* const world=g_entityListOwner->FixtureWorldAddress();
+    if(!world || !world->SourceShapeVerified())return nullptr;
+    NativeWorld::SetTestClassDescriptor(&sourceShapedHostDescriptor);
     return &sourceShapedHostDescriptor;
 }
 #endif
