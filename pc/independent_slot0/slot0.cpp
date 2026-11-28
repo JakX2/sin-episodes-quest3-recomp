@@ -20,6 +20,9 @@
 #include "native_client_prediction_factory_boundary.h"
 #include "native_client_prediction_convar_registration.h"
 #include "native_original_client_entitylist_empty_factory.h"
+#if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+#include "native_original_client_class_descriptor_phase1754.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2516,6 +2519,23 @@ void* __cdecl SiNTestCallWorldClientClassCreatorPhase1753(
     // Source 40B creator returns singleton+8, but after a real
     // engine initializer. This pointer is fixture-only.
     return world->Raw()+8u;
+}
+#endif
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
+// The original 2006 PE32 .data ClientClass record for CWorld is
+// exactly six DWORDs. This hosted copy keeps binary field offsets,
+// a real PE32 native creator and network name, but NULLS the original
+// unimplemented RecvTable. It is never registered with the engine.
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_class_descriptor_phase1754::
+    ClientClassRecord* __cdecl SiNTestGetClientClassDescriptorPhase1754() noexcept {
+    namespace cc=sin_independent::native_original_client_class_descriptor_phase1754;
+    if(!Phase1753OwnerReady())return nullptr;
+    static cc::ClientClassRecord sourceShapedHostDescriptor=
+        cc::MakeDiagnosticDescriptor(
+            &SiNTestCallWorldClientClassCreatorPhase1753);
+    return &sourceShapedHostDescriptor;
 }
 #endif
 
