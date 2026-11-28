@@ -49,6 +49,12 @@ public:
     void SetNext(std::uint16_t h) noexcept {
         next_=h;lastRegistered_=h;
     }
+    // Host fixture receives its trusted owner only after client.dll's
+    // real VClient011.Init and CreateInterface requests have completed.
+    // This remains non-virtual and never belongs to retail engine ABI.
+    void SetExpectedOwner(void* trustedOwner) noexcept {
+        expected_=trustedOwner;
+    }
     unsigned Created() const noexcept {return created_;}
     unsigned Destroyed() const noexcept {return destroyed_;}
     std::uint16_t LastDestroyed() const noexcept {return lastDestroyed_;}
