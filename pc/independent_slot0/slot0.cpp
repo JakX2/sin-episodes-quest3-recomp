@@ -2413,6 +2413,17 @@ std::uint32_t __cdecl SiNTestFinalizeBaseRemovePhase1750(
     return Phase1750OwnerReady() &&
            g_entityListOwner->FixtureSourceFinalizeRemove(handle) ? 1u:0u;
 }
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+// Fixture-only host linked-list index fields (NOT original retail
+// manager memory). The actual production DLL never exports this.
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestGetHostRenderableListStatePhase1751(
+    std::uint32_t selector) noexcept {
+    return Phase1750OwnerReady()
+        ? g_entityListOwner->FixtureRenderListField(selector)
+        : 0xFFFFFFFFu;
+}
+#endif
 #endif
 
 // The following exports only exist in the SEPARATE synthetic test DLL.
