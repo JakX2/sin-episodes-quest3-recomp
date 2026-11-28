@@ -310,7 +310,8 @@ int main(int argc,char** argv) {
        (std::strcmp(argv[2],"--fixture-spatial-phase1747")==0 ||
         std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0 ||
         std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0 ||
-        std::strcmp(argv[2],"--fixture-manager-phase1750")==0))
+        std::strcmp(argv[2],"--fixture-manager-phase1750")==0 ||
+        std::strcmp(argv[2],"--fixture-render-list-phase1751")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -413,15 +414,24 @@ int main(int argc,char** argv) {
 #if defined(SIN_PHASE1748_TEST_HANDLE)
 #if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
 #if defined(SIN_PHASE1750_TEST_MANAGER)
-    const bool phase1750Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-manager-phase1750")==0;
+#if defined(SIN_PHASE1751_TEST_RENDER)
+    const bool phase1751Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-render-list-phase1751")==0;
 #else
+    const bool phase1751Fixture=false;
+#endif
+    const bool phase1750Fixture=phase1751Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-manager-phase1750")==0);
+#else
+    const bool phase1751Fixture=false;
     const bool phase1750Fixture=false;
 #endif
     const bool phase1749Fixture=phase1750Fixture ||
         (argc==3 &&
         std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0);
 #else
+    const bool phase1751Fixture=false;
     const bool phase1750Fixture=false;
     const bool phase1749Fixture=false;
 #endif
@@ -429,6 +439,7 @@ int main(int argc,char** argv) {
         (argc==3 &&
         std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0);
 #else
+    const bool phase1751Fixture=false;
     const bool phase1750Fixture=false;
     const bool phase1749Fixture=false;
     const bool phase1748Fixture=false;
