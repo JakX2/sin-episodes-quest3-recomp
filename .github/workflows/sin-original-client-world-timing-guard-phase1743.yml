@@ -1,0 +1,58 @@
+name: SiN Phase1743 original CWorld fast x87 timing and full network host trace
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-world-timing-guard-phase1743.yml'
+      - 'include/sin_compat/original_client_world_timing_guard_phase1743.hpp'
+      - 'include/sin_compat/original_client_world_timed_network_trace_phase1743.hpp'
+      - 'tests/test_original_client_world_timing_guard_phase1743.cpp'
+      - 'tests/test_original_client_world_timed_network_trace_phase1743.cpp'
+      - 'research/tools/audit_sin_original_client_world_timing_guard_phase1743.py'
+  workflow_dispatch:
+
+jobs:
+  strict-original-free-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check source SHA mutation refusal without proprietary game bytes
+        run: python3 research/tools/audit_sin_original_client_world_timing_guard_phase1743.py --self-test
+      - name: Strict GCC + Clang portable C++17 bounded source x87 paths
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_timing_guard_phase1743.cpp -o /tmp/sin-phase1743-clock-gcc
+          /tmp/sin-phase1743-clock-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_timing_guard_phase1743.cpp -o /tmp/sin-phase1743-clock-clang
+          /tmp/sin-phase1743-clock-clang
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_timed_network_trace_phase1743.cpp -o /tmp/sin-phase1743-timed-gcc
+          /tmp/sin-phase1743-timed-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_timed_network_trace_phase1743.cpp -o /tmp/sin-phase1743-timed-clang
+          /tmp/sin-phase1743-timed-clang
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_world_timing_guard_phase1743.cpp -o /tmp/sin-phase1743-clock-san
+          /tmp/sin-phase1743-clock-san
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_world_timed_network_trace_phase1743.cpp -o /tmp/sin-phase1743-timed-san
+          /tmp/sin-phase1743-timed-san
+  native32-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Execute source interval multiplier and full network host trace under MSVC Win32
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_world_timing_guard_phase1743.cpp /Fe:sin-phase1743-clock.exe
+          sin-phase1743-clock.exe
+          cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_world_timed_network_trace_phase1743.cpp /Fe:sin-phase1743-timed-world.exe
+          sin-phase1743-timed-world.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1743-win32-original-fastclock-world-trace
+          path: |
+            sin-phase1743-clock.exe
+            sin-phase1743-timed-world.exe
+          if-no-files-found: error
+          retention-days: 7
