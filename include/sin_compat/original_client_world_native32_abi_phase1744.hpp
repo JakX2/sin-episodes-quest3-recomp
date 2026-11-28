@@ -64,7 +64,7 @@ struct NativeVtableAnchor final {
                quaternary==Unsupported().data();
     }
 private:
-    [[noreturn]] static void __fastcall FatalUnimplemented(void*,void*) noexcept {
+    [[noreturn]] static void* __fastcall FatalUnimplemented(void*,void*) noexcept {
         // If a real engine ever enters an unknown method, terminate
         // immediately rather than guessing stack cleanup/return values.
         std::abort();
