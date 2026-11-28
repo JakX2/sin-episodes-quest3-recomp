@@ -492,6 +492,80 @@ public:
 #endif
 
 private:
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    using SourceNoarg=void*(__thiscall *)(void*) noexcept;
+    void* FixtureCallWorldVirtual(std::size_t slot) noexcept {
+        if(slot>=sin_compat::original_client_world_native32_abi_phase1744::
+                    kBoundedPrimaryEntries ||
+           !fixtureWorld_.SourceShapeVerified())
+            Refuse("phase1750-world-native-virtual-outside-guard");
+        SourceNoarg fn=nullptr;
+        const auto raw=fixtureWorld_.primary[slot];
+        std::memcpy(&fn,&raw,sizeof(fn));
+        if(!fn)Refuse("phase1750-world-native-virtual-missing");
+        return fn(&fixtureWorld_);
+    }
+    void* FixtureCallSecondaryVirtual(std::size_t slot) noexcept {
+        if(slot>=sin_compat::original_client_world_native32_abi_phase1744::
+                    kBoundedSecondaryEntries ||
+           !fixtureWorld_.SourceShapeVerified())
+            Refuse("phase1750-secondary-native-virtual-outside-guard");
+        SourceNoarg fn=nullptr;
+        const auto raw=fixtureWorld_.secondary[slot];
+        std::memcpy(&fn,&raw,sizeof(fn));
+        if(!fn)Refuse("phase1750-secondary-native-virtual-missing");
+        return fn(fixtureWorld_.Raw()+4u);
+    }
+    void FixtureSourceOnAdd(void* entity,std::uint32_t handle) noexcept {
+        const auto i=static_cast<unsigned>(handle&kOriginalEhandleIndexMask);
+        if(!Active() || sourceStage_!=SourceManagerStage::BaseInserted ||
+           entity!=&fixtureWorld_ || handle!=fixtureEntity_.handle ||
+           i>=kNetworkedLiveLimit || raw_[i].unknown!=entity ||
+           fixtureRegistry_.slots[i].serial!=(handle>>12u))
+            Refuse("phase1750-OnAdd-before-base-insert-or-untrusted");
+        // Source OnAdd first updates server count/highwater, caching
+        // IClientNetworkable from original CWorld virtual+0x10.
+        void* const networkable=FixtureCallWorldVirtual(4u);
+        if(networkable!=fixtureWorld_.Raw()+8u)
+            Refuse("phase1750-networkable-source-offset");
+        secondary_.SourceManagerAddNetworkable(i,networkable);
+        // Original 0x24108880 checks owner virtual+0x14 (owner+4),
+        // then secondary+0x14 returns false, so PVS side path skips.
+        if(FixtureCallWorldVirtual(5u)!=fixtureWorld_.Raw()+4u ||
+           FixtureCallSecondaryVirtual(5u)!=nullptr)
+            Refuse("phase1750-PVS-helper-nonzero");
+        void* const renderable=FixtureCallWorldVirtual(7u);
+        if(renderable!=&fixtureWorld_)
+            Refuse("phase1750-renderable-source-offset");
+        // Native linked renderable allocator at manager+0x18028 is
+        // NOT ported. Use explicit host-only 16-bit list handle as a
+        // source field-write WITNESS, not a purported engine handle.
+        secondary_.SourceManagerAddRenderable(i,kHostOnlyRenderableHandle);
+        // Original CWorld renderable virtual+0xC4, full 3B XOR EAX,EAX.
+        if(FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
+            Refuse("phase1750-CWorld-renderable-flags-not-zero");
+        sourceStage_=SourceManagerStage::ManagerAdded;
+    }
+    void FixtureSourceOnRemove(void* entity,std::uint32_t handle) noexcept {
+        const auto i=static_cast<unsigned>(handle&kOriginalEhandleIndexMask);
+        if(!Active() || sourceStage_!=SourceManagerStage::BaseRemovePrepared ||
+           entity!=&fixtureWorld_ || handle!=fixtureEntity_.handle ||
+           i>=kNetworkedLiveLimit || raw_[i].unknown!=entity)
+            Refuse("phase1750-OnRemove-before-source-handle-clear");
+        // Manager callback BEFORE base slot removal. Its highwater
+        // scan still observes this soon-to-be-removed raw entity.
+        secondary_.SourceManagerRemoveNetworkable(i,fixtureWorld_.Raw()+8u);
+        if(FixtureCallWorldVirtual(5u)!=fixtureWorld_.Raw()+4u ||
+           FixtureCallSecondaryVirtual(5u)!=nullptr)
+            Refuse("phase1750-PVS-remove-helper-nonzero");
+        if(FixtureCallWorldVirtual(7u)!=&fixtureWorld_ ||
+           FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
+            Refuse("phase1750-renderable-remove-flags");
+        secondary_.SourceManagerRemoveRenderable(i,kHostOnlyRenderableHandle);
+        sourceStage_=SourceManagerStage::ManagerRemoved;
+    }
+    static constexpr std::uint16_t kHostOnlyRenderableHandle=0x0052u;
+#endif
 #if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
     void FixtureApplySourcePackedHandle(std::uint32_t handle) noexcept {
         // Original CWorld primary vtable+4 and+8: true native MSVC
