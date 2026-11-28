@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
 // Fixture-only host registry. The normal client.dll build NEVER includes
 // or publishes this path, and the original source callback graph remains
@@ -215,6 +216,54 @@ public:
         if(networked_==0)highest_=-1;
     }
 #endif
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    // Original manager callbacks operate AFTER the base slot was inserted.
+    void SourceManagerAddNetworkable(unsigned index,void* networkable) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !networkable ||
+           mirrors_[index].networkable || !raw_ || !raw_[index].unknown)
+            Refuse("phase1750-manager-add-invalid");
+        ++networked_;
+        if(static_cast<int>(index)>highest_)highest_=static_cast<int>(index);
+        mirrors_[index].networkable=networkable;
+    }
+    void SourceManagerAddRenderable(unsigned index,std::uint16_t observedHostHandle) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !mirrors_[index].networkable ||
+           observedHostHandle==0xFFFFu)
+            Refuse("phase1750-render-list-insert-invalid");
+        mirrors_[index].opaque_aux=(mirrors_[index].opaque_aux&0xFFFF0000u)|
+                                    observedHostHandle;
+    }
+    void SourceManagerRemoveNetworkable(unsigned index,void* networkable) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !networkable ||
+           mirrors_[index].networkable!=networkable || networked_!=1)
+            Refuse("phase1750-manager-remove-invalid");
+        mirrors_[index].networkable=nullptr;
+        --networked_;
+        // Source 0x24108A9B recomputes highwater before base RemoveAtSlot
+        // clears its raw pointer, so it can still see this entity.
+        if(static_cast<int>(index)>=highest_) {
+            highest_=-1;
+            for(int i=2047;i>=0;--i) {
+                if(raw_[static_cast<unsigned>(i)].unknown) {
+                    highest_=i;
+                    break;
+                }
+            }
+        }
+    }
+    void SourceManagerRemoveRenderable(unsigned index,std::uint16_t observedHostHandle) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit ||
+           (mirrors_[index].opaque_aux&0xFFFFu)!=observedHostHandle ||
+           observedHostHandle==0xFFFFu)
+            Refuse("phase1750-render-list-remove-invalid");
+        mirrors_[index].opaque_aux=(mirrors_[index].opaque_aux&0xFFFF0000u)|
+                                    0xFFFFu;
+    }
+#endif
     void BindEmpty() noexcept {
         mirrors_.fill(MirrorRecord{});
         networked_=flagged_=0;
@@ -261,9 +310,13 @@ public:
     explicit Owner(RefuseCallback refuse) noexcept:
         secondary_(raw_.data(),refuse),refuse_(refuse) {}
 
+    // Retail primary vtable slots 0/1 are OnAddEntity/OnRemoveEntity
+    // callbacks, NOT entrypoints for base slot insertion/removal.
     virtual void __thiscall RegisterEntity(
         void* entity,std::uint32_t packedHandle) noexcept {
-#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+        FixtureSourceOnAdd(entity,packedHandle);
+#elif defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         namespace registry=sin_compat::original_client_entity_registry_phase1740;
         const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
         const auto serial=packedHandle>>kOriginalEhandleSerialShift;
@@ -296,7 +349,9 @@ public:
     }
     virtual void __thiscall UnregisterEntity(
         void* entity,std::uint32_t packedHandle) noexcept {
-#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+        FixtureSourceOnRemove(entity,packedHandle);
+#elif defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         namespace registry=sin_compat::original_client_entity_registry_phase1740;
         const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
         if(!secondary_.Active() || entity!=static_cast<void*>(&fixtureWorld_) ||
