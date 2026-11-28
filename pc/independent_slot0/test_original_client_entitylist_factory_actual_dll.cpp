@@ -479,6 +479,11 @@ int main(int argc,char** argv) {
 #endif
 #if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
         if(phase1749Fixture) {
+            // Source 573B CWorld ctor at 0x240CCE8E initializes
+            // packed ref handle +0xB4 to FFFFFFFF before client
+            // entity-list registration, not to allocator zero.
+            if(read32(fixtureEntity,0xB4u)!=api::kInvalidEhandle)
+                return fail(61,"original CWorld ctor initial handle must be FFFFFFFF");
             // Source 2006 PE32 CWorld primary vtable 3..8 correspond
             // exactly to 0x24054EE0, 0x24054EF0, 0x24054F00,
             // 0x24054F10, 0x24054F20, 0x24054F30. These methods
