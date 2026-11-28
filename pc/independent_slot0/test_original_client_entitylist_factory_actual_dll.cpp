@@ -164,6 +164,20 @@ bool invoke_one_void(void* owner,void* fn,std::uint32_t arg) {
     }
     return before==after;
 }
+bool invoke_two_void(void* owner,void* fn,void* entity,
+                     std::uint32_t handle) {
+    std::uintptr_t before=0u,after=0u;
+    __asm {
+        mov before,esp
+        push handle
+        push entity
+        mov ecx,owner
+        mov eax,fn
+        call eax
+        mov after,esp
+    }
+    return before==after;
+}
 bool init_production(const char* path,HMODULE& module,
                      Factory& create,void*& client,
                      void**& clientVtable) {
@@ -356,6 +370,88 @@ int main(int argc,char** argv) {
               (api::kRawCount-1u)*api::kOriginalRawStride+12u)!=lastRaw)
         return fail(36,"original 4096 raw records must begin self-linked");
 
+    // Phase1746: the ACTUAL client module is built twice from slot0.cpp.
+    // The ordinary client.dll stays EMPTY-only/fatal on all primary
+    // register/remove calls. Only this fixture-only DLL contains a
+    // trusted locally owned sentinel and host-side serial registry.
+    if(argc==3 && std::strcmp(argv[2],"--fixture-live-phase1746")==0) {
+        using SourceToken=void*(__cdecl *)() noexcept;
+        const auto tokenFn=GetProcAddress(
+            module,"SiNTestGetNativeEntityTokenPhase1746");
+        if(!tokenFn || !owned(module,reinterpret_cast<const void*>(tokenFn)))
+            return fail(37,"fixture-only trusted entity token export missing");
+        auto token=reinterpret_cast<SourceToken>(tokenFn);
+        void* const fixtureEntity=token();
+        if(!fixtureEntity)return fail(38,"fixture token before native entity binding");
+        constexpr unsigned kIndex=7u;
+        constexpr std::uint32_t kFirstHandle=0x01234007u;
+        constexpr std::uint32_t kSecondHandle=0x01235007u;
+        if(!invoke_two_void(reinterpret_cast<void*>(base),
+                            parentSlots[0],fixtureEntity,kFirstHandle))
+            return fail(39,"native parent slot0 register RET8 stack balance");
+        if(read32(reinterpret_cast<void*>(base),
+                  api::kOriginalRawOffset+
+                  kIndex*api::kOriginalRawStride)!=
+                  reinterpret_cast<std::uintptr_t>(fixtureEntity) ||
+           read32(reinterpret_cast<void*>(base),
+                  api::kOriginalRawOffset+
+                  kIndex*api::kOriginalRawStride+4u)!=0x1234u)
+            return fail(40,"actual client.dll source raw 16B slot not initialized");
+        if(!invoke_one(secondary,slots[0],kIndex,
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+           !invoke_one(secondary,slots[1],kFirstHandle,
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+           !invoke_one(secondary,slots[2],kFirstHandle,
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+           !invoke_one(secondary,slots[3],kIndex,
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+           !invoke_one(secondary,slots[4],kFirstHandle,
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+           !invoke_one(secondary,slots[5],0u,1u) ||
+           !invoke_one(secondary,slots[5],1u,1u) ||
+           !invoke_int(secondary,slots[6],static_cast<int>(kIndex)))
+            return fail(41,"live synthetic entity through all six read slots");
+        if(!invoke_one(secondary,slots[2],0x01235007u,0u) ||
+           !invoke_one(secondary,slots[1],0x01235007u,0u) ||
+           !invoke_one(secondary,slots[4],0x01235007u,0u))
+            return fail(42,"wrong 15-bit serial must never resolve");
+        if(!invoke_two_void(reinterpret_cast<void*>(base),
+                            parentSlots[1],fixtureEntity,kFirstHandle) ||
+           !invoke_one(secondary,slots[0],kIndex,0u) ||
+           !invoke_one(secondary,slots[2],kFirstHandle,0u) ||
+           !invoke_one(secondary,slots[3],kIndex,0u) ||
+           !invoke_one(secondary,slots[5],0u,0u) ||
+           !invoke_int(secondary,slots[6],-1) ||
+           read32(reinterpret_cast<void*>(base),
+                  api::kOriginalRawOffset+
+                  kIndex*api::kOriginalRawStride+4u)!=0x1235u)
+            return fail(43,"source fixture unlink and serial invalidation");
+        // Re-add to the same physical slot using the incremented
+        // serial. Original 12-bit index/15-bit serial lookup remains
+        // stable on the exact CreateInterface secondary object.
+        if(!invoke_two_void(reinterpret_cast<void*>(base),
+                            parentSlots[0],fixtureEntity,kSecondHandle) ||
+           !invoke_one(secondary,slots[2],kFirstHandle,0u) ||
+           !invoke_one(secondary,slots[1],kSecondHandle,
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+           !invoke_two_void(reinterpret_cast<void*>(base),
+                            parentSlots[1],fixtureEntity,kSecondHandle) ||
+           !invoke_one(secondary,slots[0],kIndex,0u))
+            return fail(44,"native slot reuse and stale serial isolation");
+        if(!invoke_void(client,clientVtable[1]) ||
+           create(api::kInterfaceName,nullptr) ||
+           token()!=nullptr)
+            return fail(45,"fixture owner must revoke on original client shutdown");
+        std::puts("PASS Phase1746 actual loaded PE32 fixture-only client DLL: "
+                  "CreateInterface VClient011/EntityList003, original 21 "
+                  "engine factory queries, real primary virtual RET8 "
+                  "registration/removal, all nine native secondary slots, "
+                  "4096x16 raw records, serial stale rejection and reuse, "
+                  "empty-state after unlink, shutdown revocation. "
+                  "Production client.dll still refuses entity callbacks.");
+        return 0;
+    }
+
     // Verify ALL 9 real MSVC vcall slot return and cleanup ABIs.
     if(!invoke_one(secondary,slots[0],0u,0u) ||
        !invoke_one(secondary,slots[0],4095u,0u) ||
@@ -395,6 +491,8 @@ int main(int argc,char** argv) {
        create("ClientLeafSystem001",nullptr) ||
        create("VClientEntityList004",nullptr))
         return fail(31,"cannot invent next unimplemented factories");
+    if(GetProcAddress(module,"SiNTestGetNativeEntityTokenPhase1746"))
+        return fail(46,"production client.dll accidentally exports fixture token");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
     if(!invoke_void(client,clientVtable[1]) ||
