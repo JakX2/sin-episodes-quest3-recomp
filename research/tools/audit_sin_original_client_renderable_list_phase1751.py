@@ -62,7 +62,7 @@ def verify_original(original:bytes)->None:
     expected_e8(base,code,0x2410658A,NATIVE_GROW_VA)
     expected_e8(base,code,0x24108686,NATIVE_ALLOC_VA)
     expected_e8(base,code,0x24108690,NATIVE_UNLINK_VA)
-    expected_e8(base,code,0x24108A2E,NATIVE_APPEND_VA)
+    expected_e8(base,code,0x24108A34,NATIVE_APPEND_VA)
     expected_e8(base,code,0x24108AEF,NATIVE_UNLINK_VA)
     # Native list append+0x0C/+0x0E head/tail and +0x12 count.
     need(bytes.fromhex("66897e0c") in append and
