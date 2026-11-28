@@ -568,6 +568,24 @@ int main(int argc,char** argv) {
             constexpr unsigned i=7u;
             constexpr std::uint32_t first=0x01234007u;
             constexpr std::uint32_t next=0x01235007u;
+            const std::uint32_t expectedRenderHandle=
+                phase1751Fixture?0u:0x0052u;
+#if defined(SIN_PHASE1751_TEST_RENDER)
+            using RenderField=std::uint32_t(__cdecl *)(std::uint32_t) noexcept;
+            RenderField renderState=nullptr;
+            if(phase1751Fixture) {
+                const auto fn=GetProcAddress(
+                    module,"SiNTestGetHostRenderableListStatePhase1751");
+                if(!fn || !owned(module,reinterpret_cast<const void*>(fn)))
+                    return fail(73,"host source render allocator introspection not in DLL");
+                renderState=reinterpret_cast<RenderField>(fn);
+                if(renderState(0u)!=0xFFFFu || renderState(1u)!=0xFFFFu ||
+                   renderState(2u)!=0xFFFFu || renderState(3u)!=0u ||
+                   renderState(4u)!=0u || renderState(5u)!=0xFFFFu ||
+                   renderState(6u)!=1u)
+                    return fail(74,"host source 8B list initial head/free/highwater");
+            }
+#endif
             constexpr unsigned mirrorOffset=0x14u+i*8u;
             constexpr unsigned rawOffset=api::kOriginalRawOffset+
                                          i*api::kOriginalRawStride;
@@ -609,8 +627,16 @@ int main(int argc,char** argv) {
                !invoke_one(secondary,slots[5],0u,1u) ||
                !invoke_one(secondary,slots[5],1u,1u) ||
                !invoke_int(secondary,slots[6],static_cast<int>(i)) ||
-               (read32(secondary,mirrorOffset+4u)&0xFFFFu)!=0x0052u)
+               (read32(secondary,mirrorOffset+4u)&0xFFFFu)!=expectedRenderHandle)
                 return fail(66,"source manager OnAdd mirror count/highwater/render index");
+#if defined(SIN_PHASE1751_TEST_RENDER)
+            if(phase1751Fixture &&
+               (renderState(0u)!=0u || renderState(1u)!=0u ||
+                renderState(2u)!=0xFFFFu || renderState(3u)!=1u ||
+                renderState(4u)!=1u || renderState(5u)!=0u ||
+                renderState(6u)!=1u))
+                return fail(75,"native manager linked-list first real 8B index");
+#endif
             if(prepare(next)!=0u || finalize(first)!=0u ||
                prepare(first)!=1u || read32(fixtureEntity,0xB4u)!=
                      api::kInvalidEhandle ||
@@ -628,6 +654,14 @@ int main(int argc,char** argv) {
                read32(reinterpret_cast<void*>(base),rawOffset)!=
                      reinterpret_cast<std::uintptr_t>(fixtureEntity))
                 return fail(68,"source OnRemove callback ran after base raw unlink");
+#if defined(SIN_PHASE1751_TEST_RENDER)
+            if(phase1751Fixture &&
+               (renderState(0u)!=0xFFFFu || renderState(1u)!=0xFFFFu ||
+                renderState(2u)!=0u || renderState(3u)!=0u ||
+                renderState(4u)!=1u || renderState(5u)!=0xFFFFu ||
+                renderState(6u)!=1u))
+                return fail(76,"native source list free stack after manager OnRemove");
+#endif
             if(finalize(first)!=1u || finalize(first)!=0u ||
                read32(reinterpret_cast<void*>(base),rawOffset)!=0u ||
                read32(reinterpret_cast<void*>(base),rawOffset+4u)!=0x1235u ||
@@ -648,13 +682,29 @@ int main(int argc,char** argv) {
                read32(reinterpret_cast<void*>(base),rawOffset+4u)!=0x1236u ||
                read32(fixtureEntity,0xB4u)!=api::kInvalidEhandle)
                 return fail(70,"manager source serial reuse and second remove");
+#if defined(SIN_PHASE1751_TEST_RENDER)
+            if(phase1751Fixture &&
+               (renderState(0u)!=0xFFFFu || renderState(1u)!=0xFFFFu ||
+                renderState(2u)!=0u || renderState(3u)!=0u ||
+                renderState(4u)!=1u || renderState(5u)!=0xFFFFu ||
+                renderState(6u)!=1u ||
+                (read32(secondary,mirrorOffset+4u)&0xFFFFu)!=0xFFFFu))
+                return fail(77,"reused source-linked render index leaked after second remove");
+#endif
             if(!check_guard_in_child(argv[1]))
                 return fail(71,"phase1750 untrusted native manager caller was accepted");
             if(!invoke_void(client,clientVtable[1]) ||
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts("PASS Phase1750 real loaded native PE32 client.dll: "
+            std::puts(phase1751Fixture?
+                      "PASS Phase1751 real loaded native PE32 client.dll: "
+                      "authentic CClientEntityList callbacks and bounded "
+                      "source 8B render node alloc/unlink, 16-bit index0 "
+                      "recycled by freeHead, source head/tail/count/highwater "
+                      "and mirror offset+4, two insertion/removal cycles, "
+                      "native x86 parent RET8 with game engine still BLOCKED" :
+                      "PASS Phase1750 real loaded native PE32 client.dll: "
                       "authentic CClientEntityList OnAddEntity/OnRemoveEntity "
                       "parent virtual roles, separate base add/remove stages, "
                       "source CWorld+8 networkable, three 3B zero helpers, "
@@ -829,7 +879,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestRunSpatialFactoryRoundTripPhase1747") ||
        GetProcAddress(module,"SiNTestBeginBaseInsertPhase1750") ||
        GetProcAddress(module,"SiNTestPrepareBaseRemovePhase1750") ||
-       GetProcAddress(module,"SiNTestFinalizeBaseRemovePhase1750"))
+       GetProcAddress(module,"SiNTestFinalizeBaseRemovePhase1750") ||
+       GetProcAddress(module,"SiNTestGetHostRenderableListStatePhase1751"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
