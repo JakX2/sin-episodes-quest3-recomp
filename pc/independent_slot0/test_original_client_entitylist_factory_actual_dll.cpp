@@ -588,8 +588,9 @@ int main(int argc,char** argv) {
        create("ClientLeafSystem001",nullptr) ||
        create("VClientEntityList004",nullptr))
         return fail(31,"cannot invent next unimplemented factories");
-    if(GetProcAddress(module,"SiNTestGetNativeEntityTokenPhase1746"))
-        return fail(46,"production client.dll accidentally exports fixture token");
+    if(GetProcAddress(module,"SiNTestGetNativeEntityTokenPhase1746") ||
+       GetProcAddress(module,"SiNTestRunSpatialFactoryRoundTripPhase1747"))
+        return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
     if(!invoke_void(client,clientVtable[1]) ||
