@@ -6,6 +6,7 @@ on:
       - '.github/workflows/sin-original-client-world-spatial-handle-phase1738.yml'
       - 'include/sin_compat/original_client_world_spatial_handle_phase1738.hpp'
       - 'tests/test_original_client_world_spatial_handle_phase1738.cpp'
+      - 'tests/test_original_client_world_host_chain_phase1738.cpp'
       - 'research/tools/audit_sin_original_client_world_spatial_handle_phase1738.py'
   workflow_dispatch:
 
@@ -22,10 +23,18 @@ jobs:
           /tmp/sin-phase1738-gcc
           clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_spatial_handle_phase1738.cpp -o /tmp/sin-phase1738-clang
           /tmp/sin-phase1738-clang
+      - name: Complete CWorld host integration smoke under GCC and Clang
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_host_chain_phase1738.cpp -o /tmp/sin-phase1738-chain-gcc
+          /tmp/sin-phase1738-chain-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_world_host_chain_phase1738.cpp -o /tmp/sin-phase1738-chain-clang
+          /tmp/sin-phase1738-chain-clang
       - name: AddressSanitizer and UndefinedBehaviorSanitizer
         run: |
-          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_world_spatial_handle_phase1738.cpp -o /tmp/sin-phase1738-san
-          /tmp/sin-phase1738-san
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_world_spatial_handle_phase1738.cpp -o /tmp/sin-phase1738-spatial-san
+          /tmp/sin-phase1738-spatial-san
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_world_host_chain_phase1738.cpp -o /tmp/sin-phase1738-chain-san
+          /tmp/sin-phase1738-chain-san
   native32-msvc:
     runs-on: windows-latest
     steps:
@@ -38,3 +47,16 @@ jobs:
         run: |
           cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_world_spatial_handle_phase1738.cpp /Fe:sin-phase1738.exe
           sin-phase1738.exe
+      - name: Build and execute standalone Win32 CWorld chain smoke
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /W4 /WX /EHsc /Iinclude tests\test_original_client_world_host_chain_phase1738.cpp /Fe:sin-phase1738-host-chain.exe
+          sin-phase1738-host-chain.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1738-win32-offline-smoke
+          path: |
+            sin-phase1738.exe
+            sin-phase1738-host-chain.exe
+          if-no-files-found: error
+          retention-days: 7
