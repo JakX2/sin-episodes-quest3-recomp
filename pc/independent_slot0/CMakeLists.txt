@@ -2330,6 +2330,51 @@ add_test(NAME independent_client_manager_callbacks_phase1750_actual_dll_native
 set_tests_properties(independent_client_manager_callbacks_phase1750_actual_dll_native
   PROPERTIES TIMEOUT 90)
 
+# Phase1751: independent bounded source 8B renderable list fixture.
+# Unlike Phase1750's synthetic fixed 0x0052 index, this version
+# allocates an original-format 16-bit list node, unlinks it, pushes
+# it to the free stack and REUSES its index on the second registration.
+# This DLL is test-only, NEVER installed over the game client.dll.
+add_library(sin_slot0_client_phase1751_render_fixture SHARED
+  slot0.cpp original_ammo_definitions.cpp weapon_network_contract.cpp
+  native_weapon_datatables.cpp
+  native_client_overlay_watchers.cpp native_client_overlay_history.cpp
+  native_client_overlay_interpolate.cpp native_client_overlay_pool.cpp
+  native_client_overlay_events.cpp native_client_vgui_button.cpp)
+target_compile_features(sin_slot0_client_phase1751_render_fixture PRIVATE cxx_std_17)
+target_compile_definitions(sin_slot0_client_phase1751_render_fixture PRIVATE
+  SIN_ROLE_client=1 SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE=1
+  SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747=1
+  SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748=1
+  SIN_SOURCE_WORLD_ENTITY_GETTERS_PHASE1749=1
+  SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750=1
+  SIN_SOURCE_RENDER_LIST_PHASE1751=1)
+target_include_directories(sin_slot0_client_phase1751_render_fixture
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+set_target_properties(sin_slot0_client_phase1751_render_fixture PROPERTIES
+  OUTPUT_NAME "client_render_list_fixture_phase1751"
+  PREFIX ""
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fixture-only")
+
+add_executable(sin_original_client_manager_phase1751_render_test
+  test_original_client_entitylist_factory_actual_dll.cpp)
+target_compile_features(sin_original_client_manager_phase1751_render_test
+  PRIVATE cxx_std_17)
+target_compile_definitions(sin_original_client_manager_phase1751_render_test
+  PRIVATE SIN_PHASE1747_TEST_SPATIAL=1 SIN_PHASE1748_TEST_HANDLE=1
+          SIN_PHASE1749_TEST_WORLD_GETTERS=1
+          SIN_PHASE1750_TEST_MANAGER=1 SIN_PHASE1751_TEST_RENDER=1)
+target_include_directories(sin_original_client_manager_phase1751_render_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_dependencies(sin_original_client_manager_phase1751_render_test
+  sin_slot0_client_phase1751_render_fixture)
+add_test(NAME independent_client_render_list_phase1751_actual_dll_native
+  COMMAND sin_original_client_manager_phase1751_render_test
+    "$<TARGET_FILE:sin_slot0_client_phase1751_render_fixture>"
+    --fixture-render-list-phase1751)
+set_tests_properties(independent_client_render_list_phase1751_actual_dll_native
+  PROPERTIES TIMEOUT 90)
+
 # Phase1689 original-source gate is separate from the loaded
 # replacement DLL regression: public CI uses ONLY invented
 # sparse opcode windows and mutation tests. The owner-only

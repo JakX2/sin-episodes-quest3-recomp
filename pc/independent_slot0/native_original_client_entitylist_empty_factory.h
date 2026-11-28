@@ -47,6 +47,9 @@
 // unsupported for arbitrary retail entities.
 #include "sin_compat/original_client_entity_registry_phase1740.hpp"
 #include "sin_compat/original_client_world_native32_abi_phase1744.hpp"
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#include "sin_compat/original_client_renderable_list_phase1751.hpp"
+#endif
 #endif
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
@@ -414,6 +417,10 @@ public:
         fixtureWorld_.Bind();
 #if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
         sourceStage_=SourceManagerStage::Empty;
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+        sourceRenderList_={};
+        sourceRenderHandle_=sin_compat::original_client_renderable_list_phase1751::kInvalid;
+#endif
 #endif
 #endif
         return &secondary_;
@@ -487,6 +494,23 @@ public:
         return true;
     }
 #endif
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+    // Test-only introspection of source 16-bit linked-list geometry.
+    // These are HOST state values, not real commercial engine pointers.
+    std::uint32_t FixtureRenderListField(std::uint32_t index) const noexcept {
+        switch(index) {
+            case 0u:return sourceRenderList_.head;
+            case 1u:return sourceRenderList_.tail;
+            case 2u:return sourceRenderList_.freeHead;
+            case 3u:return sourceRenderList_.count;
+            case 4u:return sourceRenderList_.highwater;
+            case 5u:return sourceRenderHandle_;
+            case 6u:return sin_compat::original_client_renderable_list_phase1751::
+                           Check(sourceRenderList_)?1u:0u;
+            default:return 0xFFFFFFFFu;
+        }
+    }
+#endif
     std::uint32_t FixtureHandle() const noexcept {return fixtureEntity_.handle;}
     unsigned FixtureInsertions() const noexcept {return fixtureEntity_.insertions;}
     unsigned FixtureRemovals() const noexcept {return fixtureEntity_.removals;}
@@ -538,10 +562,24 @@ private:
         void* const renderable=FixtureCallWorldVirtual(7u);
         if(renderable!=&fixtureWorld_)
             Refuse("phase1750-renderable-source-offset");
-        // Native linked renderable allocator at manager+0x18028 is
-        // NOT ported. Use explicit host-only 16-bit list handle as a
-        // source field-write WITNESS, not a purported engine handle.
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+        namespace linked=sin_compat::original_client_renderable_list_phase1751;
+        if(!linked::Check(sourceRenderList_))
+            Refuse("phase1751-render-list-corrupt-before-add");
+        const auto token=static_cast<std::uint32_t>(
+            reinterpret_cast<std::uintptr_t>(renderable));
+        const auto inserted=linked::Append(sourceRenderList_,token);
+        if(inserted.status!=linked::Status::Inserted ||
+           inserted.index==linked::kInvalid ||
+           !linked::Check(sourceRenderList_))
+            Refuse("phase1751-render-list-insert-refused");
+        sourceRenderHandle_=inserted.index;
+        secondary_.SourceManagerAddRenderable(i,sourceRenderHandle_);
+#else
+        // Phase1750 used a host-supplied fixed index, because its
+        // actual 8-byte node allocator was not yet reconstructed.
         secondary_.SourceManagerAddRenderable(i,kHostOnlyRenderableHandle);
+#endif
         // Original CWorld renderable virtual+0xC4, full 3B XOR EAX,EAX.
         if(FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
             Refuse("phase1750-CWorld-renderable-flags-not-zero");
@@ -562,7 +600,20 @@ private:
         if(FixtureCallWorldVirtual(7u)!=&fixtureWorld_ ||
            FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
             Refuse("phase1750-renderable-remove-flags");
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+        namespace linked=sin_compat::original_client_renderable_list_phase1751;
+        const auto token=static_cast<std::uint32_t>(
+            reinterpret_cast<std::uintptr_t>(&fixtureWorld_));
+        const auto removed=linked::Remove(
+            sourceRenderList_,sourceRenderHandle_,token);
+        if(removed.status!=linked::Status::Removed ||
+           !linked::Check(sourceRenderList_))
+            Refuse("phase1751-render-list-unlink-refused");
+        secondary_.SourceManagerRemoveRenderable(i,sourceRenderHandle_);
+        sourceRenderHandle_=linked::kInvalid;
+#else
         secondary_.SourceManagerRemoveRenderable(i,kHostOnlyRenderableHandle);
+#endif
         sourceStage_=SourceManagerStage::ManagerRemoved;
     }
     static constexpr std::uint16_t kHostOnlyRenderableHandle=0x0052u;
@@ -619,6 +670,12 @@ private:
         fixtureRegistry_{};
 #if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
     SourceManagerStage sourceStage_=SourceManagerStage::Empty;
+#if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+    sin_compat::original_client_renderable_list_phase1751::HostList<64u>
+        sourceRenderList_{};
+    std::uint16_t sourceRenderHandle_=
+        sin_compat::original_client_renderable_list_phase1751::kInvalid;
+#endif
 #endif
 #endif
 };
