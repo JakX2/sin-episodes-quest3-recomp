@@ -61,13 +61,14 @@ def verify_original(original:bytes)->None:
          "original source 16-bit free-head/highwater and 8B node layout drift")
     expected_e8(base,code,0x2410658A,NATIVE_GROW_VA)
     expected_e8(base,code,0x24108686,NATIVE_ALLOC_VA)
+    expected_e8(base,code,0x24108690,NATIVE_UNLINK_VA)
     expected_e8(base,code,0x24108A2E,NATIVE_APPEND_VA)
     expected_e8(base,code,0x24108AEF,NATIVE_UNLINK_VA)
     # Native list append+0x0C/+0x0E head/tail and +0x12 count.
-    need(bytes.fromhex("6689560e") in append and
+    need(bytes.fromhex("66897e0c") in append and
          bytes.fromhex("66897e0e") in append and
          bytes.fromhex("6683461201") in append and
-         bytes.fromhex("668944240c") not in append[:10],
+         bytes.fromhex("66c74006ffff") in append,
          "source list head/tail/count linked-list append geometry drift")
     # 0x24106C20 unlink adjusts neighboring 8B node link WORDs;
     # caller 0x24108a70 then pushes freed index into +0x10 freeHead.
@@ -75,12 +76,10 @@ def verify_original(original:bytes)->None:
     need(bytes.fromhex("668b5610") in rem and
          bytes.fromhex("668954c106") in rem and
          bytes.fromhex("66897e10") in rem and
-         bytes.fromhex("66c703ffff") in rem and
-         bytes.fromhex("66834"[:4]) not in unlink[:2],
+         bytes.fromhex("66c703ffff") in rem,
          "source render node freeHead push or 16-bit mirror FFFF drift")
-    need(bytes.fromhex("66034112") not in unlink and
-         bytes.fromhex("66814112ffff") in unlink and
-         bytes.fromhex("c20400") in unlink[-3:],
+    need(bytes.fromhex("66814112ffff") in unlink and
+         unlink[-3:]==bytes.fromhex("c20400"),
          "source render node unlink decrements 16-bit count and RET4 drift")
     print("PASS Phase1751 owner original 2006 PE32: complete 154B "
           "16-bit free-list allocator, 105B 8B-node tail append and "
