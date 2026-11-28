@@ -308,7 +308,8 @@ int main(int argc,char** argv) {
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
     if(argc==3 &&
        (std::strcmp(argv[2],"--fixture-spatial-phase1747")==0 ||
-        std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0))
+        std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0 ||
+        std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -409,9 +410,17 @@ int main(int argc,char** argv) {
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
 #if defined(SIN_PHASE1748_TEST_HANDLE)
-    const bool phase1748Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0;
+#if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
+    const bool phase1749Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0;
 #else
+    const bool phase1749Fixture=false;
+#endif
+    const bool phase1748Fixture=phase1749Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0);
+#else
+    const bool phase1749Fixture=false;
     const bool phase1748Fixture=false;
 #endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
@@ -466,6 +475,24 @@ int main(int argc,char** argv) {
                 sizeof(observed));
             if(observed!=source_spatial::kInvalid)
                 return fail(52,"CWorld original spatial handle must return to FFFF");
+        }
+#endif
+#if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
+        if(phase1749Fixture) {
+            // Source 2006 PE32 CWorld primary vtable 3..8 correspond
+            // exactly to 0x24054EE0, 0x24054EF0, 0x24054F00,
+            // 0x24054F10, 0x24054F20, 0x24054F30. These methods
+            // only return source object/subobject pointers; no original
+            // engine IClientRenderable/Networkable virtuals may run.
+            constexpr unsigned indices[]={3u,4u,5u,6u,7u,8u};
+            constexpr std::uintptr_t deltas[]={0x16Cu,8u,4u,0u,0u,12u};
+            for(unsigned k=0u;k<6u;++k) {
+                if(!owned(module,worldPrimary[indices[k]]) ||
+                   !invoke_noarg_ptr(
+                       fixtureEntity,worldPrimary[indices[k]],
+                       reinterpret_cast<std::uintptr_t>(fixtureEntity)+deltas[k]))
+                    return fail(60,"source six CWorld getter native vtable routes or ABI");
+            }
         }
 #endif
 #if defined(SIN_PHASE1748_TEST_HANDLE)
@@ -575,7 +602,16 @@ int main(int argc,char** argv) {
            create(api::kInterfaceName,nullptr) ||
            token()!=nullptr)
             return fail(45,"fixture owner must revoke on original client shutdown");
-        std::puts(phase1748Fixture?
+        std::puts(phase1749Fixture?
+                  "PASS Phase1749 loaded PE32 native client DLL: all six "
+                  "source-2006 CWorld primary virtual +0x0C..+0x20 "
+                  "subobject getter methods, actual MSVC x86 RET0, "
+                  "module-owned executable pointers, source +0x10 "
+                  "networkable and +0x1C renderable owner returns, "
+                  "prior source handle callbacks, entity-list and "
+                  "SpatialPartition001 host handoff; manager rendering "
+                  "callbacks remain BLOCKED" :
+                  phase1748Fixture?
                   "PASS Phase1748 loaded PE32 client DLL: complete source "
                   "CWorld vtable+4/+8 native SetRefEHandle/GetRefEHandle, "
                   "MSVC RET4/RET0, exact owner+0xB4 writes and FFFF "
