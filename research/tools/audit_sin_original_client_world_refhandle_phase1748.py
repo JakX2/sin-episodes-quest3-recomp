@@ -59,11 +59,16 @@ def verify_original(original:bytes)->None:
          "original source world primary virtual+4/+8 routing drift")
     add=read(base,code,ORIGINAL_INSERT_VA,106)
     remove=read(base,code,ORIGINAL_REMOVE_VA,176)
-    need(add.count(bytes.fromhex("ff5204"))==1 and
-         remove.count(bytes.fromhex("ff5204"))==1 and
-         bytes.fromhex("c7442410ffffffff") in remove and
+    # RemoveAtSlot has TWO separate virtual+4 dispatches:
+    # first entity.SetRefEHandle(INVALID), then manager.OnRemoveEntity.
+    # Both use FF 52 04; they must remain in this source order.
+    calls=bytes.fromhex("ff5204")
+    positions=[i for i in range(len(remove)) if remove.startswith(calls,i)]
+    invalid=remove.find(bytes.fromhex("c7442410ffffffff"))
+    need(add.count(calls)==1 and
+         len(positions)==2 and 0<=invalid<positions[0]<positions[1] and
          bytes.fromhex("81e1ff7f0000") in remove,
-         "source entity register/remove virtual+4, invalid handle or serial mask drift")
+         "source entity setter then manager OnRemove virtual+4, invalid handle or serial mask drift")
     print("PASS Phase1748 original 2006 PE32 SHA: complete 15B "
           "CWorld SetRefEHandle virtual+4 writes DWORD owner+0xB4 "
           "with RET4; complete 7B GetRefEHandle virtual+8 "
