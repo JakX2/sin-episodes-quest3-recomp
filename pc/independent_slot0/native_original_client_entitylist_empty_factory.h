@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
 // Fixture-only host registry. The normal client.dll build NEVER includes
 // or publishes this path, and the original source callback graph remains
@@ -215,6 +216,54 @@ public:
         if(networked_==0)highest_=-1;
     }
 #endif
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    // Original manager callbacks operate AFTER the base slot was inserted.
+    void SourceManagerAddNetworkable(unsigned index,void* networkable) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !networkable ||
+           mirrors_[index].networkable || !raw_ || !raw_[index].unknown)
+            Refuse("phase1750-manager-add-invalid");
+        ++networked_;
+        if(static_cast<int>(index)>highest_)highest_=static_cast<int>(index);
+        mirrors_[index].networkable=networkable;
+    }
+    void SourceManagerAddRenderable(unsigned index,std::uint16_t observedHostHandle) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !mirrors_[index].networkable ||
+           observedHostHandle==0xFFFFu)
+            Refuse("phase1750-render-list-insert-invalid");
+        mirrors_[index].opaque_aux=(mirrors_[index].opaque_aux&0xFFFF0000u)|
+                                    observedHostHandle;
+    }
+    void SourceManagerRemoveNetworkable(unsigned index,void* networkable) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit || !networkable ||
+           mirrors_[index].networkable!=networkable || networked_!=1)
+            Refuse("phase1750-manager-remove-invalid");
+        mirrors_[index].networkable=nullptr;
+        --networked_;
+        // Source 0x24108A9B recomputes highwater before base RemoveAtSlot
+        // clears its raw pointer, so it can still see this entity.
+        if(static_cast<int>(index)>=highest_) {
+            highest_=-1;
+            for(int i=2047;i>=0;--i) {
+                if(raw_[static_cast<unsigned>(i)].unknown) {
+                    highest_=i;
+                    break;
+                }
+            }
+        }
+    }
+    void SourceManagerRemoveRenderable(unsigned index,std::uint16_t observedHostHandle) noexcept {
+        MustBeActive();
+        if(index>=kNetworkedLiveLimit ||
+           (mirrors_[index].opaque_aux&0xFFFFu)!=observedHostHandle ||
+           observedHostHandle==0xFFFFu)
+            Refuse("phase1750-render-list-remove-invalid");
+        mirrors_[index].opaque_aux=(mirrors_[index].opaque_aux&0xFFFF0000u)|
+                                    0xFFFFu;
+    }
+#endif
     void BindEmpty() noexcept {
         mirrors_.fill(MirrorRecord{});
         networked_=flagged_=0;
@@ -251,9 +300,10 @@ private:
 };
 
 // Actual owner PRIMARY 3 virtuals, with original ABI signatures.
-// Original parent slots0/1 are the ONLY insertion/removal path.
-// These are deliberately fatal until source entity ownership,
-// serial generations and callback graph can be integrated.
+// Original parent slots0/1 are manager OnAddEntity/OnRemoveEntity callbacks,
+// called FROM the separate 106B/176B CBaseEntityList base insertion/removal.
+// The standard client.dll retains fatal guards. The Phase1750-only
+// fixture models this distinction using separate explicit base stages.
 // The primary virtual deleting destructor is also fatal because
 // the owner is retained for the whole engine diagnostic session.
 class Owner final {
@@ -261,9 +311,13 @@ public:
     explicit Owner(RefuseCallback refuse) noexcept:
         secondary_(raw_.data(),refuse),refuse_(refuse) {}
 
+    // Retail primary vtable slots 0/1 are OnAddEntity/OnRemoveEntity
+    // callbacks, NOT entrypoints for base slot insertion/removal.
     virtual void __thiscall RegisterEntity(
         void* entity,std::uint32_t packedHandle) noexcept {
-#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+        FixtureSourceOnAdd(entity,packedHandle);
+#elif defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         namespace registry=sin_compat::original_client_entity_registry_phase1740;
         const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
         const auto serial=packedHandle>>kOriginalEhandleSerialShift;
@@ -296,7 +350,9 @@ public:
     }
     virtual void __thiscall UnregisterEntity(
         void* entity,std::uint32_t packedHandle) noexcept {
-#if defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+        FixtureSourceOnRemove(entity,packedHandle);
+#elif defined(SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE)
         namespace registry=sin_compat::original_client_entity_registry_phase1740;
         const auto index=static_cast<unsigned>(packedHandle&kOriginalEhandleIndexMask);
         if(!secondary_.Active() || entity!=static_cast<void*>(&fixtureWorld_) ||
@@ -356,6 +412,9 @@ public:
             Refuse("fixture-init-host-registry-rejected");
         fixtureEntity_=FixtureEntity{};
         fixtureWorld_.Bind();
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+        sourceStage_=SourceManagerStage::Empty;
+#endif
 #endif
         return &secondary_;
     }
@@ -373,12 +432,141 @@ public:
         return secondary_.Active() && fixtureWorld_.SourceShapeVerified()
             ? &fixtureWorld_ : nullptr;
     }
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    enum class SourceManagerStage : std::uint8_t {
+        Empty, BaseInserted, ManagerAdded, BaseRemovePrepared, ManagerRemoved
+    };
+    bool FixtureSourceBaseInsert(std::uint32_t handle) noexcept {
+        namespace registry=sin_compat::original_client_entity_registry_phase1740;
+        const auto i=static_cast<unsigned>(handle&kOriginalEhandleIndexMask);
+        const auto serial=handle>>kOriginalEhandleSerialShift;
+        if(!Active() || !fixtureWorld_.SourceShapeVerified() ||
+           sourceStage_!=SourceManagerStage::Empty || handle==0u ||
+           handle==kInvalidEhandle || i>=kNetworkedLiveLimit ||
+           serial>registry::kSerialMask || raw_[i].unknown)
+            return false;
+        const auto added=registry::AddNetworkable(
+            fixtureRegistry_,i,static_cast<std::uint32_t>(
+                 reinterpret_cast<std::uintptr_t>(&fixtureWorld_)),
+            static_cast<std::int32_t>(serial));
+        if(added.status!=registry::Status::AddedInertEntity ||
+           added.sourceHandleBits!=handle)return false;
+        raw_[i].unknown=&fixtureWorld_;
+        raw_[i].serial=serial;
+        FixtureApplySourcePackedHandle(handle);
+        fixtureEntity_.handle=handle;
+        ++fixtureEntity_.insertions;
+        sourceStage_=SourceManagerStage::BaseInserted;
+        return true;
+    }
+    bool FixtureSourcePrepareRemove(std::uint32_t handle) noexcept {
+        if(!Active() || sourceStage_!=SourceManagerStage::ManagerAdded ||
+           fixtureEntity_.handle!=handle)return false;
+        // Exact original 176B source BaseEntityList removal order:
+        // entity SetRefEHandle(INVALID), THEN manager OnRemove callback.
+        FixtureApplySourcePackedHandle(kInvalidEhandle);
+        sourceStage_=SourceManagerStage::BaseRemovePrepared;
+        return true;
+    }
+    bool FixtureSourceFinalizeRemove(std::uint32_t handle) noexcept {
+        namespace registry=sin_compat::original_client_entity_registry_phase1740;
+        const auto i=static_cast<unsigned>(handle&kOriginalEhandleIndexMask);
+        if(!Active() || sourceStage_!=SourceManagerStage::ManagerRemoved ||
+           fixtureEntity_.handle!=handle || i>=kNetworkedLiveLimit ||
+           raw_[i].unknown!=&fixtureWorld_ ||
+           fixtureRegistry_.slots[i].entityToken!=static_cast<std::uint32_t>(
+                   reinterpret_cast<std::uintptr_t>(&fixtureWorld_)))
+            return false;
+        const auto removed=registry::Remove(fixtureRegistry_,handle);
+        if(removed.status!=registry::Status::RemovedInertEntity)return false;
+        raw_[i].unknown=nullptr;
+        raw_[i].serial=fixtureRegistry_.slots[i].serial;
+        fixtureEntity_.handle=kInvalidEhandle;
+        ++fixtureEntity_.removals;
+        sourceStage_=SourceManagerStage::Empty;
+        return true;
+    }
+#endif
     std::uint32_t FixtureHandle() const noexcept {return fixtureEntity_.handle;}
     unsigned FixtureInsertions() const noexcept {return fixtureEntity_.insertions;}
     unsigned FixtureRemovals() const noexcept {return fixtureEntity_.removals;}
 #endif
 
 private:
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    using SourceNoarg=void*(__thiscall *)(void*) noexcept;
+    void* FixtureCallWorldVirtual(std::size_t slot) noexcept {
+        if(slot>=sin_compat::original_client_world_native32_abi_phase1744::
+                    kBoundedPrimaryEntries ||
+           !fixtureWorld_.SourceShapeVerified())
+            Refuse("phase1750-world-native-virtual-outside-guard");
+        SourceNoarg fn=nullptr;
+        const auto raw=fixtureWorld_.primary[slot];
+        std::memcpy(&fn,&raw,sizeof(fn));
+        if(!fn)Refuse("phase1750-world-native-virtual-missing");
+        return fn(&fixtureWorld_);
+    }
+    void* FixtureCallSecondaryVirtual(std::size_t slot) noexcept {
+        if(slot>=sin_compat::original_client_world_native32_abi_phase1744::
+                    kBoundedSecondaryEntries ||
+           !fixtureWorld_.SourceShapeVerified())
+            Refuse("phase1750-secondary-native-virtual-outside-guard");
+        SourceNoarg fn=nullptr;
+        const auto raw=fixtureWorld_.secondary[slot];
+        std::memcpy(&fn,&raw,sizeof(fn));
+        if(!fn)Refuse("phase1750-secondary-native-virtual-missing");
+        return fn(fixtureWorld_.Raw()+4u);
+    }
+    void FixtureSourceOnAdd(void* entity,std::uint32_t handle) noexcept {
+        const auto i=static_cast<unsigned>(handle&kOriginalEhandleIndexMask);
+        if(!Active() || sourceStage_!=SourceManagerStage::BaseInserted ||
+           entity!=&fixtureWorld_ || handle!=fixtureEntity_.handle ||
+           i>=kNetworkedLiveLimit || raw_[i].unknown!=entity ||
+           fixtureRegistry_.slots[i].serial!=(handle>>12u))
+            Refuse("phase1750-OnAdd-before-base-insert-or-untrusted");
+        // Source OnAdd first updates server count/highwater, caching
+        // IClientNetworkable from original CWorld virtual+0x10.
+        void* const networkable=FixtureCallWorldVirtual(4u);
+        if(networkable!=fixtureWorld_.Raw()+8u)
+            Refuse("phase1750-networkable-source-offset");
+        secondary_.SourceManagerAddNetworkable(i,networkable);
+        // Original 0x24108880 checks owner virtual+0x14 (owner+4),
+        // then secondary+0x14 returns false, so PVS side path skips.
+        if(FixtureCallWorldVirtual(5u)!=fixtureWorld_.Raw()+4u ||
+           FixtureCallSecondaryVirtual(5u)!=nullptr)
+            Refuse("phase1750-PVS-helper-nonzero");
+        void* const renderable=FixtureCallWorldVirtual(7u);
+        if(renderable!=&fixtureWorld_)
+            Refuse("phase1750-renderable-source-offset");
+        // Native linked renderable allocator at manager+0x18028 is
+        // NOT ported. Use explicit host-only 16-bit list handle as a
+        // source field-write WITNESS, not a purported engine handle.
+        secondary_.SourceManagerAddRenderable(i,kHostOnlyRenderableHandle);
+        // Original CWorld renderable virtual+0xC4, full 3B XOR EAX,EAX.
+        if(FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
+            Refuse("phase1750-CWorld-renderable-flags-not-zero");
+        sourceStage_=SourceManagerStage::ManagerAdded;
+    }
+    void FixtureSourceOnRemove(void* entity,std::uint32_t handle) noexcept {
+        const auto i=static_cast<unsigned>(handle&kOriginalEhandleIndexMask);
+        if(!Active() || sourceStage_!=SourceManagerStage::BaseRemovePrepared ||
+           entity!=&fixtureWorld_ || handle!=fixtureEntity_.handle ||
+           i>=kNetworkedLiveLimit || raw_[i].unknown!=entity)
+            Refuse("phase1750-OnRemove-before-source-handle-clear");
+        // Manager callback BEFORE base slot removal. Its highwater
+        // scan still observes this soon-to-be-removed raw entity.
+        secondary_.SourceManagerRemoveNetworkable(i,fixtureWorld_.Raw()+8u);
+        if(FixtureCallWorldVirtual(5u)!=fixtureWorld_.Raw()+4u ||
+           FixtureCallSecondaryVirtual(5u)!=nullptr)
+            Refuse("phase1750-PVS-remove-helper-nonzero");
+        if(FixtureCallWorldVirtual(7u)!=&fixtureWorld_ ||
+           FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
+            Refuse("phase1750-renderable-remove-flags");
+        secondary_.SourceManagerRemoveRenderable(i,kHostOnlyRenderableHandle);
+        sourceStage_=SourceManagerStage::ManagerRemoved;
+    }
+    static constexpr std::uint16_t kHostOnlyRenderableHandle=0x0052u;
+#endif
 #if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
     void FixtureApplySourcePackedHandle(std::uint32_t handle) noexcept {
         // Original CWorld primary vtable+4 and+8: true native MSVC
@@ -429,6 +617,9 @@ private:
     // secondary fields. No live engine pointers enter this registry.
     sin_compat::original_client_entity_registry_phase1740::HostOwnedRegistry
         fixtureRegistry_{};
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    SourceManagerStage sourceStage_=SourceManagerStage::Empty;
+#endif
 #endif
 };
 } // namespace sin_independent::native_original_client_entitylist_factory

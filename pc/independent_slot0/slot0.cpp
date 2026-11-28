@@ -2384,6 +2384,37 @@ std::uint32_t __cdecl SiNTestRunSpatialFactoryRoundTripPhase1747() noexcept {
 }
 #endif
 
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+// Source base AddAtSlot/RemoveAtSlot are NOT primary virtual methods.
+// These fixture-only exports separate the original base slot life cycle
+// from parent virtual OnAdd/OnRemove callbacks. No retail engine may
+// invoke or discover these names in the ordinary client.dll.
+static bool Phase1750OwnerReady() noexcept {
+    return clientEntityListFactoryProbeEnabled() &&
+           g_entityListReady && g_entityListOwner &&
+           g_entityListOwner->Active() &&
+           g_entityListOwner->FixtureWorldAddress();
+}
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestBeginBaseInsertPhase1750(
+    std::uint32_t handle) noexcept {
+    return Phase1750OwnerReady() &&
+           g_entityListOwner->FixtureSourceBaseInsert(handle) ? 1u:0u;
+}
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestPrepareBaseRemovePhase1750(
+    std::uint32_t handle) noexcept {
+    return Phase1750OwnerReady() &&
+           g_entityListOwner->FixtureSourcePrepareRemove(handle) ? 1u:0u;
+}
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestFinalizeBaseRemovePhase1750(
+    std::uint32_t handle) noexcept {
+    return Phase1750OwnerReady() &&
+           g_entityListOwner->FixtureSourceFinalizeRemove(handle) ? 1u:0u;
+}
+#endif
+
 // The following exports only exist in the SEPARATE synthetic test DLL.
 // They never appear in the independently distributed client.dll.
 #if defined(SIN_ROLE_client) && defined(SIN_SYNTHETIC_SLOT33_OWNED)

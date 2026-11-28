@@ -1,0 +1,65 @@
+name: SiN Phase1750 native PE32 client manager OnAdd/OnRemove source ABI
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-manager-callbacks-phase1750.yml'
+      - 'include/sin_compat/original_client_world_native32_abi_phase1744.hpp'
+      - 'pc/independent_slot0/native_original_client_entitylist_empty_factory.h'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'research/tools/audit_sin_original_client_manager_callbacks_phase1750.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-only manager/base separation and original virtual fingerprint refusals
+        run: python3 research/tools/audit_sin_original_client_manager_callbacks_phase1750.py --self-test
+  native-win32-loaded-client:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate retail-safe and two native fixture Win32 builds
+        run: cmake -S pc/independent_slot0 -B build-phase1750 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source-native original callback roles and all inherited loader tests
+        run: |
+          cmake --build build-phase1750 --config Release --target sin_original_client_entitylist_factory_actual_dll_test sin_original_client_entitylist_phase1746_actual_dll_test sin_original_client_entitylist_phase1747_spatial_test sin_original_client_entitylist_phase1748_handle_test sin_original_client_entitylist_phase1749_getters_test sin_original_client_manager_phase1750_actual_dll_test --parallel
+      - name: Exercise actual LoadLibrary CWorld OnAdd/Remove managers and prior phases
+        run: |
+          ctest --test-dir build-phase1750 -C Release --output-on-failure -R "^independent_client_(entitylist_(factory_actual_dll|live_fixture_phase1746|spatial_handoff_phase1747|world_refhandle_phase1748|world_getters_phase1749)|manager_callbacks_phase1750_actual_dll)_native$"
+      - name: Verify ordinary client.dll distinct from both Win32 fixtures
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1750')
+          files=[
+            root/'bin/Release/client.dll',
+            root/'fixture-only/Release/client_entitylist_fixture_phase1746.dll',
+            root/'fixture-only/Release/client_source_manager_fixture_phase1750.dll',
+          ]
+          for f in files:
+              assert f.exists(),f
+              b=f.read_bytes()
+              assert b[:2]==b'MZ'
+              pe,=struct.unpack_from('<I',b,0x3c)
+              assert b[pe:pe+4]==bytes((80,69,0,0))
+              assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+              assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+              assert b'sin_original_client.dll' not in b.lower()
+              print('PASS independent PE32 module, nonforwarding:',f)
+          assert len({f.resolve() for f in files})==3
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1750-win32-source-manager-callback-fixture-NOT-PLAYABLE
+          path: |
+            build-phase1750/fixture-only/Release/client_source_manager_fixture_phase1750.dll
+            build-phase1750/Release/sin_original_client_manager_phase1750_actual_dll_test.exe
+          if-no-files-found: error
+          retention-days: 7

@@ -38,6 +38,12 @@ inline constexpr std::uint32_t kSourceGetRenderableVA=0x24054F20u; // +0x1C
 inline constexpr std::uint32_t kSourceGetFourthVA=0x24054F30u; // +0x20
 inline constexpr std::size_t kSourceGetterFirstIndex=3u;
 inline constexpr std::size_t kSourceGetterLastIndex=8u;
+inline constexpr std::uint32_t kSourceWorldZeroRenderableFlagsVA=0x240C5AF0u;
+inline constexpr std::uint32_t kSourceSecondaryNoPVSVA=0x240C49C0u;
+inline constexpr std::uint32_t kSourceSecondaryNoNotifierVA=0x240C4890u;
+inline constexpr std::size_t kSourceRenderableFlagsIndex=0xC4u/4u;
+inline constexpr std::size_t kSourceSecondaryNoPVSIndex=0x14u/4u;
+inline constexpr std::size_t kSourceSecondaryNoNotifierIndex=0x48u/4u;
 inline constexpr std::uint32_t kSourceThisMinus4VA=0x24054EC0u;
 inline constexpr std::uint32_t kSourceNetworkWrapperVA=0x240FCB10u;
 inline constexpr std::size_t kSourceVirtual44Index=0x44u/4u;
@@ -135,6 +141,15 @@ private:
         return owner->Raw()+Offset;
     }
 #endif
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+    static void* __fastcall SourceReturnZero(void* object,void*) noexcept {
+        // Original full 3B source leaves XOR EAX,EAX;RET or
+        // XOR AL,AL;RET. Test fixture limits calls to its own world.
+        // OnAdd/OnRemove flags/pvs tests observe zero.
+        if(!object)std::abort();
+        return nullptr;
+    }
+#endif
     static void* __fastcall OriginalLeaf44(void* object,void*) noexcept {
         auto* const owner=static_cast<NativeVtableAnchor*>(object);
         if(!owner || !owner->SourceShapeVerified())std::abort();
@@ -181,6 +196,9 @@ private:
             out[7u]=&SourceGetSubobject<0u>;
             out[8u]=&SourceGetSubobject<12u>;
 #endif
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+            out[kSourceRenderableFlagsIndex]=&SourceReturnZero;
+#endif
             out[kSourceVirtual44Index]=&OriginalLeaf44;
             // Source virtual+0x94 -> 0x240FCB10 invokes the *engine*
             // network initializer. It remains FATAL in this fixture.
@@ -193,6 +211,10 @@ private:
             std::array<SourceThunk,kBoundedSecondaryEntries> out{};
             out.fill(&FatalUnimplemented);
             out[0u]=&OriginalSecondaryThisMinus4;
+#if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
+            out[kSourceSecondaryNoPVSIndex]=&SourceReturnZero;
+            out[kSourceSecondaryNoNotifierIndex]=&SourceReturnZero;
+#endif
             return out;
         }();
         return table;

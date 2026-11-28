@@ -2286,6 +2286,50 @@ add_test(NAME independent_client_entitylist_world_getters_phase1749_native
 set_tests_properties(independent_client_entitylist_world_getters_phase1749_native
   PROPERTIES TIMEOUT 90)
 
+# Phase1750: distinct fixture-only DLL whose *primary manager virtuals*
+# implement OnAddEntity/OnRemoveEntity callbacks, rather than incorrectly
+# doing base registry insertion. Base 4096x16 list insert/removal is
+# separately staged via synthetic exports and source CWorld SetRef handle.
+# NEVER copy this DLL over the original game client.dll.
+add_library(sin_slot0_client_phase1750_manager_fixture SHARED
+  slot0.cpp original_ammo_definitions.cpp weapon_network_contract.cpp
+  native_weapon_datatables.cpp
+  native_client_overlay_watchers.cpp native_client_overlay_history.cpp
+  native_client_overlay_interpolate.cpp native_client_overlay_pool.cpp
+  native_client_overlay_events.cpp native_client_vgui_button.cpp)
+target_compile_features(sin_slot0_client_phase1750_manager_fixture PRIVATE cxx_std_17)
+target_compile_definitions(sin_slot0_client_phase1750_manager_fixture PRIVATE
+  SIN_ROLE_client=1 SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE=1
+  SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747=1
+  SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748=1
+  SIN_SOURCE_WORLD_ENTITY_GETTERS_PHASE1749=1
+  SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750=1)
+target_include_directories(sin_slot0_client_phase1750_manager_fixture
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+set_target_properties(sin_slot0_client_phase1750_manager_fixture PROPERTIES
+  OUTPUT_NAME "client_source_manager_fixture_phase1750"
+  PREFIX ""
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fixture-only")
+
+add_executable(sin_original_client_manager_phase1750_actual_dll_test
+  test_original_client_entitylist_factory_actual_dll.cpp)
+target_compile_features(sin_original_client_manager_phase1750_actual_dll_test
+  PRIVATE cxx_std_17)
+target_compile_definitions(sin_original_client_manager_phase1750_actual_dll_test
+  PRIVATE SIN_PHASE1747_TEST_SPATIAL=1 SIN_PHASE1748_TEST_HANDLE=1
+          SIN_PHASE1749_TEST_WORLD_GETTERS=1
+          SIN_PHASE1750_TEST_MANAGER=1)
+target_include_directories(sin_original_client_manager_phase1750_actual_dll_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_dependencies(sin_original_client_manager_phase1750_actual_dll_test
+  sin_slot0_client_phase1750_manager_fixture)
+add_test(NAME independent_client_manager_callbacks_phase1750_actual_dll_native
+  COMMAND sin_original_client_manager_phase1750_actual_dll_test
+    "$<TARGET_FILE:sin_slot0_client_phase1750_manager_fixture>"
+    --fixture-manager-phase1750)
+set_tests_properties(independent_client_manager_callbacks_phase1750_actual_dll_native
+  PROPERTIES TIMEOUT 90)
+
 # Phase1689 original-source gate is separate from the loaded
 # replacement DLL regression: public CI uses ONLY invented
 # sparse opcode windows and mutation tests. The owner-only

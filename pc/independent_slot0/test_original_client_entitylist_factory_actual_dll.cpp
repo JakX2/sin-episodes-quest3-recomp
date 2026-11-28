@@ -309,7 +309,8 @@ int main(int argc,char** argv) {
     if(argc==3 &&
        (std::strcmp(argv[2],"--fixture-spatial-phase1747")==0 ||
         std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0 ||
-        std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0))
+        std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0 ||
+        std::strcmp(argv[2],"--fixture-manager-phase1750")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -411,15 +412,24 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
 #if defined(SIN_PHASE1748_TEST_HANDLE)
 #if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
-    const bool phase1749Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0;
+#if defined(SIN_PHASE1750_TEST_MANAGER)
+    const bool phase1750Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-manager-phase1750")==0;
 #else
+    const bool phase1750Fixture=false;
+#endif
+    const bool phase1749Fixture=phase1750Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0);
+#else
+    const bool phase1750Fixture=false;
     const bool phase1749Fixture=false;
 #endif
     const bool phase1748Fixture=phase1749Fixture ||
         (argc==3 &&
         std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0);
 #else
+    const bool phase1750Fixture=false;
     const bool phase1749Fixture=false;
     const bool phase1748Fixture=false;
 #endif
@@ -519,6 +529,130 @@ int main(int argc,char** argv) {
                    reinterpret_cast<std::uintptr_t>(&probe)) ||
                read32(fixtureEntity,0xB4u)!=probe)
                 return fail(56,"original source SetRefEHandle FFFF reset");
+        }
+#endif
+#if defined(SIN_PHASE1750_TEST_MANAGER)
+        if(phase1750Fixture) {
+            // The original PE32 CClientEntityList primary vfptr methods
+            // are OnAddEntity/OnRemoveEntity callbacks, NOT the core
+            // CBaseEntityList insert/remove entrypoints. This test
+            // stages the base 4096x16 record separately, then invokes
+            // real native MSVC x86 parent virtual slots at the correct
+            // source-relative point.
+            using Stage=std::uint32_t(__cdecl *)(std::uint32_t) noexcept;
+            const auto beginRaw=GetProcAddress(
+                module,"SiNTestBeginBaseInsertPhase1750");
+            const auto prepRaw=GetProcAddress(
+                module,"SiNTestPrepareBaseRemovePhase1750");
+            const auto finishRaw=GetProcAddress(
+                module,"SiNTestFinalizeBaseRemovePhase1750");
+            if(!beginRaw || !prepRaw || !finishRaw ||
+               !owned(module,reinterpret_cast<const void*>(beginRaw)) ||
+               !owned(module,reinterpret_cast<const void*>(prepRaw)) ||
+               !owned(module,reinterpret_cast<const void*>(finishRaw)))
+                return fail(62,"phase1750 base-list separate fixture exports absent");
+            auto begin=reinterpret_cast<Stage>(beginRaw);
+            auto prepare=reinterpret_cast<Stage>(prepRaw);
+            auto finalize=reinterpret_cast<Stage>(finishRaw);
+            constexpr unsigned i=7u;
+            constexpr std::uint32_t first=0x01234007u;
+            constexpr std::uint32_t next=0x01235007u;
+            constexpr unsigned mirrorOffset=0x14u+i*8u;
+            constexpr unsigned rawOffset=api::kOriginalRawOffset+
+                                         i*api::kOriginalRawStride;
+            // Each source 3B accessor returns EAX=0, no stack args,
+            // while world+0x14 and networkable/renderable have earlier
+            // source-authenticated interior-pointer ABIs.
+            auto** worldSubVtable=*reinterpret_cast<void***>(
+                static_cast<std::uint8_t*>(fixtureEntity)+4u);
+            if(!owned(module,worldPrimary[0xC4u/4u]) ||
+               !owned(module,worldSubVtable[0x14u/4u]) ||
+               !owned(module,worldSubVtable[0x48u/4u]) ||
+               !invoke_noarg_ptr(fixtureEntity,worldPrimary[0xC4u/4u],0u) ||
+               !invoke_noarg_ptr(static_cast<std::uint8_t*>(fixtureEntity)+4u,
+                                 worldSubVtable[0x14u/4u],0u) ||
+               !invoke_noarg_ptr(static_cast<std::uint8_t*>(fixtureEntity)+4u,
+                                 worldSubVtable[0x48u/4u],0u))
+                return fail(63,"source PVS/renderable zero native vtable helpers");
+            if(begin(api::kInvalidEhandle)!=0u || prepare(first)!=0u ||
+               finalize(first)!=0u)
+                return fail(64,"base insertion and removal must enforce ordering");
+            if(begin(first)!=1u || begin(first)!=0u ||
+               read32(fixtureEntity,0xB4u)!=first ||
+               read32(reinterpret_cast<void*>(base),rawOffset)!=
+                     reinterpret_cast<std::uintptr_t>(fixtureEntity) ||
+               !invoke_one(secondary,slots[0],i,0u) ||
+               !invoke_one(secondary,slots[5],0u,0u) ||
+               !invoke_int(secondary,slots[6],-1))
+                return fail(65,"source CBaseEntityList must insert BEFORE OnAdd");
+            // Real parent slot0 = OnAddEntity; source networkable cache
+            // must store CWorld+8, not the CWorld base pointer.
+            if(!invoke_two_void(reinterpret_cast<void*>(base),
+                                parentSlots[0],fixtureEntity,first) ||
+               !invoke_one(secondary,slots[0],i,
+                           reinterpret_cast<std::uintptr_t>(fixtureEntity)+8u) ||
+               !invoke_one(secondary,slots[1],first,
+                           reinterpret_cast<std::uintptr_t>(fixtureEntity)+8u) ||
+               !invoke_one(secondary,slots[2],first,
+                           reinterpret_cast<std::uintptr_t>(fixtureEntity)) ||
+               !invoke_one(secondary,slots[5],0u,1u) ||
+               !invoke_one(secondary,slots[5],1u,1u) ||
+               !invoke_int(secondary,slots[6],static_cast<int>(i)) ||
+               (read32(secondary,mirrorOffset+4u)&0xFFFFu)!=0x0052u)
+                return fail(66,"source manager OnAdd mirror count/highwater/render index");
+            if(prepare(next)!=0u || finalize(first)!=0u ||
+               prepare(first)!=1u || read32(fixtureEntity,0xB4u)!=
+                     api::kInvalidEhandle ||
+               !invoke_one(secondary,slots[5],0u,1u))
+                return fail(67,"source base removal must clear refhandle BEFORE OnRemove");
+            // Real parent slot1 = OnRemoveEntity. It clears the
+            // networkable mirror and renderable index; source highwater
+            // scan runs BEFORE base raw slot clear and still sees slot7.
+            if(!invoke_two_void(reinterpret_cast<void*>(base),
+                                parentSlots[1],fixtureEntity,first) ||
+               !invoke_one(secondary,slots[0],i,0u) ||
+               !invoke_one(secondary,slots[5],0u,0u) ||
+               !invoke_int(secondary,slots[6],static_cast<int>(i)) ||
+               (read32(secondary,mirrorOffset+4u)&0xFFFFu)!=0xFFFFu ||
+               read32(reinterpret_cast<void*>(base),rawOffset)!=
+                     reinterpret_cast<std::uintptr_t>(fixtureEntity))
+                return fail(68,"source OnRemove callback ran after base raw unlink");
+            if(finalize(first)!=1u || finalize(first)!=0u ||
+               read32(reinterpret_cast<void*>(base),rawOffset)!=0u ||
+               read32(reinterpret_cast<void*>(base),rawOffset+4u)!=0x1235u ||
+               !invoke_one(secondary,slots[2],first,0u) ||
+               !invoke_int(secondary,slots[6],static_cast<int>(i)))
+                return fail(69,"source base finalize removes raw and increments serial");
+            // Reuse the same 12-bit slot with a new 15-bit serial.
+            if(begin(next)!=1u ||
+               !invoke_two_void(reinterpret_cast<void*>(base),
+                                parentSlots[0],fixtureEntity,next) ||
+               !invoke_one(secondary,slots[1],first,0u) ||
+               !invoke_one(secondary,slots[1],next,
+                           reinterpret_cast<std::uintptr_t>(fixtureEntity)+8u) ||
+               prepare(next)!=1u ||
+               !invoke_two_void(reinterpret_cast<void*>(base),
+                                parentSlots[1],fixtureEntity,next) ||
+               finalize(next)!=1u ||
+               read32(reinterpret_cast<void*>(base),rawOffset+4u)!=0x1236u ||
+               read32(fixtureEntity,0xB4u)!=api::kInvalidEhandle)
+                return fail(70,"manager source serial reuse and second remove");
+            if(!check_guard_in_child(argv[1]))
+                return fail(71,"phase1750 untrusted native manager caller was accepted");
+            if(!invoke_void(client,clientVtable[1]) ||
+               create(api::kInterfaceName,nullptr) ||
+               token()!=nullptr || begin(next)!=0u)
+                return fail(72,"source manager must revoke base export at shutdown");
+            std::puts("PASS Phase1750 real loaded native PE32 client.dll: "
+                      "authentic CClientEntityList OnAddEntity/OnRemoveEntity "
+                      "parent virtual roles, separate base add/remove stages, "
+                      "source CWorld+8 networkable, three 3B zero helpers, "
+                      "157B/161B manager source order, two 16-bit render "
+                      "handle field writes via synthetic collector, raw "
+                      "entity serial reuse, 0xB4 invalidation and original "
+                      "highwater callback ordering; RET8 x86 ABI; "
+                      "retail engine callbacks and render allocator BLOCKED");
+            return 0;
         }
 #endif
         constexpr unsigned kIndex=7u;
@@ -681,7 +815,10 @@ int main(int argc,char** argv) {
        create("VClientEntityList004",nullptr))
         return fail(31,"cannot invent next unimplemented factories");
     if(GetProcAddress(module,"SiNTestGetNativeEntityTokenPhase1746") ||
-       GetProcAddress(module,"SiNTestRunSpatialFactoryRoundTripPhase1747"))
+       GetProcAddress(module,"SiNTestRunSpatialFactoryRoundTripPhase1747") ||
+       GetProcAddress(module,"SiNTestBeginBaseInsertPhase1750") ||
+       GetProcAddress(module,"SiNTestPrepareBaseRemovePhase1750") ||
+       GetProcAddress(module,"SiNTestFinalizeBaseRemovePhase1750"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
