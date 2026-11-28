@@ -2423,6 +2423,16 @@ std::uint32_t __cdecl SiNTestGetHostRenderableListStatePhase1751(
         ? g_entityListOwner->FixtureRenderListField(selector)
         : 0xFFFFFFFFu;
 }
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+extern "C" __declspec(dllexport)
+std::uint32_t __cdecl SiNTestRunRenderGrowthProbePhase1752() noexcept {
+    // Fixture-only: real CWorld registration already finished twice;
+    // push eight host-only renderable tokens to exercise source 116B
+    // growth policy from 4->8 with native MSVC x86 allocations.
+    return Phase1750OwnerReady() &&
+           g_entityListOwner->FixtureSourceGrowthProbe() ? 1u:0u;
+}
+#endif
 #endif
 #endif
 
