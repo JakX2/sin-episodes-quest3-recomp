@@ -281,6 +281,11 @@ public:
             Refuse("fixture-register-host-registry-rejected");
         raw_[index].unknown=entity;
         raw_[index].serial=serial;
+#if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
+        // Source CBaseEntityList insert calls entity virtual+4 with a
+        // pointer to its new packed CBaseHandle after writing the raw slot.
+        FixtureApplySourcePackedHandle(packedHandle);
+#endif
         secondary_.FixtureInsert(index,entity);
         fixtureEntity_.handle=packedHandle;
         ++fixtureEntity_.insertions;
@@ -302,6 +307,11 @@ public:
                 static_cast<std::uint32_t>(
                     reinterpret_cast<std::uintptr_t>(entity)))
             Refuse("fixture-unregister-not-current-owned-entity");
+#if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
+        // Original 176B source removes the entity handle with FFFFFFFF
+        // BEFORE OnRemoveEntity and serial increment/unlink.
+        FixtureApplySourcePackedHandle(kInvalidEhandle);
+#endif
         const auto removed=registry::Remove(fixtureRegistry_,packedHandle);
         if(removed.status!=registry::Status::RemovedInertEntity)
             Refuse("fixture-unregister-host-registry-rejected");
@@ -369,6 +379,30 @@ public:
 #endif
 
 private:
+#if defined(SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748)
+    void FixtureApplySourcePackedHandle(std::uint32_t handle) noexcept {
+        // Original CWorld primary vtable+4 and+8: true native MSVC
+        // thiscalls on an internally owned world, never user entity code.
+        using Setter=void (__thiscall *)(void*,const std::uint32_t*) noexcept;
+        using Getter=const std::uint32_t* (__thiscall *)(void*) noexcept;
+        static_assert(sizeof(Setter)==4u && sizeof(Getter)==4u);
+        if(!fixtureWorld_.SourceShapeVerified())
+            Refuse("fixture-source-world-shape-changed");
+        Setter set=nullptr;
+        Getter get=nullptr;
+        const auto setterSlot=fixtureWorld_.primary[1u];
+        const auto getterSlot=fixtureWorld_.primary[2u];
+        std::memcpy(&set,&setterSlot,sizeof(set));
+        std::memcpy(&get,&getterSlot,sizeof(get));
+        if(!set || !get)Refuse("fixture-source-handle-virtual-missing");
+        set(&fixtureWorld_,&handle);
+        const auto* const observed=get(&fixtureWorld_);
+        if(observed!=reinterpret_cast<const std::uint32_t*>(
+                    fixtureWorld_.Raw()+0xB4u) ||
+           *observed!=handle)
+            Refuse("fixture-source-handle-field-write-mismatch");
+    }
+#endif
     [[noreturn]] void Refuse(const char* label) noexcept {
         if(refuse_)refuse_(label);
         std::abort();

@@ -2197,7 +2197,8 @@ add_library(sin_slot0_client_phase1746_fixture SHARED
 target_compile_features(sin_slot0_client_phase1746_fixture PRIVATE cxx_std_17)
 target_compile_definitions(sin_slot0_client_phase1746_fixture PRIVATE
   SIN_ROLE_client=1 SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE=1
-  SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747=1)
+  SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747=1
+  SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748=1)
 target_include_directories(sin_slot0_client_phase1746_fixture
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
 set_target_properties(sin_slot0_client_phase1746_fixture PROPERTIES
@@ -2238,6 +2239,28 @@ add_test(NAME independent_client_entitylist_spatial_handoff_phase1747_native
     "$<TARGET_FILE:sin_slot0_client_phase1746_fixture>"
     --fixture-spatial-phase1747)
 set_tests_properties(independent_client_entitylist_spatial_handoff_phase1747_native
+  PROPERTIES TIMEOUT 90)
+
+# Phase1748: exact original CWorld SetRefEHandle (15B virtual+4 RET4)
+# and GetRefEHandle (7B virtual+8 RET0) are enabled exclusively in
+# the already isolated fixture, never in the published client.dll.
+# The same actual DLL's primary entity-list methods now call these
+# source virtuals on their one trusted internally owned CWorld object.
+add_executable(sin_original_client_entitylist_phase1748_handle_test
+  test_original_client_entitylist_factory_actual_dll.cpp)
+target_compile_features(sin_original_client_entitylist_phase1748_handle_test
+  PRIVATE cxx_std_17)
+target_compile_definitions(sin_original_client_entitylist_phase1748_handle_test
+  PRIVATE SIN_PHASE1747_TEST_SPATIAL=1 SIN_PHASE1748_TEST_HANDLE=1)
+target_include_directories(sin_original_client_entitylist_phase1748_handle_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_dependencies(sin_original_client_entitylist_phase1748_handle_test
+  sin_slot0_client_phase1746_fixture)
+add_test(NAME independent_client_entitylist_world_refhandle_phase1748_native
+  COMMAND sin_original_client_entitylist_phase1748_handle_test
+    "$<TARGET_FILE:sin_slot0_client_phase1746_fixture>"
+    --fixture-refhandle-phase1748)
+set_tests_properties(independent_client_entitylist_world_refhandle_phase1748_native
   PROPERTIES TIMEOUT 90)
 
 # Phase1689 original-source gate is separate from the loaded
