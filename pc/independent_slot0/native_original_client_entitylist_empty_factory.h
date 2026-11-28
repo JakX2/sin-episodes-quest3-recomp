@@ -49,6 +49,9 @@
 #include "sin_compat/original_client_world_native32_abi_phase1744.hpp"
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
 #include "sin_compat/original_client_renderable_list_phase1751.hpp"
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+#include "sin_compat/original_client_renderable_growth_phase1752.hpp"
+#endif
 #endif
 #endif
 
@@ -418,7 +421,12 @@ public:
 #if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
         sourceStage_=SourceManagerStage::Empty;
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+        sourceRenderList_=
+          sin_compat::original_client_renderable_growth_phase1752::DynamicList{};
+#else
         sourceRenderList_={};
+#endif
         sourceRenderHandle_=sin_compat::original_client_renderable_list_phase1751::kInvalid;
 #endif
 #endif
@@ -497,16 +505,65 @@ public:
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
     // Test-only introspection of source 16-bit linked-list geometry.
     // These are HOST state values, not real commercial engine pointers.
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+    bool FixtureSourceGrowthProbe() noexcept {
+        namespace g=sin_compat::original_client_renderable_growth_phase1752;
+        if(!Active() || sourceStage_!=SourceManagerStage::Empty ||
+           sourceRenderHandle_!=g::kInvalid ||
+           sourceRenderList_.capacity!=4u ||
+           sourceRenderList_.count!=0u ||
+           sourceRenderList_.highwater!=1u ||
+           sourceRenderList_.free!=0u ||
+           !g::Check(sourceRenderList_))return false;
+        // Real source 116B growth: first 0->4 already occurred during
+        // manager OnAdd. Reusing the original free slot0 does not grow.
+        // Allocate eight host-only renderable tokens to force 4->8
+        // through genuine host new(nothrow) & preserve 8B node contents.
+        std::uint16_t ids[8]{};
+        for(std::uint32_t i=0u;i<8u;++i) {
+            const auto v=g::Append(sourceRenderList_,0x0F001000u+i);
+            if(v.status!=g::base::Status::Inserted)return false;
+            ids[i]=v.index;
+            if(!g::Check(sourceRenderList_))return false;
+        }
+        if(sourceRenderList_.capacity!=8u ||
+           sourceRenderList_.count!=8u ||
+           sourceRenderList_.highwater!=8u)return false;
+        for(std::uint32_t i=0u;i<8u;++i) {
+            if(g::Remove(sourceRenderList_,ids[i],0x0F001000u+i).status!=
+               g::base::Status::Removed ||
+               !g::Check(sourceRenderList_))return false;
+        }
+        return sourceRenderList_.capacity==8u &&
+               sourceRenderList_.count==0u &&
+               sourceRenderList_.highwater==8u &&
+               sourceRenderList_.head==g::kInvalid &&
+               sourceRenderList_.tail==g::kInvalid &&
+               sourceRenderList_.free==ids[7u] &&
+               g::Check(sourceRenderList_);
+    }
+#endif
     std::uint32_t FixtureRenderListField(std::uint32_t index) const noexcept {
         switch(index) {
             case 0u:return sourceRenderList_.head;
             case 1u:return sourceRenderList_.tail;
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+            case 2u:return sourceRenderList_.free;
+            case 7u:return sourceRenderList_.capacity;
+            case 8u:return static_cast<std::uint32_t>(sourceRenderList_.growSize);
+#else
             case 2u:return sourceRenderList_.freeHead;
+#endif
             case 3u:return sourceRenderList_.count;
             case 4u:return sourceRenderList_.highwater;
             case 5u:return sourceRenderHandle_;
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+            case 6u:return sin_compat::original_client_renderable_growth_phase1752::
+                           Check(sourceRenderList_)?1u:0u;
+#else
             case 6u:return sin_compat::original_client_renderable_list_phase1751::
                            Check(sourceRenderList_)?1u:0u;
+#endif
             default:return 0xFFFFFFFFu;
         }
     }
@@ -563,13 +620,22 @@ private:
         if(renderable!=&fixtureWorld_)
             Refuse("phase1750-renderable-source-offset");
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+        namespace linked=sin_compat::original_client_renderable_growth_phase1752;
+#else
         namespace linked=sin_compat::original_client_renderable_list_phase1751;
+#endif
         if(!linked::Check(sourceRenderList_))
             Refuse("phase1751-render-list-corrupt-before-add");
         const auto token=static_cast<std::uint32_t>(
             reinterpret_cast<std::uintptr_t>(renderable));
         const auto inserted=linked::Append(sourceRenderList_,token);
-        if(inserted.status!=linked::Status::Inserted ||
+        if(inserted.status!=
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+           linked::base::Status::Inserted ||
+#else
+           linked::Status::Inserted ||
+#endif
            inserted.index==linked::kInvalid ||
            !linked::Check(sourceRenderList_))
             Refuse("phase1751-render-list-insert-refused");
@@ -601,12 +667,21 @@ private:
            FixtureCallWorldVirtual(0xC4u/4u)!=nullptr)
             Refuse("phase1750-renderable-remove-flags");
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+        namespace linked=sin_compat::original_client_renderable_growth_phase1752;
+#else
         namespace linked=sin_compat::original_client_renderable_list_phase1751;
+#endif
         const auto token=static_cast<std::uint32_t>(
             reinterpret_cast<std::uintptr_t>(&fixtureWorld_));
         const auto removed=linked::Remove(
             sourceRenderList_,sourceRenderHandle_,token);
-        if(removed.status!=linked::Status::Removed ||
+        if(removed.status!=
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+           linked::base::Status::Removed ||
+#else
+           linked::Status::Removed ||
+#endif
            !linked::Check(sourceRenderList_))
             Refuse("phase1751-render-list-unlink-refused");
         secondary_.SourceManagerRemoveRenderable(i,sourceRenderHandle_);
@@ -671,8 +746,13 @@ private:
 #if defined(SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750)
     SourceManagerStage sourceStage_=SourceManagerStage::Empty;
 #if defined(SIN_SOURCE_RENDER_LIST_PHASE1751)
+#if defined(SIN_SOURCE_RENDER_GROWTH_PHASE1752)
+    sin_compat::original_client_renderable_growth_phase1752::DynamicList
+        sourceRenderList_{};
+#else
     sin_compat::original_client_renderable_list_phase1751::HostList<64u>
         sourceRenderList_{};
+#endif
     std::uint16_t sourceRenderHandle_=
         sin_compat::original_client_renderable_list_phase1751::kInvalid;
 #endif

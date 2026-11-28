@@ -311,7 +311,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0 ||
         std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0 ||
         std::strcmp(argv[2],"--fixture-manager-phase1750")==0 ||
-        std::strcmp(argv[2],"--fixture-render-list-phase1751")==0))
+        std::strcmp(argv[2],"--fixture-render-list-phase1751")==0 ||
+        std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -415,15 +416,24 @@ int main(int argc,char** argv) {
 #if defined(SIN_PHASE1749_TEST_WORLD_GETTERS)
 #if defined(SIN_PHASE1750_TEST_MANAGER)
 #if defined(SIN_PHASE1751_TEST_RENDER)
-    const bool phase1751Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-render-list-phase1751")==0;
+#if defined(SIN_PHASE1752_TEST_GROWTH)
+    const bool phase1752Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0;
 #else
+    const bool phase1752Fixture=false;
+#endif
+    const bool phase1751Fixture=phase1752Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-render-list-phase1751")==0);
+#else
+    const bool phase1752Fixture=false;
     const bool phase1751Fixture=false;
 #endif
     const bool phase1750Fixture=phase1751Fixture ||
         (argc==3 &&
         std::strcmp(argv[2],"--fixture-manager-phase1750")==0);
 #else
+    const bool phase1752Fixture=false;
     const bool phase1751Fixture=false;
     const bool phase1750Fixture=false;
 #endif
@@ -431,6 +441,7 @@ int main(int argc,char** argv) {
         (argc==3 &&
         std::strcmp(argv[2],"--fixture-world-getters-phase1749")==0);
 #else
+    const bool phase1752Fixture=false;
     const bool phase1751Fixture=false;
     const bool phase1750Fixture=false;
     const bool phase1749Fixture=false;
@@ -439,6 +450,7 @@ int main(int argc,char** argv) {
         (argc==3 &&
         std::strcmp(argv[2],"--fixture-refhandle-phase1748")==0);
 #else
+    const bool phase1752Fixture=false;
     const bool phase1751Fixture=false;
     const bool phase1750Fixture=false;
     const bool phase1749Fixture=false;
@@ -582,7 +594,9 @@ int main(int argc,char** argv) {
                 if(renderState(0u)!=0xFFFFu || renderState(1u)!=0xFFFFu ||
                    renderState(2u)!=0xFFFFu || renderState(3u)!=0u ||
                    renderState(4u)!=0u || renderState(5u)!=0xFFFFu ||
-                   renderState(6u)!=1u)
+                   renderState(6u)!=1u ||
+                   (phase1752Fixture &&
+                    (renderState(7u)!=0u || renderState(8u)!=0u)))
                     return fail(74,"host source 8B list initial head/free/highwater");
             }
 #endif
@@ -691,13 +705,43 @@ int main(int argc,char** argv) {
                 (read32(secondary,mirrorOffset+4u)&0xFFFFu)!=0xFFFFu))
                 return fail(77,"reused source-linked render index leaked after second remove");
 #endif
+#if defined(SIN_PHASE1752_TEST_GROWTH)
+            if(phase1752Fixture) {
+                using Probe=std::uint32_t(__cdecl *)() noexcept;
+                const auto fn=GetProcAddress(
+                    module,"SiNTestRunRenderGrowthProbePhase1752");
+                if(!fn || !owned(module,reinterpret_cast<const void*>(fn)))
+                    return fail(78,"source 116B growth probe missing from fixture DLL");
+                auto run=reinterpret_cast<Probe>(fn);
+                if(renderState(7u)!=4u || renderState(8u)!=0u ||
+                   run()!=1u ||
+                   renderState(0u)!=0xFFFFu ||
+                   renderState(1u)!=0xFFFFu ||
+                   renderState(2u)!=7u ||
+                   renderState(3u)!=0u ||
+                   renderState(4u)!=8u ||
+                   renderState(5u)!=0xFFFFu ||
+                   renderState(6u)!=1u ||
+                   renderState(7u)!=8u ||
+                   run()!=0u)
+                    return fail(79,"real Win32 host source growth 4-to-8 and free-stack reuse");
+            }
+#endif
             if(!check_guard_in_child(argv[1]))
                 return fail(71,"phase1750 untrusted native manager caller was accepted");
             if(!invoke_void(client,clientVtable[1]) ||
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1751Fixture?
+            std::puts(phase1752Fixture?
+                      "PASS Phase1752 loaded native PE32 client.dll: "
+                      "source-authenticated 116B node growth policy "
+                      "4-to-8, real host reallocation of exact 8B nodes "
+                      "across native DLL boundary, 16-bit list highwater "
+                      "and free-index reuse, original networkable and "
+                      "manager callbacks, 1200B CWorld and spatial handoff; "
+                      "retail CRT and engine allocations remain BLOCKED" :
+                      phase1751Fixture?
                       "PASS Phase1751 real loaded native PE32 client.dll: "
                       "authentic CClientEntityList callbacks and bounded "
                       "source 8B render node alloc/unlink, 16-bit index0 "
@@ -880,7 +924,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestBeginBaseInsertPhase1750") ||
        GetProcAddress(module,"SiNTestPrepareBaseRemovePhase1750") ||
        GetProcAddress(module,"SiNTestFinalizeBaseRemovePhase1750") ||
-       GetProcAddress(module,"SiNTestGetHostRenderableListStatePhase1751"))
+       GetProcAddress(module,"SiNTestGetHostRenderableListStatePhase1751") ||
+       GetProcAddress(module,"SiNTestRunRenderGrowthProbePhase1752"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
