@@ -1,0 +1,41 @@
+name: SiN Phase1819 owner-private original x87 gamma output comparator build
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-owner-original-gamma-compare-phase1819.yml'
+      - 'research/tools/sin_owner_original_gamma_compare_phase1819.cpp'
+      - 'research/tests/phase1819/**'
+      - 'research/phases/2026-11-29-owner-original-gamma-compare-phase1819.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Phase1818 original x87 power callsite source-only metadata
+        run: python3 research/tools/audit_sin_original_gamma_numeric_host_phase1818.py --self-test
+      - name: Validate corrected Phase1817 eight gamma output array source metadata
+        run: python3 research/tools/audit_sin_original_math_lut_layout_phase1817.py --self-test
+      - name: GCC verify original 833B gamma portable numerical model with no proprietary binaries
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_gamma_numeric_host_phase1818.cpp -o /tmp/sin-phase1818-inherited
+          /tmp/sin-phase1818-inherited
+
+  windows-native-win32-owner-witness-build-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure win32 SHA256-gated owner-original gamma output probe
+        run: cmake -S research/tests/phase1819 -B build-phase1819 -G "Visual Studio 17 2022" -A Win32
+      - name: Build owner-only original gamma probe with native MSVC x86
+        run: cmake --build build-phase1819 --config Release --parallel
+      - name: Run ONLY public original-free SHA256/fake-retail self-test; NO game files loaded
+        run: ctest --test-dir build-phase1819 -C Release --output-on-failure
+      - name: Upload source-only executable for owner-private use, NEVER retail DLLs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1819-owner-gamma-comparator-win32-no-original
+          path: build-phase1819/Release/sin_phase1819_owner_gamma_compare.exe
+          retention-days: 7
+          if-no-files-found: error
