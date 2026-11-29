@@ -3658,6 +3658,17 @@ target_include_directories(sin_original_engine_recvtable_teardown_phase1777_test
 add_test(NAME independent_client_class_engine_recvtable_teardown_phase1777_native
   COMMAND sin_original_engine_recvtable_teardown_phase1777_test)
 
+# Phase1778: source-authenticated two original zero-property ClientClass
+# creator functions. Test-only 16B/0x480B object layouts, NO factory exports.
+add_executable(sin_original_client_zero_prop_creators_phase1778_test
+  ../../tests/test_original_client_zero_prop_creators_phase1778.cpp)
+target_compile_features(sin_original_client_zero_prop_creators_phase1778_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_zero_prop_creators_phase1778_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_zero_prop_creators_phase1778_native
+  COMMAND sin_original_client_zero_prop_creators_phase1778_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
