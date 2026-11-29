@@ -1,0 +1,133 @@
+{
+  "title": "Original 2006 PE32 SiN Episodes server math gamma/brightness lookup-table initialization",
+  "scope": "Source-authenticated select loop bounds, original VAs, write ranges, and downstream helper call edges, not a numerically faithful gamma reconstruction",
+  "provenance": {
+    "server_sha256": "568a0086fde607345adf31d7cfb2a5bf4e4efe9a86f416faa97076ddf9d97650",
+    "image_base": "0x22000000",
+    "parent_math_helper_va": "0x2226DCC0",
+    "parent_math_helper_sha256": "cc4c0d42f1f76549ee7d1410edb51317c7c4167e9b029b7e4cee35577fe27450",
+    "source_gamma_function_va": "0x2226CDA0",
+    "source_function_bytes": 833,
+    "source_function_sha256": "0f5c3c062f42acf1169c022ac8f755e6a234b21ec1ec6ef2a550be5cbb89f7f6",
+    "caller_va": "0x2226DE3D"
+  },
+  "loops": [
+    {
+      "name": "initial_8bit_gamma_table",
+      "loop_start_va": "0x2226CE30",
+      "compare_va": "0x2226CE86",
+      "bound": 256,
+      "store_va": "0x2226CE7D",
+      "width_bytes": 1,
+      "base_va": "0x225884A8",
+      "first_index": 0,
+      "last_index": 255,
+      "first_written_va": "0x225884A8",
+      "last_written_va": "0x225885A7",
+      "note": "source clamps to 0..255 and writes bytes"
+    },
+    {
+      "name": "linear_to_screen_like_32bit_table",
+      "loop_start_va": "0x2226CEA0",
+      "compare_va": "0x2226CF47",
+      "bound": 1024,
+      "store_va": "0x2226CF3D",
+      "width_bytes": 4,
+      "base_va": "0x22582CA8",
+      "first_index": 0,
+      "last_index": 1023,
+      "first_written_va": "0x22582CA8",
+      "last_written_va": "0x22583CA4",
+      "note": "source clamps to 0..255 before storing 32-bit entries"
+    },
+    {
+      "name": "three_related_256_float_tables",
+      "loop_start_va": "0x2226CF60",
+      "compare_va": "0x2226CFAD",
+      "bound": 256,
+      "stores": [
+        {
+          "store_va": "0x2226CF77",
+          "width_bytes": 4,
+          "base_va": "0x225800A8",
+          "first_written_va": "0x225800A8",
+          "last_written_va": "0x225804A4"
+        },
+        {
+          "store_va": "0x2226CF8D",
+          "width_bytes": 4,
+          "base_va": "0x225814A8",
+          "first_written_va": "0x225814A8",
+          "last_written_va": "0x225818A4"
+        },
+        {
+          "store_va": "0x2226CFA3",
+          "width_bytes": 4,
+          "base_va": "0x225840A8",
+          "first_written_va": "0x225840A8",
+          "last_written_va": "0x225844A4"
+        }
+      ],
+      "first_index": 0,
+      "last_index": 255,
+      "note": "three 32-bit float FSTP results per iteration after original pow-like helper"
+    },
+    {
+      "name": "1_based_1024_integer_lookup",
+      "loop_start_va": "0x2226CFD0",
+      "compare_va": "0x2226CFF8",
+      "bound": 1024,
+      "store_va": "0x2226D012",
+      "width_bytes": 4,
+      "base_va": "0x22581CA4",
+      "first_index": 1,
+      "last_index": 1024,
+      "first_written_va": "0x22581CA8",
+      "last_written_va": "0x22582CA4",
+      "note": "original increments ESI before DWORD write; base slot zero is unchanged"
+    },
+    {
+      "name": "final_4096_byte_gamma_table",
+      "loop_start_va": "0x2226D060",
+      "compare_va": "0x2226D0D0",
+      "bound": 4096,
+      "store_va": "0x2226D0C7",
+      "width_bytes": 1,
+      "base_va": "0x225804A8",
+      "first_index": 0,
+      "last_index": 4095,
+      "first_written_va": "0x225804A8",
+      "last_written_va": "0x225814A7",
+      "note": "source saturates 32-bit conversion to 0..255 then writes bytes"
+    }
+  ],
+  "dependencies": [
+    {
+      "kind": "nontrivial_pow_like_external_math_helper",
+      "target_va": "0x223A7A60",
+      "callsites": [
+        "0x2226CE3E",
+        "0x2226CEFE",
+        "0x2226CF72",
+        "0x2226CF88",
+        "0x2226CF9E",
+        "0x2226CFDE"
+      ],
+      "note": "x87 arithmetic helper, complete behavior not reconstructed in this phase"
+    },
+    {
+      "kind": "additional_gamma_table_finalizer",
+      "target_va": "0x2226CD30",
+      "callsite_va": "0x2226D01F",
+      "source_function_bytes": 103,
+      "source_function_sha256": "c90147e0fcdacae0069d92ed869c094eb800134006793603692c52869ad07b12",
+      "note": "called after 1024 1-based DWORD writes; full 103-byte function independently hash-identifiable, not decompiled here"
+    }
+  ],
+  "boundaries": {
+    "original_ret_va": "0x2226D0E0",
+    "following_int3_va": "0x2226D0E1",
+    "sine_table_from_phase1814": "0x225818A4 plus indexes 1..256",
+    "math_bootstrap_source_dispatch_from_phase1813": "0x2251B1C4 through 0x2251B1E0"
+  }
+}
