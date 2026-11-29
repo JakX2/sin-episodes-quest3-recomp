@@ -37,7 +37,7 @@
 #include <cassert>
 
 namespace digest=sin_compat::phase100;
-namespace gamma=sin_compat::original_gamma_numeric_host_phase1818;
+namespace gamma_model=sin_compat::original_gamma_numeric_host_phase1818;
 namespace layout=sin_compat::original_math_lut_layout_phase1817;
 namespace {
 constexpr char kExactOriginalServerSha[]=
@@ -117,7 +117,7 @@ int SelfTest() {
         static_cast<std::uint8_t>('M'),
         static_cast<std::uint8_t>('Z'),0u,0u,0u};
     assert(!ExpectedRetailHash(fake));
-    assert(!gamma::CanPublishRetailModules());
+    assert(!gamma_model::CanPublishRetailModules());
     static_assert(layout::kTotalByteCount==34048u);
     static_assert(layout::kMathTableCount==10u);
     std::puts("{\"phase\":1819,\"status\":\"public_original_free_self_test_pass\",\"retail_loaded\":false,\"original_function_invocations\":0}");
@@ -140,10 +140,10 @@ int OwnerRun(const char* userPath) {
     // Compute our numerical approximation BEFORE executing original
     // x87 routines, so they cannot affect the host's FPU state.
     layout::HostImage candidate{};
-    gamma::ImageWriter candidateWriter(candidate);
-    const auto candidateReport=gamma::Build(
-        candidateWriter,gamma::Inputs{2.2f,2.2f,0.0f,2},true);
-    if(candidateReport.status!=gamma::Status::Complete ||
+    gamma_model::ImageWriter candidateWriter(candidate);
+    const auto candidateReport=gamma_model::Build(
+        candidateWriter,gamma_model::Inputs{2.2f,2.2f,0.0f,2},true);
+    if(candidateReport.status!=gamma_model::Status::Complete ||
        candidateReport.writes!=layout::kExpectedWriteCount) {
         std::puts("{\"phase\":1819,\"status\":\"portable_candidate_failure\",\"original_loaded\":false}");
         return 4;
