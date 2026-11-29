@@ -1,0 +1,266 @@
+/*
+ * Phase1828: test ACTUAL native Win32 x86 virtual slot-zero Init
+ * interception on INDEPENDENT SYNTHETIC self-owned interface objects.
+ *
+ * The production bridge requires WHOLE original 2006 PE32 SHA256 and
+ * exact static object/vtable/function RVAs. The separate macro-gated
+ * test install is compiled ONLY in this EXE to use fake objects.
+ * No 2006 game DLL or original game code is included in GitHub CI.
+ */
+#include "../src/init_witness_phase1828.h"
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#if defined(_WIN64)
+#error Native original 2006 Source calling convention cannot be tested as x64
+#endif
+
+typedef int (__thiscall *ClientInitCall)(
+    void *self,void *engine,void *second,void *globals);
+typedef unsigned char (__thiscall *ServerInitCall)(
+    void *self,void *engine,void *second,void *filesystem,void *globals);
+typedef int (__thiscall *OtherSlotCall)(void *self);
+
+typedef struct SyntheticGameDLL {
+    void **vptr;
+    unsigned init_calls;
+    unsigned other_calls;
+    unsigned forced_result;
+    void *expected_engine,*expected_second;
+    void *expected_filesystem,*expected_globals;
+    unsigned arg_mismatches;
+} SyntheticGameDLL;
+
+static char observations[8][72];
+static DWORD results[8];
+static size_t observed=0;
+
+static void __cdecl Observe(const char *event,DWORD outcome) {
+    size_t i;
+    if(observed>=8)return;
+    for(i=0;i<sizeof(observations[0])-1 &&
+             event[i]!=0;++i)
+        observations[observed][i]=event[i];
+    observations[observed][i]=0;
+    results[observed]=outcome;
+    ++observed;
+}
+static void ResetLogs(void) {
+    memset(observations,0,sizeof(observations));
+    memset(results,0,sizeof(results));
+    observed=0;
+}
+
+static int __fastcall SyntheticClientInit(
+    void *self,void *unused_edx,
+    void *engine,void *second,void *globals) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->init_calls;
+    if(engine!=s->expected_engine || second!=s->expected_second ||
+       globals!=s->expected_globals)
+        ++s->arg_mismatches;
+    return (int)s->forced_result;
+}
+static unsigned char __fastcall SyntheticServerInit(
+    void *self,void *unused_edx,
+    void *engine,void *second,void *filesystem,void *globals) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->init_calls;
+    if(engine!=s->expected_engine || second!=s->expected_second ||
+       filesystem!=s->expected_filesystem ||
+       globals!=s->expected_globals)
+        ++s->arg_mismatches;
+    return (unsigned char)s->forced_result;
+}
+static int __fastcall SyntheticUnchangedSlot1(
+    void *self,void *unused_edx) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->other_calls;
+    return 821;
+}
+static void **MakeClientTable(void **table) {
+    size_t i;
+    int (__fastcall *fn)(void*,void*,void*,void*,void*)=SyntheticClientInit;
+    int (__fastcall *other)(void*,void*)=SyntheticUnchangedSlot1;
+    for(i=0;i<48u;++i)
+        memcpy(&table[i],&other,sizeof(other));
+    memcpy(&table[0],&fn,sizeof(fn));
+    return table;
+}
+static void **MakeServerTable(void **table) {
+    size_t i;
+    unsigned char (__fastcall *fn)(void*,void*,void*,void*,void*,void*)=
+        SyntheticServerInit;
+    int (__fastcall *other)(void*,void*)=SyntheticUnchangedSlot1;
+    for(i=0;i<31u;++i)
+        memcpy(&table[i],&other,sizeof(other));
+    memcpy(&table[0],&fn,sizeof(fn));
+    return table;
+}
+static ClientInitCall ClientMethod(void **vtable) {
+    ClientInitCall fn=NULL;
+    memcpy(&fn,&vtable[0],sizeof(fn));
+    return fn;
+}
+static ServerInitCall ServerMethod(void **vtable) {
+    ServerInitCall fn=NULL;
+    memcpy(&fn,&vtable[0],sizeof(fn));
+    return fn;
+}
+static OtherSlotCall OtherMethod(void **vtable) {
+    OtherSlotCall fn=NULL;
+    memcpy(&fn,&vtable[1],sizeof(fn));
+    return fn;
+}
+static int Check(int condition,const char *label) {
+    if(!condition) {
+        fprintf(stderr,"FAIL Phase1828: %s\n",label);
+        return 0;
+    }
+    return 1;
+}
+static int TestClient(void) {
+    void *table[48];
+    void *original[48];
+    SyntheticGameDLL object;
+    int result;
+    size_t i;
+    void *engine=(void*)0x11001000u;
+    void *second=(void*)0x12002000u;
+    void *globals=(void*)0x13003000u;
+    MakeClientTable(table);
+    memcpy(original,table,sizeof(table));
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    object.expected_engine=engine;
+    object.expected_second=second;
+    object.expected_globals=globals;
+    object.forced_result=1u;
+    ResetLogs();
+    if(!Check(!sin_phase1828_install_synthetic(
+          &object,table,table[1],0,Observe),
+          "wrong original client slot0 accepted"))return 0;
+    if(!Check(object.vptr==table,
+              "client vptr changed on rejected install"))return 0;
+    if(!Check(sin_phase1828_install_synthetic(
+          &object,table,table[0],0,Observe),
+          "valid synthetic client Init witness rejected"))return 0;
+    if(!Check(object.vptr!=table,
+              "client vtable pointer not swapped"))return 0;
+    if(!Check(!sin_phase1828_install_synthetic(
+          &object,table,table[0],0,Observe),
+          "double install accepted"))return 0;
+    for(i=1u;i<48u;++i)
+        if(!Check(object.vptr[i]==original[i],
+            "non-Init client virtual slot changed"))return 0;
+    if(!Check(OtherMethod(object.vptr)(&object)==821 &&
+              object.other_calls==1u,
+              "client non-Init virtual thiscall altered"))return 0;
+    result=ClientMethod(object.vptr)(&object,engine,second,globals);
+    if(!Check(result==1 && object.init_calls==1u &&
+              object.arg_mismatches==0u,
+              "client original Init success/args not preserved"))return 0;
+    if(!Check(observed==2u &&
+              strcmp(observations[0],"client-init-enter")==0 &&
+              strcmp(observations[1],"client-init-return-true")==0 &&
+              results[1]==1u,
+              "client successful engine-driven Init trace wrong"))return 0;
+    object.forced_result=0u;
+    result=ClientMethod(object.vptr)(&object,engine,second,globals);
+    if(!Check(result==0 && object.init_calls==2u &&
+              object.arg_mismatches==0u,
+              "client original Init failure not preserved"))return 0;
+    if(!Check(observed==4u &&
+              strcmp(observations[3],"client-init-return-false")==0,
+              "client failed engine-driven Init trace wrong"))return 0;
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table,
+              "original client singleton vptr not restored"))return 0;
+    if(!Check(ClientMethod(object.vptr)(&object,engine,second,globals)==0 &&
+              observed==4u && object.init_calls==3u,
+              "unhooked client Init incorrectly traced"))return 0;
+    return 1;
+}
+static int TestServer(void) {
+    void *table[31];
+    void *original[31];
+    SyntheticGameDLL object;
+    unsigned char result;
+    size_t i;
+    void *engine=(void*)0x21001000u;
+    void *second=(void*)0x22002000u;
+    void *filesystem=(void*)0x23003000u;
+    void *globals=(void*)0x24004000u;
+    MakeServerTable(table);
+    memcpy(original,table,sizeof(table));
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    object.expected_engine=engine;
+    object.expected_second=second;
+    object.expected_filesystem=filesystem;
+    object.expected_globals=globals;
+    object.forced_result=1u;
+    ResetLogs();
+    if(!Check(sin_phase1828_install_synthetic(
+          &object,table,table[0],1,Observe),
+          "valid synthetic server Init witness rejected"))return 0;
+    if(!Check(object.vptr!=table,
+              "server vtable pointer not swapped"))return 0;
+    for(i=1u;i<31u;++i)
+        if(!Check(object.vptr[i]==original[i],
+                  "non-Init server virtual slot changed"))return 0;
+    if(!Check(OtherMethod(object.vptr)(&object)==821 &&
+              object.other_calls==1u,
+              "server non-Init virtual thiscall altered"))return 0;
+    result=ServerMethod(object.vptr)(&object,engine,second,filesystem,globals);
+    if(!Check(result==1u && object.init_calls==1u &&
+              object.arg_mismatches==0u,
+              "server original Init success/4 args not preserved"))return 0;
+    if(!Check(observed==2u &&
+              strcmp(observations[0],"server-init-enter")==0 &&
+              strcmp(observations[1],"server-init-return-true")==0 &&
+              results[1]==1u,
+              "server success observer ordering wrong"))return 0;
+    object.forced_result=0u;
+    result=ServerMethod(object.vptr)(&object,engine,second,filesystem,globals);
+    if(!Check(result==0u && object.init_calls==2u &&
+              object.arg_mismatches==0u,
+              "server original Init failure not preserved"))return 0;
+    if(!Check(observed==4u &&
+              strcmp(observations[3],"server-init-return-false")==0,
+              "server failure observer ordering wrong"))return 0;
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table,
+              "original server singleton vptr not restored"))return 0;
+    if(!Check(ServerMethod(object.vptr)(
+           &object,engine,second,filesystem,globals)==0u &&
+           observed==4u && object.init_calls==3u,
+           "server unhooked source Init not untouched"))return 0;
+    return 1;
+}
+int main(void) {
+    void *table[48];
+    SyntheticGameDLL object;
+    MakeClientTable(table);
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    if(!Check(!sin_phase1828_install_original(&object,NULL,0,Observe),
+              "null non-original module SHA gate bypassed"))
+        return 1;
+    if(!Check(!sin_phase1828_install_original(
+         &object,GetModuleHandleW(NULL),0,Observe),
+         "host synthetic EXE incorrectly accepted as SHA-pinned retail DLL"))
+        return 2;
+    if(!Check(object.vptr==table,
+              "bad original SHA test mutated test object's vptr"))
+        return 3;
+    if(!TestClient())return 4;
+    if(!TestServer())return 5;
+    puts("PASS Phase1828 native Win32 x86 original Init witness: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
+    return 0;
+}
