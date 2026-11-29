@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
+#include "init_witness_phase1828.h"
 
 #if defined(SIN_PC_PROXY_SERVER) == defined(SIN_PC_PROXY_CLIENT)
 #error "Specify exactly one PC proxy role"
@@ -37,6 +38,12 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         sin_self = (HMODULE)instance;
         DisableThreadLibraryCalls(instance);
+    } else if (reason==DLL_PROCESS_DETACH && reserved==NULL) {
+        /* Explicit FreeLibrary: unhook the ORIGINAL singleton before our
+         * synthetic slot-zero thunk code leaves the address space.
+         * During process exit the OS tears down the whole image instead.
+         */
+        sin_phase1828_restore();
     }
     return TRUE;
 }
@@ -157,7 +164,18 @@ static void sin_trace_event(const char *phase, const char *name, DWORD detail) {
     if (file_enabled)
         sin_trace_file(line);
 }
-
+// Source 2006 PE32 slot-zero Init remains ORIGINAL. This logging callback
+// is entered only on a genuine engine-driven Init virtual invocation.
+// Unlike factory-only traces, a nonzero result here is a direct
+// original GameDLL Init return, NOT proof a level/player booted.
+static void __cdecl sin_proxy_log_original_init(
+    const char *event,DWORD original_result) {
+#if defined(SIN_PC_PROXY_SERVER)
+    sin_trace_event(event,"ServerGameDLL003",original_result);
+#else
+    sin_trace_event(event,"VClient011",original_result);
+#endif
+}
 
 #if defined(SIN_PC_PROXY_SERVER)
 /* Phase615: optional, read-only Grunt bridge load probe.
@@ -354,6 +372,30 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
     }
 #endif
     instance = sin_original_factory(name, return_code);
+    /* Original game boot path: NEVER claim an Init success without
+     * the engine actually invoking slot0 of the original singleton.
+     * With no explicit environment opt-in, exact original factory
+     * forwarding is unchanged. With opt-in, a complete on-disk
+     * original game SHA256 and original object/vtable/function RVAs
+     * MUST match before one original writable vptr may be swapped.
+     * Every other original virtual method is still byte-for-byte
+     * delegated, with the original 'this' pointer unchanged.
+     */
+    if(instance!=NULL && sin_trace_enabled("SIN_PC_INIT_WITNESS")) {
+#if defined(SIN_PC_PROXY_SERVER)
+        const int match=strcmp(name,"ServerGameDLL003")==0;
+        const int server_role=1;
+#else
+        const int match=strcmp(name,"VClient011")==0;
+        const int server_role=0;
+#endif
+        if(match) {
+            const int installed=sin_phase1828_install_original(
+                instance,sin_original,server_role,sin_proxy_log_original_init);
+            sin_trace_event(installed?"init-witness-armed":
+                "init-witness-unavailable",name,(DWORD)(installed?0u:1u));
+        }
+    }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",
                     name, return_code != NULL ? (DWORD)(*return_code) : 0xffffffffU);
     return instance;

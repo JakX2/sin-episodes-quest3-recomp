@@ -5,6 +5,15 @@ project(sin_pc_win32_factory_proxy LANGUAGES C CXX)
 # by the C++ compiler itself; DEF aliases for C targets truncate at '@'.
 set_source_files_properties(tests/fake_original.c PROPERTIES LANGUAGE CXX)
 
+# Phase1828: MSVC C does not accept __thiscall typed function pointers.
+# Compile only this bridge + its ABI regression in C++ mode for exact
+# native 2006 thiscall/fastcall; the header exports C linkage.
+# The existing factory_proxy.c production interface remains C.
+set_source_files_properties(
+  src/init_witness_phase1828.c
+  tests/test_native_init_witness_phase1828.c
+  PROPERTIES LANGUAGE CXX)
+
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "This smoke target requires a Windows x86 (Win32/PE32) compiler, not x64 or Android.")
 endif()
@@ -27,13 +36,31 @@ endfunction()
 
 # These proxies preserve the original game interfaces by forwarding to
 # owner-supplied, locally renamed original DLLs. They do NOT replace gameplay.
-add_library(sin_pc_server SHARED src/factory_proxy.c src/server.def)
+add_library(sin_pc_server SHARED
+  src/factory_proxy.c src/init_witness_phase1828.c src/server.def)
 target_compile_definitions(sin_pc_server PRIVATE SIN_PC_PROXY_SERVER=1)
+target_link_libraries(sin_pc_server PRIVATE bcrypt)
 sin_pc_configure(sin_pc_server server)
 
-add_library(sin_pc_client SHARED src/factory_proxy.c src/client.def)
+add_library(sin_pc_client SHARED
+  src/factory_proxy.c src/init_witness_phase1828.c src/client.def)
 target_compile_definitions(sin_pc_client PRIVATE SIN_PC_PROXY_CLIENT=1)
+target_link_libraries(sin_pc_client PRIVATE bcrypt)
 sin_pc_configure(sin_pc_client client)
+
+# Phase1828: test EXACT original Init thiscall ABI and vtable preservation
+# with executable-own synthetic x86 objects. Production SHA gate remains
+# mandatory: only the test EXE gets synthetic install entry point.
+add_executable(sin_phase1828_win32_init_witness_test
+  tests/test_native_init_witness_phase1828.c
+  src/init_witness_phase1828.c)
+target_compile_definitions(sin_phase1828_win32_init_witness_test PRIVATE
+  SIN_PHASE1828_TEST_HOST=1)
+target_link_libraries(sin_phase1828_win32_init_witness_test PRIVATE bcrypt)
+sin_pc_configure(sin_phase1828_win32_init_witness_test
+  sin_phase1828_win32_init_witness_test)
+add_test(NAME sin_phase1828_native_original_init_witness
+  COMMAND $<TARGET_FILE:sin_phase1828_win32_init_witness_test>)
 
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)

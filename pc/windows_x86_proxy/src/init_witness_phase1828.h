@@ -1,0 +1,65 @@
+#ifndef SIN_COMPAT_WIN32_HYBRID_INIT_WITNESS_PHASE1828_H
+#define SIN_COMPAT_WIN32_HYBRID_INIT_WITNESS_PHASE1828_H
+
+/*
+ * Phase1828: exact original 2006 PE32 SiN Windows game-DLL Init witness.
+ *
+ * The EXISTING client.dll/server.dll built proxies continue to return
+ * the owner-original singleton. This opt-in, hash-pinned witness changes
+ * ONLY that object's vptr to a LOCAL copy of the COMPLETE original
+ * native x86 method table with slot zero replaced by an ABI-compatible
+ * log/forward thunk. All other slot addresses remain original.
+ *
+ * The original Init ALWAYS runs. Its actual return is returned unchanged.
+ * The proxy never fabricates INIT_OK or presents reconstruction as complete.
+ *
+ * Unlike Phase1824 host-only synthetic assembly, this can observe actual
+ * engine-driven Init when the owner launches a real Windows test copy.
+ *
+ * No original DLL bytes are bundled with source or public CI.
+ */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#if !defined(_M_IX86) && !defined(__i386__)
+#error Phase1828 requires Win32 x86 Source 2006 thiscall ABI
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef void (__cdecl *SinPhase1828Trace)(const char *event, DWORD detail);
+
+/* Install only after locally verifying the WHOLE original PE32 file,
+ * its exact object and vtable RVAs, and original slot0 method RVA.
+ *
+ * role: 1=server (ServerGameDLL003), 0=client (VClient011).
+ * True denotes observer installed, NOT successful original Init.
+ * Every rejection leaves actual original GameDLL vptr untouched.
+ */
+int sin_phase1828_install_original(
+    void *actual_original_interface,
+    HMODULE verified_original_module,
+    int server_role,
+    SinPhase1828Trace observer);
+
+/* If still installed, restore the original singleton's exact vptr.
+ * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
+ */
+void sin_phase1828_restore(void);
+
+#ifdef SIN_PHASE1828_TEST_HOST
+/* ONLY in private non-retail CI synthetic module build.
+ * No game DLL or original SHA pin; returns false if object/vtable/slot
+ * differ from injected EXPECTED TEST pointer values.
+ */
+int sin_phase1828_install_synthetic(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,int server_role,
+    SinPhase1828Trace observer);
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+#endif
