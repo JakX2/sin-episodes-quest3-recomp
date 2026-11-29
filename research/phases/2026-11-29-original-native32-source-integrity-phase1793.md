@@ -42,6 +42,14 @@ source-recovered metadata:
 | Original specialized overlay descendants | 16 outer RecvProps + one length RecvProp = **17** generated descriptors |
 | Complete host-reachable graph | **227** distinct table tokens, **1,818** properties, **223** traversed native type-5 edges |
 
+An additional object-ownership gate rejects **overlapping source RecvProp
+array ranges** (using 64-bit overflow-checked span arithmetic). Three
+original static tables have zero properties and deliberately have NULL
+host-array tokens; all other source static, fourteen generic and two
+specialized property arrays must be disjoint. This prevents a false
+graph match when two generated arrays have identical 33x4 layouts but
+the host accidentally aliases their writable property storage.
+
 The Phase1793 validator uses existing Phase1697/1699/1702/1703/1708
 source arrays, Phase1791 static table names and the authenticated
 Phase1790 overlay helper graph. It does NOT fabricate missing source
@@ -80,7 +88,7 @@ first reconstructs the original 191-class, 224-table incomplete image,
 attaches the 15-layer overlay only to its private owned arena, and then
 asserts source validation plus the exact 227/1818/223 result.
 
-It uses **15 negative mutation classes**, including:
+It uses **16 negative mutation classes**, including:
 
 - swap real table name pointers to other in-bounds original names;
 - change a genuine type-5 property to legal type 0;
@@ -90,6 +98,7 @@ It uses **15 negative mutation classes**, including:
 - alter a genuine type-3 original string capacity at +0x0C;
 - alter a genuine type-4 original element count at +0x34;
 - change generated array element native type, member offset, name or count;
+- alias two separately allocated 33-element generated array buffers that have otherwise identical source layouts;
 - redirect the specialized parent's native child pointer;
 - reorder the 191 rooted class tokens or swap generic child token mapping;
 - alias two static table ordinals to one token.
