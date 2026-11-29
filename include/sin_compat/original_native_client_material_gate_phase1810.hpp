@@ -89,6 +89,7 @@ inline Trace RunClient(Factory engine,void* globals) noexcept {
     result.before=emitter::RunGate(init::Role::Client,
                                    engine,nullptr,globals);
     if(!result.before.emitter_connected)return result;
+    result.stage=Stage::MissingSyntheticCommandLine;
 
     // Original PE32 uses imported tier0 CommandLine() IAT entry
     // followed by a *one-argument* thiscall vtable +0x28.
@@ -113,6 +114,7 @@ inline Trace RunClient(Factory engine,void* globals) noexcept {
     result.attempted_optional_stub=true;
     result.optional_stub={
         kOriginalOptionalStubGlobalVA,base::NativeToken(stub)};
+    result.stage=Stage::MissingHardwareConfig;
 
     // Required hardware configuration via previously acquired
     // VMaterialSystem076 interface virtual +0x20, NOT engine factory.
