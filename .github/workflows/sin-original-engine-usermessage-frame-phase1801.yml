@@ -1,0 +1,51 @@
+name: SiN Phase1801 original engine SVC_UserMessage frame 5 8 11 bits
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-usermessage-frame-phase1801.yml'
+      - 'include/sin_compat/original_engine_usermessage_frame_phase1801.hpp'
+      - 'tests/test_original_engine_usermessage_frame_phase1801.cpp'
+      - 'research/tools/audit_sin_original_engine_usermessage_phase1801.py'
+      - 'research/tests/phase1801/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-engine-usermessage-frame-phase1801.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject counterfeit engine DLL without any original in CI
+        run: python3 research/tools/audit_sin_original_engine_usermessage_phase1801.py --self-test
+      - name: GCC original SVC_UserMessage 5 8 11 bit frame and 10000 varied messages
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_frame_phase1801.cpp -o /tmp/sin-phase1801-gcc
+          /tmp/sin-phase1801-gcc
+      - name: Clang ASan UBSan 255-byte cap and bitfield transaction checks
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_usermessage_frame_phase1801.cpp -o /tmp/sin-phase1801-san
+          /tmp/sin-phase1801-san
+      - name: Inherited Phase1800 server name registry and engine Begin End
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_message_boundary_phase1800.cpp -o /tmp/sin-phase1800-inherited
+          /tmp/sin-phase1800-inherited
+      - name: Inherited Phase1799 original scalar payload
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_wire_bits_phase1799.cpp -o /tmp/sin-phase1799-inherited
+          /tmp/sin-phase1799-inherited
+      - name: Isolated Ninja CMake CTest original SVC frame
+        run: |
+          cmake -S research/tests/phase1801 -B /tmp/sin-phase1801-cmake -G Ninja
+          cmake --build /tmp/sin-phase1801-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1801-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated native 32-bit original engine netmessage frame
+        run: cmake -S research/tests/phase1801 -B build-phase1801 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 engine message framing
+        run: cmake --build build-phase1801 --config Release --parallel
+      - name: Run bitstream golden, unaligned and limit cases under MSVC Win32
+        run: ctest --test-dir build-phase1801 -C Release --output-on-failure
