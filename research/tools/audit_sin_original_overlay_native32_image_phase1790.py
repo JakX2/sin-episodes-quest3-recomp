@@ -41,6 +41,12 @@ CALLBACK_WRITES=(
     (0x24127394,"c7401080711224"), # index zero: original +0x24 callback
     (0x2412739D,"c7400c50711224"), # later: original +0x20 callback
 )
+PARENT_ONCE_GUARD=(
+    (0x240C3673,"f6056074332401"), # test original +0x24337460 bit 0
+    (0x240C367C,"756b"), # already built: jump over constructor
+    (0x240C367E,"830d6074332401"), # set flag BEFORE allocations
+    (0x240C36E1,"e8ca3a0600"), # original 621B special builder call
+)
 PARENT_EDGE=(
     (0x240C36BB,"6a0f"), # 15 layers
     (0x240C36C7,"6a20"), # stride 0x20
@@ -54,7 +60,7 @@ def verify(source:bytes)->dict:
     pe=PE32(source)
     need(hashlib.sha256(pe.at(BUILDER_VA,BUILDER_BYTES)).hexdigest()==BUILDER_SHA,
          "whole original builder SHA-256")
-    for va,hx in AUX_ALIAS_WRITES+NUMBERED_LAYER_LOOP+CALLBACK_WRITES+PARENT_EDGE:
+    for va,hx in AUX_ALIAS_WRITES+NUMBERED_LAYER_LOOP+CALLBACK_WRITES+PARENT_EDGE+PARENT_ONCE_GUARD:
         actual=pe.at(va,len(bytes.fromhex(hx)))
         need(actual==bytes.fromhex(hx),"original source instruction "+hex(va))
     need(parent["helper_allocation_count"]==1 and
@@ -77,6 +83,9 @@ def verify(source:bytes)->dict:
         "source_original_later_proxy_va":"0x24127150",
         "host_dynamic_table_names_are_synthetic":True,
         "host_arena_source_callback_pointers_are_null":True,
+        "source_parent_one_shot_guard_va":"0x24337460",
+        "source_parent_sets_guard_before_builder":True,
+        "host_attach_is_transactional_not_source_retry_policy":True,
         "original_runtime_teardown_owner_known":False,
         "retail_vclient011_slot5_enabled":False,
     }
@@ -85,9 +94,9 @@ def self_test()->None:
     need(len(AUX_ALIAS_WRITES)==3 and len(NUMBERED_LAYER_LOOP)>=10,
          "missing source alias witness")
     assert len({va for va,_ in AUX_ALIAS_WRITES+NUMBERED_LAYER_LOOP+
-                CALLBACK_WRITES+PARENT_EDGE})==(
+                CALLBACK_WRITES+PARENT_EDGE+PARENT_ONCE_GUARD})==(
                 len(AUX_ALIAS_WRITES)+len(NUMBERED_LAYER_LOOP)+
-                len(CALLBACK_WRITES)+len(PARENT_EDGE))
+                len(CALLBACK_WRITES)+len(PARENT_EDGE)+len(PARENT_ONCE_GUARD))
     need(1+1+15==17 and 16*60+28+60+20+20==1088,
          "original reference geometry")
     try:verify(b"fake original DLL")
