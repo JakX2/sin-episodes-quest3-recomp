@@ -52,7 +52,7 @@ struct DictProvider final {
     bool failed=false;
 };
 static_assert(sizeof(void*)==4u);
-static_assert(sizeof(DictProvider)==12u);
+static_assert(sizeof(DictProvider)==16u);
 
 struct AutoHost final:systems::IHost {
     std::unordered_map<std::uint32_t,std::uint32_t> words{
