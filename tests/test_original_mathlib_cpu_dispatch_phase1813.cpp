@@ -91,7 +91,7 @@ int main() {
     // are intentionally ignored by the bounded selection prefix.
     math::DispatchSelection zero{},outside{};
     assert(math::TrySelect({true,0u},{true,true,true,true},zero));
-    assert(math::TrySelect({true,0xffffffa7u},
+    assert(math::TrySelect({true,0xffffff87u},
                            {true,true,true,true},outside));
     assert(zero.originalMethodTokens==outside.originalMethodTokens);
     // 4096 additional arithmetic-mask trials; no interpreter,
