@@ -3601,6 +3601,17 @@ target_include_directories(sin_original_client_class_191_registrars_phase1772_te
 add_test(NAME independent_client_class_191_registrars_phase1772_native
   COMMAND sin_original_client_class_191_registrars_phase1772_test)
 
+# Phase1773: source-backed engine-side class traversal and RecvTable
+# recursion with host-owned 32-bit indices. Retail VClient011.slot5 OFF.
+add_executable(sin_original_engine_class_collector_phase1773_test
+  ../../tests/test_original_engine_class_collector_phase1773.cpp)
+target_compile_features(sin_original_engine_class_collector_phase1773_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_engine_class_collector_phase1773_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_class_engine_collector_phase1773_native
+  COMMAND sin_original_engine_class_collector_phase1773_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
