@@ -43,6 +43,9 @@
 #include "sin_compat/original_client_baseentity_default_int_phase1765.hpp"
 #include "native_original_client_baseentity_default_int_phase1765.h"
 #endif
+#if defined(SIN_PHASE1766_TEST_SIMTIME)
+#include "native_original_client_baseentity_simtime_phase1766.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -388,7 +391,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-solidflags-phase1762")==0 ||
         std::strcmp(argv[2],"--fixture-solid-phase1763")==0 ||
         std::strcmp(argv[2],"--fixture-bounds-phase1764")==0 ||
-        std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0))
+        std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0 ||
+        std::strcmp(argv[2],"--fixture-simtime-phase1766")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -488,9 +492,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1766_TEST_SIMTIME)
+    const bool phase1766Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-simtime-phase1766")==0;
+#else
+    const bool phase1766Fixture=false;
+#endif
 #if defined(SIN_PHASE1765_TEST_DEFAULTS)
-    const bool phase1765Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0;
+    const bool phase1765Fixture=phase1766Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0);
 #else
     const bool phase1765Fixture=false;
 #endif
@@ -942,6 +953,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1766Fixture?
+                            "SiNTestGetWorldSimulationTimePhase1766":
                             phase1765Fixture?
                             "SiNTestGetWorldBaseDefaultsPhase1765":
                             phase1764Fixture?
@@ -1004,6 +1017,10 @@ int main(int argc,char** argv) {
                                sin_compat::
                                   original_client_baseentity_default_int_phase1765::
                                   BySlot(static_cast<unsigned>(k))!=nullptr)
+                                safe=true;
+#endif
+#if defined(SIN_PHASE1766_TEST_SIMTIME)
+                            if(phase1766Fixture && k==1u)
                                 safe=true;
 #endif
                             if((!safe && p.valueProxy!=nullptr) ||
@@ -1527,6 +1544,66 @@ int main(int argc,char** argv) {
                                     return fail(158,"default integer properties leaked to retail engine");
                             }
 #endif
+
+#if defined(SIN_PHASE1766_TEST_SIMTIME)
+                            if(phase1766Fixture) {
+                                namespace src=sin_compat::
+                                    original_client_baseentity_simtime_phase1766;
+                                namespace baseClock=sin_compat::
+                                    original_client_nested_leaf_proxies_phase1760;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                using SetClock=bool(__cdecl *)(std::int32_t,float) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostSimulationTimePhase1766");
+                                const auto pc=GetProcAddress(module,
+                                    "SiNTestSetHostClientAnimationClockPhase1760");
+                                if(!pi || !pc ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pc)))
+                                    return fail(159,"simtime host clock/owner services absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                const auto setClock=reinterpret_cast<SetClock>(pc);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u) ||
+                                   !setClock(109,0.015f) ||
+                                   setClock(109,0.f))
+                                    return fail(160,"source simtime owner/clock refusal");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                const auto& prop=base->props[1u];
+                                if(prop.fieldOffset!=0x6C ||
+                                   prop.type!=rx::RecvType::Int ||
+                                   !prop.valueProxy ||
+                                   !owned(module,reinterpret_cast<const void*>(
+                                        prop.valueProxy)))
+                                    return fail(161,"source m_flSimulationTime proxy source slot");
+                                const auto beforeLow=owner[0x6Bu];
+                                const auto afterHigh=owner[0x70u];
+                                std::uint32_t prevAnim=0u;
+                                std::memcpy(&prevAnim,owner+0x64u,4u);
+                                rx::NativeProxyData input{};
+                                input.prop=&prop;
+                                input.value.integer=250u;
+                                float expected=0.f;
+                                if(!baseClock::TryDecodeAnimationTime(
+                                     250,109,0.015f,expected) ||
+                                   !invoke_cdecl_three(
+                                     reinterpret_cast<void*>(prop.valueProxy),
+                                     &input,fixtureEntity,owner+0x6Cu))
+                                    return fail(162,"source simtime CDECL tick decode");
+                                std::uint32_t actualBits=0u,expectedBits=0u;
+                                std::uint32_t afterAnim=0u;
+                                std::memcpy(&actualBits,owner+0x6Cu,4u);
+                                std::memcpy(&expectedBits,&expected,4u);
+                                std::memcpy(&afterAnim,owner+0x64u,4u);
+                                if(actualBits!=expectedBits ||
+                                   owner[0x6Bu]!=beforeLow ||
+                                   owner[0x70u]!=afterHigh ||
+                                   prevAnim!=afterAnim ||
+                                   record->recvTable!=nullptr)
+                                    return fail(163,"simtime only entity+0x6C, game decoder blocked");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -1731,7 +1808,12 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1765Fixture?
+            std::puts(phase1766Fixture?
+                      "PASS Phase1766 loaded PE32 client.dll: original 141B "
+                      "m_flSimulationTime CDECL using host tick globals, "
+                      "source +0x6C bounded write, native x86 balanced; "
+                      "game networking and original engine BLOCKED" :
+                      phase1765Fixture?
                       "PASS Phase1765 loaded PE32 client.dll: 7 original DWORD "
                       "and 1 BYTE default DT_BaseEntity CDECL callbacks "
                       "strictly owner-bounded; 24x metadata and complete "
@@ -2031,7 +2113,9 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestSetHostBoundsRadiusKnownPhase1764") ||
        GetProcAddress(module,"SiNTestGetWorldBoundsPhase1764") ||
        GetProcAddress(module,"SiNTestInstallHostBaseDefaultsPhase1765") ||
-       GetProcAddress(module,"SiNTestGetWorldBaseDefaultsPhase1765"))
+       GetProcAddress(module,"SiNTestGetWorldBaseDefaultsPhase1765") ||
+       GetProcAddress(module,"SiNTestInstallHostSimulationTimePhase1766") ||
+       GetProcAddress(module,"SiNTestGetWorldSimulationTimePhase1766"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");

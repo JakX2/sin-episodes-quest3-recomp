@@ -53,6 +53,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_DEFAULT_INTS_PHASE1765)
 #include "native_original_client_baseentity_default_int_phase1765.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_SIMTIME_PHASE1766)
+#include "native_original_client_baseentity_simtime_phase1766.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -3013,6 +3016,52 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     hostWorld=world;
     // All remaining custom BaseEntity receiver classes still unported.
     // Do not publish this partial DT_BaseEntity to retail networking.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_SIMTIME_PHASE1766)
+// Phase1766 test-only animation-clock dependent native simulation-time leaf.
+// The source callback ignores pOut, but our fixture insists on bounded pOut.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostSimulationTimePhase1766(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace before=sin_independent::
+        native_original_client_baseentity_default_int_phase1765;
+    return before::session.active && syntheticOwner &&
+        syntheticOwner==before::session.owner &&
+        ownerBytes==before::session.ownerBytes &&
+        ownerBytes==1200u;
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldSimulationTimePhase1766() noexcept {
+    namespace st=sin_independent::
+        native_original_client_baseentity_simtime_phase1766;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldBaseDefaultsPhase1765());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0u].dataTable)return nullptr;
+    auto* base=world->props[0u].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable ||
+       base->props[19u].dataTable->count!=8)return nullptr;
+    auto& simulation=base->props[1u];
+    if(simulation.type!=rx::RecvType::Int ||
+       simulation.fieldOffset!=0x6Cu ||
+       (simulation.valueProxy &&
+        simulation.valueProxy!=&st::SourceSimulationTimeToHost))
+        return nullptr;
+    simulation.valueProxy=&st::SourceSimulationTimeToHost;
+    hostWorld=world;
+    // The test-only RecvTable is deliberately not attached to any retail
+    // ClientClass, and original engine gpGlobals is NEVER dereferenced.
     return world;
 }
 #endif
