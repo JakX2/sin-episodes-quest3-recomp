@@ -139,7 +139,7 @@ def verify_original(data:bytes)->None:
     need(hashlib.sha256(crtRaw).hexdigest()==CRT_TABLE_SHA,
          "original 1582-entry CRT pointer table changed")
     crt=struct.unpack("<"+str(len(crtRaw)//4)+"I",crtRaw)
-    need(len(crt)==1584 and crt[0]==crt[-1]==0u and
+    need(len(crt)==1584 and crt[0]==crt[-1]==0 and
          len(set(crt[1:-1]))==1582 and
          all(0x24001000<=ptr<0x24276000 for ptr in crt[1:-1]),
          "original CRT pointer table boundaries or code targets changed")
@@ -196,9 +196,9 @@ def self_test()->None:
     bad[-1]=0xC2
     need(parse_register(bytes(bad)) is None,
          "synthetic non-RET registration accepted")
-    synthetic=[0u,0x24262470u,0x24268180u,0u]
-    need(synthetic[0]==synthetic[-1]==0u and
-         synthetic.index(0x24262470u)<synthetic.index(0x24268180u),
+    synthetic=[0,0x24262470,0x24268180,0]
+    need(synthetic[0]==synthetic[-1]==0 and
+         synthetic.index(0x24262470)<synthetic.index(0x24268180),
          "synthetic ordered CRT initializer example changed")
     print("PASS Phase1771 original-free getter/constructor SHA mutation "
           "and exact 21B static registration/CRT order positive/negative controls")
