@@ -1,0 +1,167 @@
+#include "sin_compat/original_client_class_catalog.hpp"
+#include "sin_compat/original_client_native32_recvtable_image.hpp"
+#include "sin_compat/original_client_overlay_native32_image_phase1790.hpp"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <utility>
+#include <vector>
+
+// Phase1793: the complete opt-in host native32 traversal must validate
+// all 211 original static tables + all 14 original generated type5 arrays,
+// not merely count/type bounds. No 2006 PE32 engine/network is executed.
+namespace classes=sin_compat::original_client_class_catalog;
+namespace native=sin_compat::original_client_native32_recvtable_image;
+namespace graph=sin_compat::original_client_overlay_native32_image_phase1790;
+namespace src=sin_compat::original_client_native32_recvtable_manifest;
+
+int main(int argc,char** argv) {
+    assert(argc==2);
+    std::ifstream input(argv[1]);
+    assert(input.good());
+    classes::Catalog source;
+    assert(source.Load(input)&&source.Size()==191u);
+    auto image=native::Image::Build(source);
+    const auto old=image.WalkFromClientClassRoots();
+    assert(old.visitedTables==224u&&old.visitedProperties==1796u &&
+           old.blockedUnimplementedNativeType5==1u);
+    const auto parent=image.unresolvedOverlayDescriptorToken;
+    const auto originalLayer=image.staticTableTokens[196u];
+    graph::Tokens special{};
+    assert(graph::TryAttach(image.arena,parent,originalLayer,special));
+    std::vector<std::uint32_t> staticTables(
+        image.staticTableTokens.begin(),image.staticTableTokens.end());
+    std::vector<std::uint32_t> genericTables(
+        image.dynamicTableTokens.begin(),image.dynamicTableTokens.end());
+    std::vector<std::uint32_t> roots(
+        staticTables.begin(),staticTables.begin()+191u);
+    graph::Walk result{};
+    assert(graph::TryValidateAllSourceTables(
+        image.arena,roots,staticTables,genericTables,special));
+    assert(graph::TryWalk(image.arena,roots,staticTables,genericTables,
+                          special,result));
+    assert(result.tables==227u && result.properties==1818u &&
+           result.nestedType5==223u);
+    const auto baseline=result.registrationOrder;
+    assert(baseline.size()==227u);
+
+    // Every failed attempt must leave an existing traversal result
+    // untouched, including registration order and source shape counts.
+    const auto rejects=[&](const native::Arena& modified) {
+        graph::Walk sentinel=result;
+        assert(!graph::TryValidateAllSourceTables(
+            modified,roots,staticTables,genericTables,special) ||
+            !graph::TryAudit(modified,special));
+        assert(!graph::TryWalk(modified,roots,staticTables,genericTables,
+                               special,sentinel));
+        assert(sentinel.tables==227u && sentinel.properties==1818u &&
+               sentinel.nestedType5==223u &&
+               sentinel.registrationOrder==baseline);
+    };
+    {
+        auto wrong=image.arena;
+        const auto first=staticTables[0u];
+        const auto other=staticTables[1u];
+        // Wrong-but-valid original native table network name.
+        wrong.Write32(first+12u,wrong.Read32(other+12u));
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto staticType5=wrong.Read32(staticTables[0u]+0u);
+        assert(wrong.Read32(staticType5+4u)==5u);
+        // Legal native type 0, but not the original 2006 type.
+        wrong.Write32(staticType5+4u,0u);
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto nested=wrong.Read32(staticTables[0u]+0u);
+        assert(wrong.Read32(nested+40u)==staticTables[57u]);
+        wrong.Write32(nested+40u,staticTables[58u]); // owned but wrong
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        wrong.Write32(staticTables[0u]+4u,
+                      static_cast<std::uint32_t>(src::kCounts[0u]+1u));
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto firstGenerated=wrong.Read32(genericTables[0u]+0u);
+        assert(wrong.Read32(firstGenerated+4u)==0u);
+        wrong.Write32(firstGenerated+4u,1u); // valid type, wrong source
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto firstGenerated=wrong.Read32(genericTables[0u]+0u);
+        wrong.Write32(firstGenerated+44u,4u); // source first index must 0
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto firstGenerated=wrong.Read32(genericTables[0u]+0u);
+        // Both actual original digit strings are valid arena tokens,
+        // but the first generated source index MUST be name 000.
+        wrong.Write32(firstGenerated+0u,
+                      wrong.Read32(firstGenerated+60u));
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        wrong.Write32(genericTables[0u]+4u,32u);
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        wrong.Write32(parent+40u,genericTables[0u]);
+        rejects(wrong);
+    }
+    {
+        auto changedRoots=roots;
+        std::swap(changedRoots[0u],changedRoots[1u]);
+        assert(!graph::TryValidateAllSourceTables(
+            image.arena,changedRoots,staticTables,genericTables,special));
+        graph::Walk sentinel=result;
+        assert(!graph::TryWalk(image.arena,changedRoots,staticTables,
+                               genericTables,special,sentinel));
+        assert(sentinel.registrationOrder==baseline);
+    }
+    {
+        auto changedGeneric=genericTables;
+        std::swap(changedGeneric[0u],changedGeneric[1u]);
+        assert(!graph::TryValidateAllSourceTables(
+            image.arena,roots,staticTables,changedGeneric,special));
+        graph::Walk sentinel=result;
+        assert(!graph::TryWalk(image.arena,roots,staticTables,
+                               changedGeneric,special,sentinel));
+        assert(sentinel.registrationOrder==baseline);
+    }
+    {
+        auto changedStatic=staticTables;
+        changedStatic[0u]=staticTables[1u];
+        assert(!graph::TryValidateAllSourceTables(
+            image.arena,roots,changedStatic,genericTables,special));
+        graph::Walk sentinel=result;
+        assert(!graph::TryWalk(image.arena,roots,changedStatic,
+                               genericTables,special,sentinel));
+        assert(sentinel.registrationOrder==baseline);
+    }
+    // Validate the same result still passes after independent
+    // corrupted copies. No successful traversal should mutate arena
+    // or install callback or live source engine pointer.
+    assert(graph::TryWalk(image.arena,roots,staticTables,genericTables,
+                          special,result));
+    assert(result.registrationOrder==baseline);
+    assert(!graph::CanPublishRetailNetworking() &&
+           !special.CanPublishRetailNetworking() &&
+           !image.CanExposeToRetailEngine());
+    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 12 negative cases; retail OFF");
+}
