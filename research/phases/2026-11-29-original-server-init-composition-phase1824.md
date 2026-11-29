@@ -221,3 +221,25 @@ Source-verified blockers:
 A working original Windows game map / player spawn is
 the NEXT meaningful runtime milestone after closing
 those blockers. Android, Quest 3, or VR remain downstream.
+
+
+## Phase1825 follow-on: six of the original gap calls now share a decompiled 23B helper
+
+The initial Phase1824 report cataloged all seventeen original direct
+registration/helper callsites in 0x221E7861..0x221E7914 as unimplemented
+as an integrated behavior. Phase1825 subsequently recovered the COMPLETE
+23-byte common array append function 0x221F56E0, shared by SIX of those
+source callsites at 0x221E78D8, E3, EE, F9, 7904 and 790F.
+
+This is not equivalent to recovering the six original object-producing
+factory functions that supply its arguments. The Phase1824 production-default
+boundary still stops at original 0x221E7861 before the unmodeled dictionary
+registrations. One separately explicit synthetic-only option can now
+invoke the six authentic-shaped wrapper callbacks with six **invented
+fixture object tokens** between the gap and second event; this uses the
+REAL previously reconstructed Phase660 array insert callback and proves
+that all seven fixture game systems can be initialized in source order.
+
+The original object-producer constructors, earlier five dictionary virtual
+registrations and two later mandatory BOOL gates remain unresolved; the
+result still never reports original GameDLLInit success or runnable DLLs.
