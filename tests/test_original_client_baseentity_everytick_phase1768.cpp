@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 namespace tick=sin_compat::original_client_baseentity_everytick_phase1768;
 struct Witness final {
  std::array<std::uint8_t,tick::kEntityBytes> entity{};
@@ -25,7 +26,9 @@ struct Witness final {
  static void Observe(void* user,tick::Kind kind,tick::Event ev) noexcept {
   auto& w=*static_cast<Witness*>(user);
   assert(w.n<w.events.size() && kind==w.requested);
-  assert(w.entity[tick::Offset(kind)]==w.expectedLow);
+  const auto fieldOffset=tick::Offset(kind);
+  if(fieldOffset>=w.entity.size())std::abort();
+  assert(w.entity[fieldOffset]==w.expectedLow);
   w.events[w.n]=ev;
   w.kinds[w.n]=kind;
   ++w.n;
@@ -33,7 +36,9 @@ struct Witness final {
  tick::Result Call(tick::Kind kind,std::uint32_t val) {
   requested=kind;
   expectedLow=static_cast<std::uint8_t>(val);
-  const auto old=entity[tick::Offset(kind)];
+  const auto fieldOffset=tick::Offset(kind);
+  if(fieldOffset>=entity.size())std::abort();
+  const auto old=entity[fieldOffset];
   const auto priorCount=n;
   const auto actual=tick::ApplyEveryTick(host,kind,val);
   const auto normalized=val!=0u?1u:0u;
@@ -41,7 +46,7 @@ struct Witness final {
                       old==expectedLow?tick::Result::SideEffectsOnly:
                       tick::Result::Changed;
   assert(actual==expected);
-  assert(entity[tick::Offset(kind)]==(old==normalized?old:expectedLow));
+  assert(entity[fieldOffset]==(old==normalized?old:expectedLow));
   if(old==normalized)assert(n==priorCount);
   else {
    assert(n==priorCount+3u);
