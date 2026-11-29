@@ -37,7 +37,7 @@ These windows and the complete 621-byte source function SHA were checked **local
 5. Connect only the previously unresolved parent `RecvProp+0x28` to the new host overlay table, leaving its source-authenticated member offset `+44=0`.
 6. Validate the entire new structure before committing the copied arena. Invalid source pointers, malformed table types/counts, bad helper aliases and failed allocations leave the original image unchanged.
 
-Dynamic names `HOST_LPT_Overlay_15` and `HOST_ST_Overlay_15` are **explicit synthetic test labels**. The source format strings `_LPT_%s_%d` and `_ST_%s_%d` are authenticated, but their final runtime identities are not asserted by this phase.
+The two generated table names are now **source-derived formatted strings**, `_LPT_m_AnimOverlay_15` and `_ST_m_AnimOverlay_15`, using the actual original format constants, caller-supplied `m_AnimOverlay`, and count 15. The separate length property's source-derived name is `lengthprop15`. The model stores them in owned arena memory and does not claim to implement the original formatter's heap allocator or string teardown.
 
 The original legacy `Image::Build()` is **unchanged** and continues to fail closed at the special child. Phase1790 calls its previous source-authenticated `WalkFromClientClassRoots()` first and confirms the old **224 tables, 1,796 properties, 207 type5 edges, one unresolved child**.
 
@@ -60,6 +60,34 @@ The resulting host-only projection is:
 `tests/test_original_client_overlay_native32_image_phase1790.cpp` uses that *actual arena traversal order* to populate the existing original Phase1773 engine class collector, Phase1776 8-byte indexed allocator and Phase1777 teardown. It checks all 227 table initializations, full 227-table cleanup, free-chain reset, 16-bit index reuse and malformed-source refusal. It also checks that a second attach cannot allocate a second helper, and that corrupting a helper alias, child table pointer, source callback slot or numbered element index causes refusal without publishing any pointer.
 
 Linux GCC, Clang, sanitizer and Windows MSVC Win32 tests are added. **Do not report exact-commit CI as green until GitHub completes it.** The SHA and 19 instruction windows were directly verified locally against the unchanged private binary.
+
+## Three further allocations through original formatting wrappers
+
+The earlier Phase1789 subtotal of **1,088 bytes** refers to the **five
+direct `CALL 0x2416FCF0` sites inside the 621-byte overlay builder**.
+A source-level call graph now proves **three additional indirect** calls
+through `0x24127060` and `0x24127080`, both using the native formatting
+routine `0x24126FF0`. That routine allocates exactly the output string
+length plus its NUL terminator using the same `0x2416FCF0` allocator.
+This changes the complete *authenticated immediate builder call-chain*
+minimum to **eight allocations and 1,144 bytes**, not counting allocator
+metadata or indirect effects of other constructors. In particular:
+
+| Source wrapper and callsite | Source format | Formatted result | Requested bytes |
+| --- | --- | --- | ---: |
+| `0x24127060` via `0x241272B4` | `lengthprop%d` | `lengthprop15` | 13 |
+| `0x24127080` via `0x241272EC` | `_LPT_%s_%d` | `_LPT_m_AnimOverlay_15` | 22 |
+| `0x24127080` via `0x241273DC` | `_ST_%s_%d` | `_ST_m_AnimOverlay_15` | 21 |
+
+Whole-function SHA-256 source gates: `0x24126FF0` 104 bytes,
+`a861162940542f67ca44f0f455ede3e948af53f9ee6f3ddd101612f5ddbd7e03`;
+`0x24127060` 19 bytes,
+`43aaa1ea916d4e4e165ffb64a1e2117338caffa88e4ddbfad9cec5bd3b14acad`;
+`0x24127080` 19 bytes,
+`a156a5c1853bc7d1b42ced7ae6642b19d83c87bd7fb4a8261fe0d928a7951d17`.
+The original four format/input strings were inspected in the unchanged
+owner PE32 `.rdata` and pinned by the updated read-only auditor. Native
+lifetime and teardown of the strings remain unproven.
 
 ## Original one-time constructor guard (source/host distinction)
 
