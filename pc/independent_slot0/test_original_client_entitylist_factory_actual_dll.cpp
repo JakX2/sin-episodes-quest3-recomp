@@ -27,6 +27,9 @@
 #if defined(SIN_PHASE1760_TEST_LEAVES)
 #include "native_original_client_nested_leaf_proxies_phase1760.h"
 #endif
+#if defined(SIN_PHASE1761_TEST_COLLISION)
+#include "native_original_client_collision_change_phase1761.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -367,7 +370,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0 ||
         std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0 ||
         std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0 ||
-        std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0))
+        std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0 ||
+        std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -467,9 +471,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1761_TEST_COLLISION)
+    const bool phase1761Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0;
+#else
+    const bool phase1761Fixture=false;
+#endif
 #if defined(SIN_PHASE1760_TEST_LEAVES)
-    const bool phase1760Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0;
+    const bool phase1760Fixture=phase1761Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0);
 #else
     const bool phase1760Fixture=false;
 #endif
@@ -886,6 +897,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1761Fixture?
+                            "SiNTestGetWorldCollisionChangePhase1761":
                             phase1760Fixture?
                             "SiNTestGetWorldNestedLeafProxiesPhase1760":
                             phase1759Fixture?
@@ -1009,9 +1022,10 @@ int main(int argc,char** argv) {
                                           0:static_cast<std::int32_t>(src.offset)) ||
                                        item.elementStride!=-1 ||
                                        item.elements!=1 ||
-                                       (phase1760Fixture &&
-                                        ((t==0u && k==0u) ||
-                                         (t==1u && k<2u)) ?
+                                       (((phase1760Fixture &&
+                                         ((t==0u && k==0u) ||
+                                          (t==1u && k<2u))) ||
+                                         (phase1761Fixture && t==2u && k>=4u)) ?
                                         (!item.valueProxy || !owned(module,
                                             reinterpret_cast<const void*>(
                                                 item.valueProxy))) :
@@ -1069,6 +1083,91 @@ int main(int argc,char** argv) {
                                     return fail(118,"source simulated-byte CDECL/ESP");
                                 if(record->recvTable!=nullptr)
                                     return fail(119,"partial original nested proxy published");
+                            }
+#endif
+
+#if defined(SIN_PHASE1761_TEST_COLLISION)
+                            if(phase1761Fixture) {
+                                namespace cx=sin_compat::
+                                    original_client_collision_change_phase1761;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                using ReadEvent=unsigned(__cdecl *)(unsigned) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostCollisionChangePhase1761");
+                                const auto pr=GetProcAddress(module,
+                                    "SiNTestReadHostCollisionEventsPhase1761");
+                                if(!pi || !pr ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pr)))
+                                    return fail(120,"original collision host fixture services absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                const auto readEvent=reinterpret_cast<ReadEvent>(pr);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u) ||
+                                   readEvent(0u)!=0u)
+                                    return fail(121,"collision owner install gate refused");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                auto* sub=owner+0x16Cu;
+                                std::memset(sub+0x28u,0,0x24u);
+                                cx::Store32(owner+cx::kEntityDirtyFlagsOffset,
+                                    cx::Load32(owner+cx::kEntityDirtyFlagsOffset)&
+                                    ~cx::kEntityDirtyMask);
+                                const auto* const coll=
+                                    base->props[19u].dataTable;
+                                for(std::size_t k=0u;k<4u;++k)
+                                    if(coll->props[k].valueProxy!=nullptr)
+                                        return fail(122,"unsafe solid or bounds proxy enabled");
+                                rx::NativeProxyData input{};
+                                input.prop=&coll->props[4u];
+                                input.value.integer=0x12345678u;
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[4u].valueProxy),
+                                     &input,sub,sub+0x28u) ||
+                                   cx::Load32(sub+0x28u)!=0x12345678u ||
+                                   readEvent(0u)!=2u)
+                                    return fail(123,"source surround type 32-bit/ESP");
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[4u].valueProxy),
+                                     &input,sub,sub+0x28u) ||
+                                   readEvent(0u)!=2u)
+                                    return fail(124,"source identical surround type not skipped");
+                                input.prop=&coll->props[5u];
+                                input.value.integer=0x40600000u;
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[5u].valueProxy),
+                                     &input,sub,sub+0x30u) ||
+                                   cx::Load32(sub+0x30u)!=0x40600000u ||
+                                   readEvent(0u)!=4u)
+                                    return fail(125,"source trigger bloat float/ESP");
+                                const std::uint32_t dims[3]{
+                                    0x3F800000u,0x40000000u,0x40400000u};
+                                input.prop=&coll->props[6u];
+                                std::memcpy(&input.value,dims,sizeof(dims));
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[6u].valueProxy),
+                                     &input,sub,sub+0x34u) ||
+                                   cx::Load32(sub+0x34u)!=dims[0] ||
+                                   cx::Load32(sub+0x3Cu)!=dims[2] ||
+                                   readEvent(0u)!=6u)
+                                    return fail(126,"source specified mins Vec3/ESP");
+                                input.prop=&coll->props[7u];
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[7u].valueProxy),
+                                     &input,sub,sub+0x40u) ||
+                                   cx::Load32(sub+0x40u)!=dims[0] ||
+                                   cx::Load32(sub+0x48u)!=dims[2] ||
+                                   readEvent(0u)!=8u)
+                                    return fail(127,"source specified maxs Vec3/ESP");
+                                for(unsigned i=1u;i<=8u;++i) {
+                                    const unsigned expected=i%2u?1u:2u;
+                                    if(readEvent(i)!=expected)
+                                        return fail(128,"source invalidation/refresh order");
+                                }
+                                if(!(cx::Load32(owner+0x140u)&0x14000u) ||
+                                   readEvent(9u)!=0u ||
+                                   record->recvTable!=nullptr)
+                                    return fail(129,"collision dirty gate leaked to engine");
                             }
 #endif
                             if(record->recvTable!=nullptr)
@@ -1275,7 +1374,13 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1760Fixture?
+            std::puts(phase1761Fixture?
+                      "PASS Phase1761 loaded diagnostic PE32 client.dll: "
+                      "four collision receive predicates with ordered "
+                      "dirty/invalidation host-only witness, MSVC x86 "
+                      "CDECL ESP balanced; solid/bounds callbacks and "
+                      "retail network registration BLOCKED" :
+                      phase1760Fixture?
                       "PASS Phase1760 loaded diagnostic PE32 client.dll: "
                       "three original nested receive leaves execute with "
                       "source tick unwrap, PredictableID DWORD setter and "
@@ -1532,7 +1637,10 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestGetWorldBaseEntityLinkPhase1758") ||
        GetProcAddress(module,"SiNTestGetWorldNestedBaseEntityLinkPhase1759") ||
        GetProcAddress(module,"SiNTestSetHostClientAnimationClockPhase1760") ||
-       GetProcAddress(module,"SiNTestGetWorldNestedLeafProxiesPhase1760"))
+       GetProcAddress(module,"SiNTestGetWorldNestedLeafProxiesPhase1760") ||
+       GetProcAddress(module,"SiNTestInstallHostCollisionChangePhase1761") ||
+       GetProcAddress(module,"SiNTestReadHostCollisionEventsPhase1761") ||
+       GetProcAddress(module,"SiNTestGetWorldCollisionChangePhase1761"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
