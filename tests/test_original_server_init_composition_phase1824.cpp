@@ -189,6 +189,24 @@ struct FakeConvarNode final {
     const char* name="unknown";
     std::vector<std::string>* messages=nullptr;
 };
+struct FakeDictionary final {
+    explicit FakeDictionary(std::vector<std::uint32_t>& log)
+        :calls(&log){}
+    virtual void Unsupported0() noexcept {}
+    virtual void Unsupported1() noexcept {}
+    virtual void Unsupported2() noexcept {}
+    virtual void Unsupported3() noexcept {}
+    virtual void Unsupported4() noexcept {}
+    virtual void Unsupported5() noexcept {}
+    virtual void Unsupported6() noexcept {}
+    virtual void Unsupported7() noexcept {}
+    virtual void Unsupported8() noexcept {}
+    virtual void RegisterStaticSourceObject(void* opaque) noexcept {
+        assert(opaque!=nullptr);
+        calls->push_back(compose::events::PointerToken(opaque));
+    }
+    std::vector<std::uint32_t>* calls;
+};
 struct FakeEngineConvar final {
     explicit FakeEngineConvar(std::vector<std::string>& log)
         :messages(&log){}
@@ -207,6 +225,7 @@ static_assert(sizeof(void*)==4u);
 static_assert(sizeof(FakeEvents)==8u);
 static_assert(sizeof(FakeConvarNode)==16u);
 static_assert(sizeof(FakeEngineConvar)==16u);
+static_assert(sizeof(FakeDictionary)==8u);
 
 struct Fixture final {
     InterfaceHost engine{};
@@ -214,6 +233,8 @@ struct Fixture final {
     ContextHost context{};
     AutoHost autoGame{};
     std::vector<std::string> log{};
+    std::vector<std::uint32_t> dictionaryObjects{};
+    FakeDictionary dictionary{dictionaryObjects};
     FakeEvents gameEvents{log};
     FakeConvarNode n1{log};
     FakeConvarNode n2{log};
@@ -365,6 +386,60 @@ int main() {
                f.autoGame.words[systems::kCountVA]==4u &&
                r.gameEventCalls==1u &&
                f.autoGame.virtualCalls==0u);
+    }
+    // Phase1826: all FIVE original dictionary getters are 6-byte
+    // MOV EAX,static-address;RET routines, and six original static
+    // game-system objects are now exact known source tokens.
+    // Only the native fixture asserts static constructors completed.
+    {
+        Fixture f{};
+        f.autoGame.enableSyntheticInsertion=true;
+        auto d=f.Dependencies(true);
+        d.exerciseStaticGetterRegistrationSyntheticOnly=true;
+        d.syntheticStaticObjectsConstructed=true;
+        d.syntheticDictionaryProvider=&f.dictionary;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::UnimplementedBooleanGates &&
+               r.stage==compose::Stage::TwoMoreRequiredBooleanGates &&
+               r.gapsBypassedOnlyInSyntheticTest &&
+               r.staticObjectRegistrations.code==
+                    compose::static_getters::Code::SelectedSourceRegistered &&
+               r.staticObjectRegistrations.originalGetterCallsModeled==11u &&
+               r.staticObjectRegistrations.dictionaryVirtualCalls==5u &&
+               r.staticObjectRegistrations.sourceArrayAppends==6u &&
+               !r.staticObjectRegistrations.originalStaticConstructorsProven);
+        assert(f.dictionaryObjects.size()==5u);
+        for(std::size_t i=0u;i<5u;++i)
+            assert(f.dictionaryObjects[i]==
+                compose::static_getters::kOriginalGetters[i].sourceReturnedObjectVA);
+        assert(f.autoGame.insertCalls==6u &&
+               f.autoGame.words[systems::kCountVA]==7u &&
+               f.autoGame.virtualCalls==7u &&
+               r.autoSystems.virtual_init_calls==7u &&
+               r.gameEventCalls==2u);
+        for(std::uint32_t i=0u;i<6u;++i)
+            assert(f.autoGame.words[0x50010000u+4u*(i+1u)]==
+                compose::static_getters::kOriginalGetters[i+5u].sourceReturnedObjectVA);
+    }
+    // Without proof that original static objects have been
+    // initialized, source getter addresses alone MUST NOT be
+    // accepted as a completed original startup registration.
+    {
+        Fixture f{};
+        f.autoGame.enableSyntheticInsertion=true;
+        auto d=f.Dependencies(true);
+        d.exerciseStaticGetterRegistrationSyntheticOnly=true;
+        d.syntheticStaticObjectsConstructed=false;
+        d.syntheticDictionaryProvider=&f.dictionary;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::StaticObjectRegistrationFailed &&
+               r.staticObjectRegistrations.code==
+                    compose::static_getters::Code::MissingConstructedObjects &&
+               r.gameEventCalls==1u &&
+               f.dictionaryObjects.empty() &&
+               f.autoGame.insertCalls==0u);
     }
     // Original required interface version missing means no CPU
     // dispatch, math output, ConVar calls or game-event loads.
