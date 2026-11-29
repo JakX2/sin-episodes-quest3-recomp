@@ -446,6 +446,83 @@ bool inspect_server_autogame_systems(HMODULE original_server) noexcept {
  return std::strcmp(status,"read_ok")==0;
 }
 
+// Phase1822: owner-only original 2006 PE32 post-DllMain ConVar
+// registration/runtime snapshot. The existing factory probe SHA256-
+// authenticates the ENTIRE original server.dll BEFORE LoadLibraryEx.
+//
+// Source original server ConVar functions authenticated in Phases1820/1821:
+//  0x2225B350 ConVar registry head iteration, node-next byte+4.
+//  0x2225BC00 case-insensitive required sv_cheats registry lookup.
+//  0x221E6450 VEngineCvar002 "developer" lookup result storage.
+//
+// The source globals below are read ONLY as little-endian DWORDs.
+// No virtual name getters, ConVar registration callbacks, original
+// Init methods or other unknown original function pointers are called.
+// We print ONLY booleans and counts. No private memory addresses,
+// ConVar names, executable bytes or pointer values are displayed.
+//
+// IMPORTANT: this samples AFTER DLL LoadLibraryEx/DllMain, NOT during
+// later original ServerGameDLL003 Init. A null result at this
+// snapshot does not prove that the initialized game lacks the value.
+bool inspect_server_convar_runtime_snapshot(HMODULE original_server) noexcept {
+ const auto base=reinterpret_cast<std::uintptr_t>(original_server);
+ constexpr std::uintptr_t kPendingConvarsHeadRva=0x57AC28u;
+ constexpr std::uintptr_t kRegistrationAccessorRva=0x57AC2Cu;
+ constexpr std::uintptr_t kEngineCvarProviderRva=0x5721A0u;
+ constexpr std::uintptr_t kEventManagerRva=0x5721C4u;
+ constexpr std::uintptr_t kDeveloperCachedRva=0x571C58u;
+ constexpr std::uintptr_t kCheatsCachedRva=0x575E68u;
+ std::uint32_t cursor=0u,accessor=0u,cvar=0u,
+               events=0u,developer=0u,cheats=0u;
+ if(!read_current_process_dword(base+kPendingConvarsHeadRva,cursor) ||
+    !read_current_process_dword(base+kRegistrationAccessorRva,accessor) ||
+    !read_current_process_dword(base+kEngineCvarProviderRva,cvar) ||
+    !read_current_process_dword(base+kEventManagerRva,events) ||
+    !read_current_process_dword(base+kDeveloperCachedRva,developer) ||
+    !read_current_process_dword(base+kCheatsCachedRva,cheats)) {
+   std::printf("{\"module\":\"server\",\"event\":\"phase1822_convar_runtime_snapshot\","
+               "\"status\":\"source_globals_unreadable\","
+               "\"post_dllmain\":true,\"called_original_convar_methods\":false}\n");
+   return false;
+ }
+ const bool pending=cursor!=0u;
+ std::array<std::uint32_t,64> seen{};
+ std::size_t visited=0u;
+ const char* status="read_ok";
+ while(cursor!=0u) {
+   if(visited==seen.size()){status="list_truncated";break;}
+   bool repeat=false;
+   for(std::size_t i=0u;i<visited;++i) {
+     if(seen[i]==cursor){repeat=true;break;}
+   }
+   if(repeat){status="cycle_detected";break;}
+   // DWORD[node+4] is the only supported source list field.
+   if(cursor>0xfffffffbu){status="invalid_node_address";break;}
+   seen[visited++]=cursor;
+   std::uint32_t next=0u;
+   if(!read_current_process_dword(
+        static_cast<std::uintptr_t>(cursor)+4u,next)) {
+     status="node_next_unreadable";break;
+   }
+   cursor=next;
+ }
+ std::printf("{\"module\":\"server\",\"event\":\"phase1822_convar_runtime_snapshot\","
+             "\"status\":\"%s\",\"post_dllmain\":true,"
+             "\"pending_head_populated\":%s,\"pending_entries\":%u,"
+             "\"registration_accessor_present\":%s,"
+             "\"engine_cvar_provider_present\":%s,"
+             "\"game_event_manager_present\":%s,"
+             "\"developer_cached_result_present\":%s,"
+             "\"sv_cheats_cached_result_present\":%s,"
+             "\"called_original_convar_methods\":false}\n",
+             status,pending?"true":"false",
+             static_cast<unsigned int>(visited),
+             accessor?"true":"false",cvar?"true":"false",
+             events?"true":"false",developer?"true":"false",
+             cheats?"true":"false");
+ return std::strcmp(status,"read_ok")==0;
+}
+
 // Phase664: owner-only read-only snapshot of the authentic server.dll
 // gameplay variable data image. The two retail DLL SHA256 fingerprints are
 // verified in inspect() before LoadLibraryEx, so these RVAs are only applied
@@ -613,6 +690,9 @@ bool inspect(const char* path,const ModuleExpected& spec) noexcept {
  if(std::strcmp(spec.side,"client")==0 && !inspect_client_registration_list(module))
   ok=false;
  if(std::strcmp(spec.side,"server")==0 && !inspect_server_autogame_systems(module))
+  ok=false;
+ if(std::strcmp(spec.side,"server")==0 &&
+    !inspect_server_convar_runtime_snapshot(module))
   ok=false;
  if(std::strcmp(spec.side,"server")==0 && !inspect_original_server_metric_slots(module))
   ok=false;
