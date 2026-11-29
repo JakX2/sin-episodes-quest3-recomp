@@ -49,15 +49,12 @@ jobs:
             print('PASS Phase1832 native original-free Windows fake engine boot PE32',name)
           '@
           $py | python -
-      - name: Upload ONLY independently compiled client/server DLLs and synthetic no-retail-code boot test tools
+      - name: Upload ONLY independently compiled source-built client/server DLLs; fake originals stay inside CI
         uses: actions/upload-artifact@v4
         with:
-          name: sin-phase1832-native-real-client-server-fake-engine-boot-original-free
+          name: sin-phase1832-real-proxy-client-server-only-original-free
           path: |
             build-phase1832/bin/Release/client.dll
             build-phase1832/bin/Release/server.dll
-            build-phase1832/bin/Release/sin_original_client.dll
-            build-phase1832/bin/Release/sin_original_server.dll
-            build-phase1832/bin/Release/sin_phase1832_fake_source_engine_boot.exe
           retention-days: 7
           if-no-files-found: error
