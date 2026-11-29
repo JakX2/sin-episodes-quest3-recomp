@@ -52,6 +52,9 @@
 #if defined(SIN_PHASE1768_TEST_EVERYTICK)
 #include "native_original_client_baseentity_everytick_phase1768.h"
 #endif
+#if defined(SIN_PHASE1769_TEST_MOVE)
+#include "native_original_client_baseentity_move_phase1769.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -400,7 +403,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0 ||
         std::strcmp(argv[2],"--fixture-simtime-phase1766")==0 ||
         std::strcmp(argv[2],"--fixture-effects-phase1767")==0 ||
-        std::strcmp(argv[2],"--fixture-everytick-phase1768")==0))
+        std::strcmp(argv[2],"--fixture-everytick-phase1768")==0 ||
+        std::strcmp(argv[2],"--fixture-move-phase1769")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -500,9 +504,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1769_TEST_MOVE)
+    const bool phase1769Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-move-phase1769")==0;
+#else
+    const bool phase1769Fixture=false;
+#endif
 #if defined(SIN_PHASE1768_TEST_EVERYTICK)
-    const bool phase1768Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-everytick-phase1768")==0;
+    const bool phase1768Fixture=phase1769Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-everytick-phase1768")==0);
 #else
     const bool phase1768Fixture=false;
 #endif
@@ -975,6 +986,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1769Fixture?
+                            "SiNTestGetWorldMovePhase1769":
                             phase1768Fixture?
                             "SiNTestGetWorldEveryTickPhase1768":
                             phase1767Fixture?
@@ -1055,6 +1068,10 @@ int main(int argc,char** argv) {
 #endif
 #if defined(SIN_PHASE1768_TEST_EVERYTICK)
                             if(phase1768Fixture && (k==22u || k==23u))
+                                safe=true;
+#endif
+#if defined(SIN_PHASE1769_TEST_MOVE)
+                            if(phase1769Fixture && (k==17u || k==18u))
                                 safe=true;
 #endif
                             if((!safe && p.valueProxy!=nullptr) ||
@@ -1787,6 +1804,67 @@ int main(int argc,char** argv) {
                                     return fail(179,"source every-tick width/retail isolation");
                             }
 #endif
+
+#if defined(SIN_PHASE1769_TEST_MOVE)
+                            if(phase1769Fixture) {
+                                namespace move=sin_compat::
+                                    original_client_baseentity_move_phase1769;
+                                namespace mem=sin_compat::
+                                    original_client_collision_change_phase1761;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostMovePhase1769");
+                                if(!pi ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)))
+                                    return fail(180,"move original custom host installer absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u))
+                                    return fail(181,"move source owner exact fixture refusal");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                const auto left=owner[move::kMoveTypeOffset-1u];
+                                const auto right=owner[move::kMoveCollideOffset+4u];
+                                const auto& mt=base->props[17u];
+                                const auto& mc=base->props[18u];
+                                if(mt.type!=rx::RecvType::Int ||
+                                   mc.type!=rx::RecvType::Int ||
+                                   mt.fieldOffset!=0 || mc.fieldOffset!=0 ||
+                                   !mt.valueProxy || !mc.valueProxy ||
+                                   mt.valueProxy==mc.valueProxy ||
+                                   !owned(module,reinterpret_cast<const void*>(
+                                        mt.valueProxy)) ||
+                                   !owned(module,reinterpret_cast<const void*>(
+                                        mc.valueProxy)))
+                                    return fail(182,"source movetype/movecollide custom leaves");
+                                rx::NativeProxyData input{};
+                                auto invoke=[&](unsigned slot,std::uint32_t val)->bool {
+                                    input.prop=&base->props[slot];
+                                    input.value.integer=val;
+                                    return invoke_cdecl_three(
+                                        reinterpret_cast<void*>(
+                                            base->props[slot].valueProxy),
+                                        &input,fixtureEntity,fixtureEntity);
+                                };
+                                if(!invoke(18u,0x12345678u) ||
+                                   mem::Load32(owner+move::kMoveCollideOffset)!=0x12345678u)
+                                    return fail(183,"original movecollide CDECL direct DWORD");
+                                if(!invoke(17u,4u) ||
+                                   mem::Load32(owner+move::kMoveTypeOffset)!=4u ||
+                                   mem::Load32(owner+move::kMoveCollideOffset)!=0u)
+                                    return fail(184,"original movetype unconditionally resets collide");
+                                if(!invoke(18u,0xFFFFFFFFu) ||
+                                   mem::Load32(owner+move::kMoveCollideOffset)!=0xFFFFFFFFu ||
+                                   !invoke(17u,4u) ||
+                                   mem::Load32(owner+move::kMoveTypeOffset)!=4u ||
+                                   mem::Load32(owner+move::kMoveCollideOffset)!=0u)
+                                    return fail(185,"unchanged movetype still clears collide");
+                                if(owner[move::kMoveTypeOffset-1u]!=left ||
+                                   owner[move::kMoveCollideOffset+4u]!=right ||
+                                   record->recvTable!=nullptr)
+                                    return fail(186,"move DWORD owner isolation and retail decoder");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -1991,7 +2069,12 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1768Fixture?
+            std::puts(phase1769Fixture?
+                      "PASS Phase1769 loaded PE32 client.dll: original 28B "
+                      "movetype and 18B movecollide CDECL; unconditional "
+                      "owner+0x144/+0x148 reset, ordered updates and x86 "
+                      "ESP balanced, original engine/decoder BLOCKED" :
+                      phase1768Fixture?
                       "PASS Phase1768 loaded PE32 client.dll: two original "
                       "every-tick custom CDECL bool-compare/low-byte writes, "
                       "noncanonical side-effect requests, x86 ESP balanced "
@@ -2314,7 +2397,9 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestGetWorldEffectsPhase1767") ||
        GetProcAddress(module,"SiNTestInstallHostEveryTickPhase1768") ||
        GetProcAddress(module,"SiNTestReadHostEveryTickEventsPhase1768") ||
-       GetProcAddress(module,"SiNTestGetWorldEveryTickPhase1768"))
+       GetProcAddress(module,"SiNTestGetWorldEveryTickPhase1768") ||
+       GetProcAddress(module,"SiNTestInstallHostMovePhase1769") ||
+       GetProcAddress(module,"SiNTestGetWorldMovePhase1769"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
