@@ -1,0 +1,41 @@
+name: SiN Phase1757 original 2006 PE32 client/server World Send/Recv table contract
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-world-client-server-nettable-contract-phase1757.yml'
+      - 'include/sin_compat/original_world_send_recv_contract_phase1757.hpp'
+      - 'tests/test_original_world_send_recv_contract_phase1757.cpp'
+      - 'research/tools/audit_sin_original_world_send_recv_contract_phase1757.py'
+      - 'include/sin_compat/original_client_recvprop_layout_phase1756.hpp'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-only dual original client/server SHA mutation refusal and 9-prop 60B/76B geometry
+        run: python3 research/tools/audit_sin_original_world_send_recv_contract_phase1757.py --self-test
+      - name: Strict GCC + Clang portable world send/receive names, field type and offset contract
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_world_send_recv_contract_phase1757.cpp -o /tmp/sin-phase1757-gcc
+          /tmp/sin-phase1757-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_world_send_recv_contract_phase1757.cpp -o /tmp/sin-phase1757-clang
+          /tmp/sin-phase1757-clang
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_world_send_recv_contract_phase1757.cpp -o /tmp/sin-phase1757-san
+          /tmp/sin-phase1757-san
+  native-win32-compile-contract:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Compile original dual World table source contract with MSVC Win32
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNDEBUG /Iinclude tests\test_original_world_send_recv_contract_phase1757.cpp /Fe:sin_phase1757.exe
+          sin_phase1757.exe
