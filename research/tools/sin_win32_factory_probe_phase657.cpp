@@ -7,6 +7,15 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <tlhelp32.h>
+// Tool Help 32 exposes ANSI names WITHOUT a trailing A suffix.
+// Undo the SDK's UNICODE macro aliases locally so we always use
+// MODULEENTRY32 / Module32First / Module32Next (char paths), which
+// match our SHA-pinned source-ANSI module path and lstrcmpiA.
+#ifdef UNICODE
+#undef MODULEENTRY32
+#undef Module32First
+#undef Module32Next
+#endif
 #include <cstdlib>
 #include <cerrno>
 #include <bcrypt.h>
@@ -663,12 +672,12 @@ int inspect_owner_live_server_convars(DWORD pid) noexcept {
             "\"remote_original_code_calls\":0}");
   return 3;
  }
- MODULEENTRY32A module{};
+ MODULEENTRY32 module{};
  module.dwSize=sizeof(module);
  bool identified=false;
  bool trusted=false;
  std::uintptr_t moduleBase=0u;
- if(Module32FirstA(snapshot,&module)!=0) {
+ if(Module32First(snapshot,&module)!=0) {
   do {
    if(lstrcmpiA(module.szModule,"server.dll")!=0)continue;
    identified=true;
@@ -680,7 +689,7 @@ int inspect_owner_live_server_convars(DWORD pid) noexcept {
    moduleBase=reinterpret_cast<std::uintptr_t>(module.modBaseAddr);
    trusted=true;
    break;
-  }while(Module32NextA(snapshot,&module)!=0);
+  }while(Module32Next(snapshot,&module)!=0);
  }
  CloseHandle(snapshot);
  if(!identified||!trusted||moduleBase==0u) {
