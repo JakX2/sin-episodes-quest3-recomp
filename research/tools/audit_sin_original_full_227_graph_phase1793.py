@@ -18,6 +18,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 MANIFEST_SHA="1bb6abd724e80af96a5df03d537e018b75224974f9bf6357b80d609a54051512"
+PROPS_SHA="91099b2b87c1ea84cc73a2a61d1abe1f85a605d1a846c54e8a74fbec9e359f4b"
 
 def need(ok:bool,what:str)->None:
     if not ok:raise ValueError("Phase1793: "+what)
@@ -68,6 +69,26 @@ def verify(root:Path)->dict:
     for count in counts:prefixes.append(prefixes[-1]+count)
     need(prefixes[-1]==1110 and types.count(5)==207,
          "1110 static original native props / 207 native type5")
+    props_bytes=(root/"research/manifests/original_client_static_recvprops_phase1704.csv").read_bytes()
+    need(hashlib.sha256(props_bytes).hexdigest()==PROPS_SHA,
+         "exact original 1110 static RecvProp source names manifest SHA-256")
+    props_names=list(csv.DictReader(io.StringIO(props_bytes.decode("utf-8"))))
+    need(len(props_names)==1110,
+         "original static RecvProp name count")
+    source_name_set=set()
+    for i in range(211):
+        for j in range(counts[i]):
+            row=props_names[prefixes[i]+j]
+            name=row["name"]
+            need(int(row["table_ordinal"])==i and
+                 int(row["property_slot"])==j and
+                 row["table"]==rows[i]["original_recvtable_name"] and
+                 int(row["native_type"])==types[prefixes[i]+j] and
+                 bool(name) and len(name)<=127,
+                 "source original static property name and type "+str((i,j)))
+            source_name_set.add(name)
+    need(len(source_name_set)==665,
+         "original 665 unique static RecvProp names")
     names=set()
     tableVAS=set()
     for i,r in enumerate(rows):
@@ -163,6 +184,8 @@ def verify(root:Path)->dict:
         "status":"ORIGINAL_SOURCE_227_TABLE_GRAPH_MANIFEST_VERIFIED",
         "original_static_tables":211,
         "original_static_props":1110,
+        "exact_original_static_prop_names":len(props_names),
+        "unique_original_static_prop_names":len(source_name_set),
         "source_native_type5_props":207,
         "source_static_edges":192,
         "source_generic_edges":14,
