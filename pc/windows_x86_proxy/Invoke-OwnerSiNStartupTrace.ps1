@@ -293,8 +293,7 @@ if ($InitWitness) {
   $bothFound = $false
   foreach ($log in $logs) {
     $filename = $log.Name
-    if ($filename -notmatch '^sin-pc-proxy-([0-9]+)\.log
-) {
+    if ($filename -notmatch '^sin-pc-proxy-([0-9]+)[.]log$') {
       continue
     }
     $witnessPid = $Matches[1]
