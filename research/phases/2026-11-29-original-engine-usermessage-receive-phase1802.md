@@ -52,6 +52,32 @@ read-only owner-only auditor:
    That thunk calls the exact original decision reader 0x241FAB10
    already studied in Phase1796. Numeric message ID is DYNAMIC.
 
+## Closed original VClient011 loader-to-network-dispatch chain
+
+Direct original engine/client binary audit additionally proves the
+*origin* of the interface pointer used in step 2 above:
+
+- The original engine at 0x20023C8D invokes the client module's
+  CreateInterface factory with **"VClient011"** from engine literal
+  0x202A0E68, and stores the result in engine global **0x203E4010**.
+- Original client.dll initializer 0x24268300 registers **"VClient011"**
+  (literal 0x24296E28) with factory **0x240FD840** via original
+  InterfaceReg constructor 0x24164160. Prior Phase657/Phase177
+  authenticated the generic CreateInterface ABI separately.
+- Exact original factory 0x240FD840 returns singleton **0x242FA4B8**.
+  Its on-disk first DWORD is vtable **0x24296C6C**, and the function
+  pointer at vtable byte offset **+0x84** is precisely original
+  dispatch wrapper **0x240FDCD0**.
+- Original receive client-state 0x20123FA0 uses the *same*
+  engine global **0x203E4010** for its virtual +0x84 call.
+
+The complete original-static relationship is therefore:
+CreateInterface("VClient011") -> fixed game client singleton ->
+original game-client vtable +0x84 -> original named message registry ->
+registered DDDecisionMade typed callback. This is *static PE32 source
+evidence*, not a claim that a replacement DLL has booted under the
+retail engine. No original DLL function or vtable slot was invoked.
+
 ## Implemented original-free receive model
 
 - Host-owned bounded payload reader with bit-level unsigned, signed16,
