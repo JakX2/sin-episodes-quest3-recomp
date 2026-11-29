@@ -22,6 +22,7 @@
 #include "sin_compat/original_server_cvar_register_phase1821.hpp"
 #include "sin_compat/original_server_autogamesystem_phase660.hpp"
 #include "sin_compat/original_server_array_append_phase1825.hpp"
+#include "sin_compat/original_server_static_getters_phase1826.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +36,7 @@ namespace convar=original_server_cvar_register_phase1821;
 namespace events=original_server_events_svcheats_phase1820;
 namespace systems=original_server_autogamesystem_phase660;
 namespace append=original_server_array_append_phase1825;
+namespace static_getters=original_server_static_getters_phase1826;
 
 // COMPLETE original source 875-byte ServerGameDLL003::Init:
 //   VA 0x221E7640, returns x86 RET 0x10.
@@ -63,7 +65,8 @@ enum class Code : std::uint8_t {
     GammaApproximationFailed, FactoryContextStoreFailed,
     GameEventProviderMissing, ConvarRegisterProviderFailed,
     MissingRequiredCheats, UnimplementedRegistrationGap,
-    SourceSixArrayAppendsFailed, AutoGameSystemsFailed,
+    SourceSixArrayAppendsFailed, StaticObjectRegistrationFailed,
+    AutoGameSystemsFailed,
     UnimplementedBooleanGates
 };
 enum class Stage : std::uint8_t {
@@ -72,7 +75,7 @@ enum class Stage : std::uint8_t {
     ThreeFactoryContextGlobals, FirstGameEvent,
     ConvarRegisterAndDeveloper, RequiredSvCheats,
     RegistrationObjectsUnimplemented, SourceSixArrayAppends,
-    SecondGameEvent, AutoGameSystems, TwoMoreRequiredBooleanGates
+    StaticObjectRegistrations, SecondGameEvent, AutoGameSystems, TwoMoreRequiredBooleanGates
 };
 struct Dependencies final {
     interface_prefix::IHost& engineHost;
@@ -101,6 +104,13 @@ struct Dependencies final {
     // so the supplied tokens MUST come from a synthetic fixture.
     bool exerciseSixSourceArrayAppendsSyntheticOnly=false;
     std::array<std::uint32_t,append::kSourceCalls> syntheticSixFactoryReturns{};
+    // Phase1826: source getter return values are now known EXACTLY,
+    // not invented synthetic tokens. Calls use a native x86 mock
+    // vtable+0x24 dictionary provider and six existing Phase1825
+    // appends, ONLY with explicit synthetic-constructor assertion.
+    bool exerciseStaticGetterRegistrationSyntheticOnly=false;
+    bool syntheticStaticObjectsConstructed=false;
+    void* syntheticDictionaryProvider=nullptr;
 };
 struct Result final {
     Code code=Code::InvalidSyntheticInput;
@@ -113,6 +123,7 @@ struct Result final {
     events::LookupReport cheatsLookup{};
     systems::Result autoSystems{};
     append::Result sixSourceArrayAppends{};
+    static_getters::Result staticObjectRegistrations{};
     std::uint32_t originalBlockedSiteVA=0u;
     std::size_t gameEventCalls=0u;
     bool gameEventFirstReturned=false;
@@ -207,7 +218,20 @@ public:
         if(!d.exerciseLaterSyntheticStageDespiteMissingRegistrations)
             return r;
         r.gapsBypassedOnlyInSyntheticTest=true;
-        if(d.exerciseSixSourceArrayAppendsSyntheticOnly) {
+        if(d.exerciseStaticGetterRegistrationSyntheticOnly) {
+            r.stage=Stage::StaticObjectRegistrations;
+            r.staticObjectRegistrations=
+                static_getters::RegisterOriginalStaticObjects(
+                    d.syntheticDictionaryProvider,d.autoGameHost,
+                    d.syntheticStaticObjectsConstructed);
+            if(r.staticObjectRegistrations.code!=
+                static_getters::Code::SelectedSourceRegistered) {
+                r.code=Code::StaticObjectRegistrationFailed;
+                r.originalBlockedSiteVA=
+                    r.staticObjectRegistrations.failedSourceVA;
+                return r;
+            }
+        } else if(d.exerciseSixSourceArrayAppendsSyntheticOnly) {
             r.stage=Stage::SourceSixArrayAppends;
             r.sixSourceArrayAppends=append::AppendSix(
                 d.autoGameHost,d.syntheticSixFactoryReturns);
