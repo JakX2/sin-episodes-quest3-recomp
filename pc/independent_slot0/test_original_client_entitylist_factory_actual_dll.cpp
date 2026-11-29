@@ -39,8 +39,8 @@
 #if defined(SIN_PHASE1764_TEST_BOUNDS)
 #include "native_original_client_collision_bounds_phase1764.h"
 #endif
-#include "sin_compat/original_client_baseentity_default_int_phase1765.hpp"
 #if defined(SIN_PHASE1765_TEST_DEFAULTS)
+#include "sin_compat/original_client_baseentity_default_int_phase1765.hpp"
 #include "native_original_client_baseentity_default_int_phase1765.h"
 #endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
