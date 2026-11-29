@@ -1,0 +1,51 @@
+name: SiN Phase1785 original overlay auxiliary proxy plan
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-overlay-aux-context-phase1785.yml'
+      - 'include/sin_compat/original_client_overlay_aux_context_phase1785.hpp'
+      - 'include/sin_compat/original_client_overlay_proxy_offset.hpp'
+      - 'tests/test_original_client_overlay_aux_context_phase1785.cpp'
+      - 'tests/test_original_client_special_overlay_graph_phase1784.cpp'
+      - 'research/phases/2026-11-29-original-overlay-aux-context-phase1785.md'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse fabricated source and retain original overlay source-shape witness
+        run: python3 research/tools/audit_sin_original_overlay_complete_graph_phase1784.py --self-test
+      - name: GCC bounded 28B overlay context / all 15 proxy paths
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_aux_context_phase1785.cpp -o /tmp/sin-phase1785-gcc
+          /tmp/sin-phase1785-gcc
+      - name: Clang bounded 28B overlay context / negative cases
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_aux_context_phase1785.cpp -o /tmp/sin-phase1785-clang
+          /tmp/sin-phase1785-clang
+      - name: GCC ASan UBSan context move reset and bounds
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_overlay_aux_context_phase1785.cpp -o /tmp/sin-phase1785-san
+          /tmp/sin-phase1785-san
+      - name: GCC full source-shaped 227-table graph wired to 15 proxy plans
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-phase1785-graph
+          /tmp/sin-phase1785-graph research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Inherited Phase1699 two proxy paths unchanged
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_proxy_offset.cpp -o /tmp/sin-phase1699
+          /tmp/sin-phase1699
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1785 -G "Visual Studio 17 2022" -A Win32
+      - name: Build new helper and original graph/proxy regressions
+        run: cmake --build build-phase1785 --config Release --target sin_original_client_overlay_aux_context_phase1785_test sin_original_client_special_overlay_graph_phase1784_test sin_original_client_overlay_proxy_offset_native_test --parallel
+      - name: Run original-free Win32 overlay adapter integration
+        run: ctest --test-dir build-phase1785 -C Release --output-on-failure -R "^independent_(client_(overlay_aux_context_phase1785|special_overlay_graph_phase1784)|original_client_overlay_proxy_offset)_native$"
