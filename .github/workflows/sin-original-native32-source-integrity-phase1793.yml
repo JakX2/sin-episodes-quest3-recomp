@@ -1,0 +1,52 @@
+name: SiN Phase1793 fail-closed 227 native32 source integrity and mutations
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-native32-source-integrity-phase1793.yml'
+      - 'include/sin_compat/original_client_overlay_native32_image_phase1790.hpp'
+      - 'include/sin_compat/original_client_native32_recvtable_manifest.hpp'
+      - 'include/sin_compat/original_client_static_recvtable_links.hpp'
+      - 'include/sin_compat/original_client_static_table_names_phase1791.hpp'
+      - 'include/sin_compat/original_client_native_member_offsets.hpp'
+      - 'include/sin_compat/original_client_native_type4_array_fields.hpp'
+      - 'include/sin_compat/original_client_source_string_sizes.hpp'
+      - 'tests/test_original_client_native32_source_integrity_phase1793.cpp'
+      - 'tests/test_original_client_overlay_native32_image_phase1790.cpp'
+      - 'tests/test_original_client_classinfo_native32_phase1792.cpp'
+      - 'research/phases/2026-11-29-original-native32-source-integrity-phase1793.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  portable-source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GCC original 211 table names, 207 paths, 14 arrays, 1082 offsets, 12 strings and 13 type4 descriptors
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-phase1793-gcc
+          /tmp/sin-phase1793-gcc research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Clang source 227-table native32 fail-closed walk
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-phase1793-clang
+          /tmp/sin-phase1793-clang research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Clang ASan UBSan 15 corrupted native32 arena/source identity refusals
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-phase1793-sanitized
+          /tmp/sin-phase1793-sanitized research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Parent Phase1790 actual 227-table graph and Phase1792 class ID integration
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_native32_image_phase1790.cpp -o /tmp/sin-phase1790-inherited
+          /tmp/sin-phase1790-inherited research/manifests/original_client_class_catalog_phase1696.tsv
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_classinfo_native32_phase1792.cpp -o /tmp/sin-phase1792-inherited
+          /tmp/sin-phase1792-inherited research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original metadata host target on Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1793 -G "Visual Studio 17 2022" -A Win32
+      - name: Build strict source schema and original upstream graph and class-ID tests
+        run: cmake --build build-phase1793 --config Release --target sin_original_client_native32_source_integrity_phase1793_test sin_original_client_overlay_native32_image_phase1790_test sin_original_client_classinfo_native32_phase1792_test --parallel
+      - name: Original-source integrity, owned-graph and 164-class ID integration on Win32
+        run: ctest --test-dir build-phase1793 -C Release --output-on-failure -R "^independent_client_(native32_source_integrity_phase1793|overlay_native32_image_phase1790|classinfo_native32_phase1792)_native$"
