@@ -1,0 +1,68 @@
+name: SiN Phase1763 source solid receive and host-known handle probe
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-collision-solid-phase1763.yml'
+      - 'include/sin_compat/original_client_collision_solid_phase1763.hpp'
+      - 'pc/independent_slot0/native_original_client_collision_solid_phase1763.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_collision_solid_phase1763.cpp'
+      - 'research/tools/audit_sin_original_client_collision_solid_phase1763.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original setter signatures and three E8 mutation checks
+        run: python3 research/tools/audit_sin_original_client_collision_solid_phase1763.py --self-test
+      - name: GCC and Clang host-only original solid change semantics
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_collision_solid_phase1763.cpp -o /tmp/sin-phase1763-gcc
+          /tmp/sin-phase1763-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_collision_solid_phase1763.cpp -o /tmp/sin-phase1763-clang
+          /tmp/sin-phase1763-clang
+      - name: GCC ASan UBSan unknown registry and unknown probe refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_collision_solid_phase1763.cpp -o /tmp/sin-phase1763-san
+          /tmp/sin-phase1763-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 solid host-only diagnostic
+        run: cmake -S pc/independent_slot0 -B build-phase1763 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original host-only CDECL and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1763 --config Release --target sin_original_client_baseentity_phase1763_solid_test sin_original_client_baseentity_phase1762_solidflags_test sin_original_client_collision_solid_phase1763_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Execute host-owned solid receive and legacy PE32 compatibility
+        run: |
+          ctest --test-dir build-phase1763 -C Release --output-on-failure -R "^independent_client_(collision_solid_phase1763|solid_phase1763_actual_dll|solidflags_phase1762_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Validate fixture-only PE32 output and ordinary production client DLL
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1763')
+          for f in (root/'bin/Release/client.dll',
+                    root/'fixture-only/Release/client_solid_fixture_phase1763.dll'):
+            assert f.exists(),f
+            b=f.read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            print('PASS source-isolated PE32:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1763-win32-solid-NOT-PLAYABLE
+          path: |
+            build-phase1763/fixture-only/Release/client_solid_fixture_phase1763.dll
+            build-phase1763/Release/sin_original_client_baseentity_phase1763_solid_test.exe
+            build-phase1763/Release/sin_original_client_collision_solid_phase1763_test.exe
+          if-no-files-found: error
+          retention-days: 7
