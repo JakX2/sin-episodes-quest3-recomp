@@ -7,6 +7,7 @@ name, size, source callsite and order in each initialization function.
 import argparse
 import hashlib
 import json
+import re
 import struct
 from pathlib import Path
 from audit_sin_original_engine_usermessage_phase1801 import PE
@@ -106,6 +107,15 @@ def audit(blobs):
 
 def self_test():
     data=rows()
+    # The C++ host declaration array is required to match the
+    # separately audited 39-entry JSON research catalog exactly.
+    header=(Path(__file__).resolve().parents[2]/"include"/"sin_compat"/
+            "original_paired_usermessage_manifest_phase1804.hpp")
+    nativeRows=[(name,int(length)) for name,length in
+                re.findall(r'\{"([^"]+)",(-?\d+)\}',header.read_text(encoding="utf-8"))]
+    expectedRows=[(r["name"],r["declared_length"]) for r in data]
+    if nativeRows!=expectedRows:
+        raise ValueError("C++ declarations diverge from original research manifest")
     assert len(data)==39
     assert data[0]["name"]=="Train" and data[-1]["name"]=="PoliceRadioMessage"
     assert data[35]["name"]=="DDDecisionMade"
