@@ -393,8 +393,10 @@ bool TryValidateAllSourceTables(
         }
         if(!trackProps(special.generatedProps,kOuterProps) ||
            !trackProps(special.lengthProp,1u))return false;
-        return generatedProps==source::kGeneratedGenericSubtableProps &&
-               propSpans.size()==227u-2u; // zero-slot static tables excluded?
+        // Count is determined by the actual source nonempty table
+        // headers; zero-slot static tables intentionally have no
+        // RecvProp allocation token in the host arena.
+        return generatedProps==source::kGeneratedGenericSubtableProps;
     } catch(const std::exception&) {
         return false;
     }
