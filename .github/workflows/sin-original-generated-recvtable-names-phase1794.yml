@@ -51,6 +51,6 @@ jobs:
       - name: Configure Visual Studio 2022 native PE32 original metadata sandbox
         run: cmake -S pc/independent_slot0 -B build-phase1794 -G "Visual Studio 17 2022" -A Win32
       - name: Build original generic names, strict all-source graph and earlier native32 core
-        run: cmake --build build-phase1794 --config Release --target sin_original_client_generated_recvtable_names_phase1794_test sin_original_client_native32_source_integrity_phase1793_test sin_original_client_native32_recvtable_image_test --parallel
+        run: cmake --build build-phase1794 --config Release --target sin_original_client_generated_recvtable_names_phase1794_test sin_original_client_native32_source_integrity_phase1793_test sin_original_client_native32_recvtable_image_native_test --parallel
       - name: Run host native Win32 names and complete original graph regression
-        run: ctest --test-dir build-phase1794 -C Release --output-on-failure -R "^independent_client_(generated_recvtable_names_phase1794|native32_source_integrity_phase1793)_native$|^independent_client_native32_recvtable_image_native$"
+        run: ctest --test-dir build-phase1794 -C Release --output-on-failure -R "^independent_client_(generated_recvtable_names_phase1794|native32_source_integrity_phase1793)_native$|^independent_original_client_native32_recvtable_image_native$"
