@@ -1,0 +1,47 @@
+name: SiN Phase1824 original server Init cross-phase composition, fail-closed x86
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-init-composition-phase1824.yml'
+      - 'include/sin_compat/original_server_init_composition_phase1824.hpp'
+      - 'tests/test_original_server_init_composition_phase1824.cpp'
+      - 'research/tools/audit_sin_original_server_init_composition_phase1824.py'
+      - 'research/tests/phase1824/**'
+      - 'research/phases/2026-11-29-original-server-init-composition-phase1824.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-original-source-order:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate source call-order and original three BOOL gate metadata, refuse counterfeit PE32
+        run: python3 research/tools/audit_sin_original_server_init_composition_phase1824.py --self-test
+      - name: Verify inherited Phase658 16 required original server factory queries manifest
+        run: python3 research/tools/audit_original_module_init_phase658.py --self-test
+      - name: Verify Phase1817 eight gamma output arrays and Phase1818 source numerical model
+        run: |
+          python3 research/tools/audit_sin_original_math_lut_layout_phase1817.py --self-test
+          python3 research/tools/audit_sin_original_gamma_numeric_host_phase1818.py --self-test
+      - name: Verify Phase1820/1821 ConVar/event source and Phase660 AutoGameSystem original-free audits
+        run: |
+          python3 research/tools/audit_sin_original_server_events_svcheats_phase1820.py --self-test
+          python3 research/tools/audit_sin_original_server_cvar_register_phase1821.py --self-test
+          python3 research/tools/audit_original_server_autogamesystem_phase660.py --self-test
+      - name: Inherited portable GCC/Clang sanitizer original math table generator regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_gamma_numeric_host_phase1818.cpp -o /tmp/sin-phase1818-inherited
+          /tmp/sin-phase1818-inherited
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_gamma_numeric_host_phase1818.cpp -o /tmp/sin-phase1818-san
+          /tmp/sin-phase1818-san
+
+  windows-native-win32-cross-phase-composition:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 16 factory queries + CPU/math + ConVar/gameevent + AutoGameSystem integration
+        run: cmake -S research/tests/phase1824 -B build-phase1824 -G "Visual Studio 17 2022" -A Win32
+      - name: Link actual original source reconstructions Phase658/660 plus Phase1812/1813/1818/1820/1821 in one native x86 test
+        run: cmake --build build-phase1824 --config Release --parallel
+      - name: Execute x86 cross-phase source-order/17 unimplemented original registration calls/late BOOL fail-closed regression
+        run: ctest --test-dir build-phase1824 -C Release --output-on-failure
