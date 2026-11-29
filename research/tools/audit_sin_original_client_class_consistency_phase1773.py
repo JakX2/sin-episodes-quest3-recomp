@@ -75,7 +75,8 @@ def self_test(catalog_text: str) -> None:
     old = []
     new = []
     for i in range(191):
-        name = f"SyntheticClass{i:03d}"
+        name = ("CBaseTempEntity" if i == 0 else
+                "CWeaponMelee" if i == 190 else f"SyntheticClass{i:03d}")
         node, table = 0x50000000 + 24*i, 0x51000000 + 20*i
         is_event = i >= 149
         creator = 0 if is_event else 0x52000000 + 16*i
