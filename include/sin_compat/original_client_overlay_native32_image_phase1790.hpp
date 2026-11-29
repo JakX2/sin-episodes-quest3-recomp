@@ -253,7 +253,9 @@ bool TryValidateAllSourceTables(
     const Arena& arena,const std::vector<std::uint32_t>& roots,
     const std::vector<std::uint32_t>& staticTables,
     const std::vector<std::uint32_t>& genericTables,
-    const Tokens& special) noexcept {
+    const Tokens& special,
+    const std::array<std::string,source::kStaticPropertySlots>*
+        originalPropertyNames=nullptr) noexcept {
     if(roots.size()!=source::kStaticClassTables ||
        staticTables.size()!=source::kStaticTables ||
        genericTables.size()!=source::kGeneratedGenericSubtables ||
@@ -305,6 +307,17 @@ bool TryValidateAllSourceTables(
                 if(!CheckedProp(props,j,p))return false;
                 const auto type=source::kTypes[source::kTypePrefixes[i]+j];
                 if(arena.Read32(p+kNativePropType)!=type)return false;
+                // Phase1704 authenticated all 1,110 original static
+                // RecvProp names. Strict opt-in requires the matching
+                // owned-token name, not merely an in-bounds name pointer.
+                if(originalPropertyNames!=nullptr) {
+                    const auto& expected=(*originalPropertyNames)[
+                        source::kTypePrefixes[i]+j];
+                    if(expected.empty() ||
+                       arena.ReadString(arena.Read32(p+kNativePropName))!=
+                           expected)
+                        return false;
+                }
                 // Phase1702's 1,082 directly authenticated native +44
                 // member offsets remain authoritative even when the
                 // enclosing table is reachable through the new overlay.
@@ -412,10 +425,13 @@ template<class Arena>
 bool TryWalk(const Arena& arena,const std::vector<std::uint32_t>& roots,
              const std::vector<std::uint32_t>& staticTables,
              const std::vector<std::uint32_t>& genericTables,
-             const Tokens& special,Walk& output) {
+             const Tokens& special,Walk& output,
+             const std::array<std::string,source::kStaticPropertySlots>*
+                 originalPropertyNames=nullptr) {
     if(roots.size()!=191u || staticTables.size()!=211u ||
        genericTables.size()!=14u || !TryAudit(arena,special) ||
-       !TryValidateAllSourceTables(arena,roots,staticTables,genericTables,special))
+       !TryValidateAllSourceTables(arena,roots,staticTables,genericTables,
+                                   special,originalPropertyNames))
         return false;
     try {
         std::unordered_set<std::uint32_t> allowed;
