@@ -32,6 +32,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_RECVTABLE_PHASE1758)
 #include "native_original_client_baseentity_recvtable_phase1758.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_NESTED_TABLES_PHASE1759)
+#include "native_original_client_baseentity_nested_tables_phase1759.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2620,6 +2623,34 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     world->props[0].dataTable=&inherited.table;
     // Do NOT set ClientClass.recvTable to world: incomplete original
     // "AnimTimeMustBeFirst", collision and predictable subtable proxies.
+    return world;
+}
+#endif
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_NESTED_TABLES_PHASE1759)
+// Original 2006 PE32 CWorld->DT_BaseEntity has three source
+// RecvPropDataTable leaves. Wire native module-owned 1+2+8
+// source-shaped child records in the HOST fixture only.
+// All custom receive proxies and game-facing ClientClass.recvTable
+// remain NULL: this graph is NOT an original engine registration.
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldNestedBaseEntityLinkPhase1759() noexcept {
+    namespace nx=sin_independent::
+        native_original_client_baseentity_nested_tables_phase1759;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    auto* world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldBaseEntityLinkPhase1758());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props)return nullptr;
+    static nx::HostNestedTables host{};
+    host.Build();
+    base->props[0u].dataTable=&host.tables[0u];
+    base->props[21u].dataTable=&host.tables[1u];
+    base->props[19u].dataTable=&host.tables[2u];
     return world;
 }
 #endif
