@@ -38,6 +38,7 @@ namespace strings=sin_compat::original_client_source_string_sizes;
 inline constexpr std::size_t kLayers=15u;
 inline constexpr std::size_t kOuterProps=16u;
 inline constexpr std::size_t kAuxAliases=kOuterProps+1u;
+inline constexpr std::uint32_t kSharedIndexNameCount=256u;
 inline constexpr std::uint32_t kRecvPropBytes=60u;
 inline constexpr std::uint32_t kRecvTableBytes=20u;
 inline constexpr std::uint32_t kAuxContextBytes=28u;
@@ -69,6 +70,9 @@ struct Tokens final {
     std::uint32_t lengthProp=0u; // original size request: 60
     std::uint32_t lengthTable=0u; // original size request: 20
     std::uint32_t outerTable=0u; // original size request: 20
+    // Optional source-attested static 0x242FB110 numeric-name alias
+    // table mirrored as ONE 256x4B pointer table in the host arena.
+    std::uint32_t numericIndexNamePointerTable=0u;
     bool CanPublishRetailNetworking() const noexcept {return false;}
 };
 struct Walk final {
@@ -122,6 +126,14 @@ bool TryAudit(const Arena& arena,const Tokens& t) noexcept {
         if(arena.Read32(t.sharedAux+16u)!=kElementStride ||
            arena.Read32(t.sharedAux+20u)!=kOverlayMemberOffset ||
            arena.Read32(t.sharedAux+24u)!=kLayers)return false;
+        if(t.numericIndexNamePointerTable!=0u) {
+            for(std::uint32_t i=0u;i<kSharedIndexNameCount;++i) {
+                const auto token=arena.Read32(
+                    t.numericIndexNamePointerTable+i*4u);
+                if(token==0u || arena.ReadString(token)!=NumberName(i))
+                    return false;
+            }
+        }
         const auto layerProps=arena.Read32(t.originalLayerTable+kNativeTableProps);
         constexpr std::array<std::uint32_t,5u> kOriginalLayerTypes{{0u,1u,1u,1u,0u}};
         for(std::uint32_t j=0u;j<5u;++j) {
@@ -155,6 +167,10 @@ bool TryAudit(const Arena& arena,const Tokens& t) noexcept {
                arena.Read32(p+kNativePropIndex)!=j-1u ||
                arena.ReadString(arena.Read32(p+kNativePropName))!=NumberName(j-1u))
                 return false;
+            if(t.numericIndexNamePointerTable!=0u &&
+               arena.Read32(p+kNativePropName)!=
+                   arena.Read32(t.numericIndexNamePointerTable+(j-1u)*4u))
+                return false;
         }
         return arena.Read32(t.lengthProp+kNativePropVarCallback)==0u &&
                arena.Read32(t.lengthProp+kNativePropTableCallback)==0u;
@@ -169,7 +185,8 @@ bool TryAudit(const Arena& arena,const Tokens& t) noexcept {
 template<class Arena>
 bool TryAttach(Arena& arena,std::uint32_t originalParentProperty,
                std::uint32_t originalAnimationLayerTable,
-               Tokens& output) {
+               Tokens& output,
+               std::uint32_t numericNamePointerTable=0u) {
     try {
         if(originalParentProperty==0u || originalAnimationLayerTable==0u ||
            arena.Read32(originalParentProperty+kNativePropType)!=kType5 ||
@@ -186,8 +203,20 @@ bool TryAttach(Arena& arena,std::uint32_t originalParentProperty,
             if(!CheckedProp(sourceLayerProps,j,p) ||
                arena.Read32(p+kNativePropType)!=types[j])return false;
         }
+        // Verify all 256 original static digit names before ANY
+        // host state mutation; these pointers are borrowed original
+        // .rdata names mirrored as owned host tokens, never heap-
+        // allocated separately by the generic/overlay builders.
+        if(numericNamePointerTable!=0u) {
+            for(std::uint32_t i=0u;i<kSharedIndexNameCount;++i) {
+                const auto token=arena.Read32(numericNamePointerTable+i*4u);
+                if(token==0u || arena.ReadString(token)!=NumberName(i))
+                    return false;
+            }
+        }
         Arena staged=arena;
         Tokens candidate{};
+        candidate.numericIndexNamePointerTable=numericNamePointerTable;
         candidate.originalParentProp=originalParentProperty;
         candidate.originalLayerTable=originalAnimationLayerTable;
         // Preserve the five original direct size requests, in order.
@@ -221,7 +250,15 @@ bool TryAttach(Arena& arena,std::uint32_t originalParentProperty,
         staged.Write32(candidate.generatedProps+kNativePropChild,candidate.lengthTable);
         for(std::uint32_t i=0u;i<kLayers;++i) {
             const auto p=candidate.generatedProps+(i+1u)*kRecvPropBytes;
-            staged.Write32(p+kNativePropName,staged.StoreString(NumberName(i)));
+            // The original overlay builder advances the same global
+            // 256-entry pointer table used by all fourteen generic
+            // arrays. With source-pool mode enabled, the 15 descriptors
+            // borrow those EXACT host tokens and allocate no new
+            // per-element name strings.
+            staged.Write32(p+kNativePropName,
+                numericNamePointerTable!=0u?
+                    staged.Read32(numericNamePointerTable+i*4u):
+                    staged.StoreString(NumberName(i)));
             staged.Write32(p+kNativePropType,kType5);
             staged.Write32(p+kNativePropHelper,candidate.sharedAux);
             staged.Write32(p+kNativePropChild,candidate.originalLayerTable);
@@ -407,6 +444,10 @@ bool TryValidateAllSourceTables(
                    arena.Read32(p+kNativePropType)!=elementType ||
                    arena.Read32(p+kNativePropMember)!=j*stride ||
                    arena.ReadString(arena.Read32(p+kNativePropName))!=NumberName(j))
+                    return false;
+                if(special.numericIndexNamePointerTable!=0u &&
+                   arena.Read32(p+kNativePropName)!=
+                       arena.Read32(special.numericIndexNamePointerTable+j*4u))
                     return false;
             }
         }
