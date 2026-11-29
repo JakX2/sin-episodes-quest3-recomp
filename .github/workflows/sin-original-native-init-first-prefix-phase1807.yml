@@ -1,0 +1,46 @@
+name: SiN Phase1807 native Win32 client-server Init first factory ABI
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-native-init-first-prefix-phase1807.yml'
+      - 'include/sin_compat/original_native_init_first_prefix_phase1807.hpp'
+      - 'research/tests/phase1807/**'
+      - 'tests/test_original_native_init_first_prefix_phase1807.cpp'
+      - 'research/tools/audit_sin_original_native_init_first_prefix_phase1807.py'
+      - 'research/phases/2026-11-29-original-native-init-first-prefix-phase1807.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-source-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate native Init source-signature metadata and reject fake originals
+        run: python3 research/tools/audit_sin_original_native_init_first_prefix_phase1807.py --self-test
+      - name: Inherited Phase1806 native x86 CreateInterface source checks
+        run: python3 research/tools/audit_sin_original_native_win32_message_vtables_phase1806.py --self-test
+      - name: Inherited Phase1805 engine user-message original-free tests
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_size_phase1805.cpp -o /tmp/sin-phase1805-inherited
+          /tmp/sin-phase1805-inherited
+
+  windows-native-win32-first-init:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure only synthetic native x86 first-Init modules
+        run: cmake -S research/tests/phase1807 -B build-phase1807 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 client and server Init first-factory modules
+        run: cmake --build build-phase1807 --config Release --parallel
+      - name: Load both DLLs and call native Init 3 and 4 DWORD stacks, always fail closed
+        run: ctest --test-dir build-phase1807 -C Release --output-on-failure
+      - name: Upload synthetic-only native Win32 first-Init evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1807-synthetic-win32-init-prefix
+          path: |
+            build-phase1807/Release/sin_phase1807_stub_client.dll
+            build-phase1807/Release/sin_phase1807_stub_server.dll
+            build-phase1807/Release/sin_phase1807_native_init_test.exe
+          retention-days: 7
+          if-no-files-found: error
