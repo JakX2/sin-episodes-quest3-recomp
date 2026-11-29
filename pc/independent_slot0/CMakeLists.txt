@@ -3635,6 +3635,18 @@ target_include_directories(sin_original_engine_recvtable_unlink_phase1775_test
 add_test(NAME independent_client_class_engine_recvtable_unlink_phase1775_native
   COMMAND sin_original_engine_recvtable_unlink_phase1775_test)
 
+# Phase1776: owner-original 105B engine indexed capacity grow and twin
+# 81B free-chain resets, modeled with host-owned 8B slots/16-bit indexes.
+# No production heap, RecvTable* or VClient011.slot5 publication.
+add_executable(sin_original_engine_recvtable_allocator_phase1776_test
+  ../../tests/test_original_engine_recvtable_allocator_phase1776.cpp)
+target_compile_features(sin_original_engine_recvtable_allocator_phase1776_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_engine_recvtable_allocator_phase1776_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_class_engine_recvtable_allocator_phase1776_native
+  COMMAND sin_original_engine_recvtable_allocator_phase1776_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
