@@ -1,0 +1,185 @@
+<#
+Phase1834 original-free Windows launcher integration tests.
+Creates fake GameInfo/EXE and synthetic local staging/launch command stubs.
+NEVER runs an executable, copies a retail DLL, or launches a game.
+#>
+[CmdletBinding()]
+param()
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+
+function Assert-True([bool]$condition,[string]$message) {
+  if (-not $condition) { throw "Phase1834 FAIL: $message" }
+}
+function Expect-Error([scriptblock]$block,[string]$match) {
+  $errorText=$null
+  try {
+    & $block | Out-Null
+  } catch {
+    $errorText=$_.Exception.Message
+  }
+  Assert-True (-not [string]::IsNullOrWhiteSpace($errorText)) 'Expected launcher to reject invalid input'
+  Assert-True ($errorText.Contains($match)) ("Wrong rejection: "+$errorText)
+}
+function Reset-Events([string]$events,[string]$record) {
+  [System.IO.File]::WriteAllText($events,'')
+  if (Test-Path -LiteralPath $record) { Remove-Item -LiteralPath $record -Force }
+}
+function Read-Events([string]$events) {
+  return @(Get-Content -LiteralPath $events | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+}
+
+$source=Join-Path $PSScriptRoot '../Invoke-OwnerSiNHybridBootPhase1831.ps1'
+if (!(Test-Path -LiteralPath $source -PathType Leaf)) {
+  throw 'Missing real owner launcher for Phase1834 mock integration test'
+}
+$scratch=Join-Path ([System.IO.Path]::GetTempPath()) ('sin-phase1834-'+[guid]::NewGuid().ToString('N'))
+$shim=Join-Path $scratch 'shim'
+$gameRoot=Join-Path $scratch 'Owner Copy'
+$gameBin=Join-Path $gameRoot 'SE1/bin'
+$proxyBin=Join-Path $scratch 'Proxy Build/bin/Release'
+$gameExe=Join-Path $gameRoot 'Test Game.exe'
+$gameInfo=Join-Path $gameRoot 'SE1/GameInfo.txt'
+$eventFile=Join-Path $scratch 'events.txt'
+$launchFile=Join-Path $scratch 'launch.json'
+$oldEvents=[Environment]::GetEnvironmentVariable('SIN_PHASE1834_TEST_EVENTS','Process')
+$oldRecord=[Environment]::GetEnvironmentVariable('SIN_PHASE1834_TEST_LAUNCH','Process')
+$oldStaged=[Environment]::GetEnvironmentVariable('SIN_PHASE1834_MOCK_STAGED','Process')
+try {
+  foreach($dir in @($shim,$gameBin,$proxyBin)) {
+    [void](New-Item -ItemType Directory -Force -Path $dir)
+  }
+  Set-Content -LiteralPath $gameExe -Value 'test-only placeholder, never executed' -Encoding utf8
+  Copy-Item -LiteralPath $source -Destination (Join-Path $shim 'Invoke-OwnerSiNHybridBootPhase1831.ps1')
+  $stager=@'
+[CmdletBinding()]
+param([string]$Action,[string]$GameBin,[string]$ProxyBin,[switch]$DisposableTestCopyConfirmed)
+if ($Action -eq 'Check') {
+  if ($env:SIN_PHASE1834_MOCK_STAGED -eq '1') {
+    Write-Output 'STAGED: server.dll'
+    Write-Output 'STAGED: client.dll'
+  } else {
+    Write-Output 'ORIGINAL: server.dll fake original'
+    Write-Output 'ORIGINAL: client.dll fake original'
+  }
+  return
+}
+Add-Content -LiteralPath $env:SIN_PHASE1834_TEST_EVENTS -Value $Action
+Write-Output ("MOCK_STAGE_ACTION: "+$Action)
+'@
+  $fakeLauncher=@'
+[CmdletBinding()]
+param(
+  [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
+  [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
+  [switch]$ObserveEngineModules,[int]$BootObservationSeconds
+)
+[pscustomobject]@{
+  GameBin=$GameBin
+  GameExecutable=$GameExecutable
+  GameArguments=$GameArguments
+  DisposableTestCopyConfirmed=[bool]$DisposableTestCopyConfirmed
+  InitWitness=[bool]$InitWitness
+  ObserveEngineModules=[bool]$ObserveEngineModules
+  BootObservationSeconds=$BootObservationSeconds
+} | ConvertTo-Json -Compress | Set-Content -LiteralPath $env:SIN_PHASE1834_TEST_LAUNCH -Encoding utf8
+Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
+'@
+  Set-Content -LiteralPath (Join-Path $shim 'Prepare-SiNWin32ProxyTest.ps1') -Value $stager -Encoding utf8
+  Set-Content -LiteralPath (Join-Path $shim 'Invoke-OwnerSiNStartupTrace.ps1') -Value $fakeLauncher -Encoding utf8
+  $launcher=Join-Path $shim 'Invoke-OwnerSiNHybridBootPhase1831.ps1'
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_TEST_EVENTS',$eventFile,'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_TEST_LAUNCH',$launchFile,'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_MOCK_STAGED','0','Process')
+
+  # Plain original-style KeyValues: -game must survive all the way
+  # to Invoke-OwnerSiNStartupTrace, not just be calculated locally.
+  Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
+"GameInfo"
+{
+  SteamAppId 1300
+  FileSystem
+  {
+    SearchPaths
+    {
+      Game |gameinfo_path|.
+      Game SE1
+    }
+  }
+}
+'@
+  Reset-Events $eventFile $launchFile
+  $output=@(& $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -GameArguments '-novid -console' -UseGameInfoFromGameBin -InitWitness -ObserveEngineModules -BootObservationSeconds 3 -DisposableTestCopyConfirmed)
+  Assert-True (Test-Path -LiteralPath $launchFile) 'GameInfo mode did not reach mock launch'
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  $expected=('-game "{0}" -novid -console' -f (Split-Path -Parent $gameBin))
+  Assert-True ($record.GameArguments -ceq $expected) 'Computed GameInfo -game arguments were lost or reordered'
+  Assert-True ($record.InitWitness -and $record.ObserveEngineModules -and $record.DisposableTestCopyConfirmed) 'Opt-in observability parameters were lost'
+  Assert-True ($record.BootObservationSeconds -eq 3) 'Observation duration was lost'
+  $changes=@(Read-Events $eventFile)
+  Assert-True ($changes.Count -eq 1 -and $changes[0] -eq 'Install') 'Default boot must stage once and never auto-restore'
+  Assert-True ((@($output | Where-Object { $_ -like 'PHASE1831_GAMEINFO_OK:*' })).Count -eq 1) 'Positive GameInfo verdict missing'
+
+  # Double-quoted KeyValues variant is permitted, with identical behavior.
+  Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
+"GameInfo"
+{
+  "SteamAppId" "1300"
+  "SearchPaths" { "Game" "SE1" }
+}
+'@
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -UseGameInfoFromGameBin -DisposableTestCopyConfirmed | Out-Null
+  Assert-True (Test-Path -LiteralPath $launchFile) 'Quoted GameInfo should be accepted'
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.GameArguments -ceq ('-game "{0}"' -f (Split-Path -Parent $gameBin))) 'Quoted GameInfo generated incorrect -game argument'
+
+  # Invalid app ID MUST fail before the stager can modify any files.
+  Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value 'SteamAppId 1301' 
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -UseGameInfoFromGameBin -DisposableTestCopyConfirmed
+  } 'does not match'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Invalid GameInfo reached staging'
+
+  # No GameInfo may be silently substituted for -UseGameInfoFromGameBin.
+  Remove-Item -LiteralPath $gameInfo
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -UseGameInfoFromGameBin -DisposableTestCopyConfirmed
+  } 'not found'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0) 'Missing GameInfo reached staging'
+
+  # Explicitly omitting GameInfo mode must preserve caller arguments.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -GameArguments '-novid' -RestoreOnExitConfirmed -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.GameArguments -ceq '-novid') 'Non-GameInfo mode changed original arguments'
+  $changes=@(Read-Events $eventFile)
+  Assert-True ($changes.Count -eq 2 -and $changes[0] -eq 'Install' -and $changes[1] -eq 'Restore') 'Explicit restoration path not preserved'
+
+  # A previous staged copy must fail closed with no new writes.
+  Reset-Events $eventFile $launchFile
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_MOCK_STAGED','1','Process')
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -DisposableTestCopyConfirmed
+  } 'Expected two exact owner ORIGINAL DLL hashes'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0) 'Previously staged copy reached file mutation'
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_MOCK_STAGED','0','Process')
+
+  # Refuse the unsafe same-directory proxy source before staging.
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $gameBin -DisposableTestCopyConfirmed
+  } 'ProxyBin must differ'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0) 'Same-directory proxy source reached staging'
+
+  Write-Host 'PASS Phase1834 original-free Windows launcher: AST-valid executable flow, GameInfo propagation, fail-closed invalid cases, explicit restore only'
+} finally {
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_TEST_EVENTS',$oldEvents,'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_TEST_LAUNCH',$oldRecord,'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PHASE1834_MOCK_STAGED',$oldStaged,'Process')
+  if (Test-Path -LiteralPath $scratch) {
+    Remove-Item -LiteralPath $scratch -Recurse -Force
+  }
+}
