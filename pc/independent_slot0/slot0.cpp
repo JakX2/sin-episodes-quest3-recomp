@@ -35,6 +35,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_NESTED_TABLES_PHASE1759)
 #include "native_original_client_baseentity_nested_tables_phase1759.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_PROXY_LEAVES_PHASE1760)
+#include "native_original_client_nested_leaf_proxies_phase1760.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2651,6 +2654,49 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     base->props[0u].dataTable=&host.tables[0u];
     base->props[21u].dataTable=&host.tables[1u];
     base->props[19u].dataTable=&host.tables[2u];
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_PROXY_LEAVES_PHASE1760)
+// Test-only: the three authenticated deterministic nested receiver paths.
+// All entity memory and tick globals belong to this isolated PE32 fixture.
+// No collision side effects, decoder or ClientClass.recvTable registration.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestSetHostClientAnimationClockPhase1760(
+    std::int32_t tickCount,float interval) noexcept {
+    namespace px=sin_independent::
+        native_original_client_nested_leaf_proxies_phase1760;
+    if(!std::isfinite(interval) || interval<=0.f)return false;
+    px::SetHostClockForTest(tickCount,interval);
+    return true;
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldNestedLeafProxiesPhase1760() noexcept {
+    namespace px=sin_independent::
+        native_original_client_nested_leaf_proxies_phase1760;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    auto* world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldNestedBaseEntityLinkPhase1759());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props)return nullptr;
+    auto* anim=base->props[0u].dataTable;
+    auto* prediction=base->props[21u].dataTable;
+    auto* collision=base->props[19u].dataTable;
+    if(!anim || !prediction || !collision ||
+       anim->count!=1 || prediction->count!=2 || collision->count!=8 ||
+       !anim->props || !prediction->props || !collision->props)
+        return nullptr;
+    for(int k=0;k<8;++k)
+        if(collision->props[k].valueProxy!=nullptr)return nullptr;
+    anim->props[0].valueProxy=&px::SourceAnimationTimeToHost;
+    prediction->props[0].valueProxy=&px::SourcePredictableIDToHost;
+    prediction->props[1].valueProxy=&px::SourcePlayerSimulatedToHost;
     return world;
 }
 #endif

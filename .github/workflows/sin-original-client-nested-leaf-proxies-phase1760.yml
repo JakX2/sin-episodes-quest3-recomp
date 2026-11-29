@@ -1,0 +1,74 @@
+name: SiN Phase1760 original nested animation and prediction receive leaves
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-nested-leaf-proxies-phase1760.yml'
+      - 'include/sin_compat/original_client_nested_leaf_proxies_phase1760.hpp'
+      - 'pc/independent_slot0/native_original_client_nested_leaf_proxies_phase1760.h'
+      - 'pc/independent_slot0/test_original_client_nested_leaf_proxies_phase1760.cpp'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_nested_leaf_proxies_phase1760.cpp'
+      - 'research/tools/audit_sin_original_client_nested_leaf_proxies_phase1760.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original-signature mutation rejection
+        run: python3 research/tools/audit_sin_original_client_nested_leaf_proxies_phase1760.py --self-test
+      - name: Strict GCC + Clang portable animation/prediction behavior
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_nested_leaf_proxies_phase1760.cpp -o /tmp/sin-phase1760-gcc
+          /tmp/sin-phase1760-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_nested_leaf_proxies_phase1760.cpp -o /tmp/sin-phase1760-clang
+          /tmp/sin-phase1760-clang
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_nested_leaf_proxies_phase1760.cpp -o /tmp/sin-phase1760-san
+          /tmp/sin-phase1760-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 and original-leaf diagnostic
+        run: cmake -S pc/independent_slot0 -B build-phase1760 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original host-only CDECL callbacks and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1760 --config Release --target sin_original_client_nested_leaf_proxies_phase1760_test sin_original_client_baseentity_phase1759_nested_test sin_original_client_baseentity_phase1760_leaves_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Run actual x86 CDECL and loaded PE32 regression tests
+        run: |
+          ctest --test-dir build-phase1760 -C Release --output-on-failure -R "^independent_client_(nested_leaf_proxies_phase1760|nested_phase1759_actual_dll|nested_leaves_phase1760_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Verify ordinary game DLL remains separate from fixture
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1760')
+          files=[
+            root/'bin/Release/client.dll',
+            root/'fixture-only/Release/client_baseentity_nested_fixture_phase1759.dll',
+            root/'fixture-only/Release/client_nested_leaf_proxies_fixture_phase1760.dll',
+          ]
+          for f in files:
+              assert f.exists(), f
+              data=f.read_bytes()
+              assert data[:2]==b'MZ'
+              pe,=struct.unpack_from('<I',data,0x3c)
+              assert data[pe:pe+4]==b'PE\x00\x00'
+              assert struct.unpack_from('<H',data,pe+4)[0]==0x14c
+              print('PASS diagnostic-only PE32 non-forwarding:',f)
+          assert len({f.resolve() for f in files})==3
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1760-win32-source-nested-proxies-NOT-PLAYABLE
+          path: |
+            build-phase1760/fixture-only/Release/client_nested_leaf_proxies_fixture_phase1760.dll
+            build-phase1760/Release/sin_original_client_nested_leaf_proxies_phase1760_test.exe
+            build-phase1760/Release/sin_original_client_baseentity_phase1760_leaves_test.exe
+          if-no-files-found: error
+          retention-days: 7
