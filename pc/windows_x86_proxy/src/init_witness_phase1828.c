@@ -148,6 +148,80 @@ static void sin_log(const char *event,DWORD outcome) {
     if(callback!=NULL)callback(event,outcome);
 }
 
+/* Phase1831: local ORIGINAL server/client state after their REAL Init call.
+ * The original file SHA256 and exact virtual entry RVAs were verified
+ * BEFORE hooking. These probes are READ-ONLY, no original method calls.
+ * Only log BOOL status 0=zero, 1=nonnull/nonzero, 2=unreadable.
+ * Original 32-bit pointer contents and private addresses are NEVER logged.
+ */
+typedef struct SinSourceStateField {
+    uint32_t source_rva;
+    const char *status_name;
+    int is_byte;
+} SinSourceStateField;
+static const SinSourceStateField kSourceServerStartupFlags[]={
+    {0x572190u,"server-init-state-globalvars",0},
+    {0x572198u,"server-init-state-engine",0},
+    {0x5721A0u,"server-init-state-cvar",0},
+    {0x5721A4u,"server-init-state-filesystem",0},
+    {0x5721C4u,"server-init-state-gameevents",0},
+    {0x5721D0u,"server-init-state-emitter",0},
+    {0x575E68u,"server-init-state-svcheats",0},
+    {0x572CB8u,"server-init-state-autogamesystems",1},
+    {0x503F1Du,"server-init-state-scene-cache-initialized",1},
+    {0x503F1Cu,"server-init-state-scene-cache-rebuild",1},
+    {0x4F03C5u,"server-init-state-modelsounds-cache-initialized",1},
+    {0x4F03C4u,"server-init-state-modelsounds-cache-rebuild",1},
+    {0x572194u,"server-init-state-game-stats",0},
+    {0x5721CCu,"server-init-state-optional-overlay",0},
+    {0x54B888u,"server-init-state-optional-object",0}
+};
+static const SinSourceStateField kSourceClientStartupFlags[]={
+    {0x2FA458u,"client-init-state-globalvars",0},
+    {0x33F684u,"client-init-state-engine",0},
+    {0x33F690u,"client-init-state-cvar",0},
+    {0x33F69Cu,"client-init-state-material",0},
+    {0x33F6A4u,"client-init-state-hardware-config",0},
+    {0x33F6E4u,"client-init-state-emitter",0},
+    {0x33F6A0u,"client-init-state-optional-stub",0},
+    {0x33F6FCu,"client-init-state-textmode",1}
+};
+static DWORD sin_phase1831_source_nonzero(
+    uintptr_t module_base,uint32_t source_rva,int is_byte) {
+    uintptr_t va;
+    uint32_t dword=0u;
+    unsigned char byte=0u;
+    const SIZE_T len=is_byte?sizeof(byte):sizeof(dword);
+    if(module_base>UINTPTR_MAX-source_rva)return 2u;
+    va=module_base+source_rva;
+    if(!sin_page_allows((const void*)va,len,0))return 2u;
+    if(is_byte) {
+        memcpy(&byte,(const void*)va,sizeof(byte));
+        return byte!=0u?1u:0u;
+    }
+    memcpy(&dword,(const void*)va,sizeof(dword));
+    return dword!=0u?1u:0u;
+}
+static void sin_phase1831_after_original_init(int original_server) {
+    const uintptr_t native_init=(uintptr_t)g_witness.original_init;
+    const uintptr_t expected_rva=original_server?0x1E7640u:0x0FE0E0u;
+    const SinSourceStateField *fields=original_server?
+        kSourceServerStartupFlags:kSourceClientStartupFlags;
+    const size_t count=original_server?
+        sizeof(kSourceServerStartupFlags)/sizeof(kSourceServerStartupFlags[0]):
+        sizeof(kSourceClientStartupFlags)/sizeof(kSourceClientStartupFlags[0]);
+    uintptr_t base;
+    size_t i;
+    // NEVER inspect host synthetic virtual objects based on fake
+    // source base: only the SHA-verified unchanged owner retail DLLs.
+    if(!g_witness.retail_source_authenticated ||
+       native_init<expected_rva)return;
+    base=native_init-expected_rva;
+    for(i=0u;i<count;++i)
+        sin_log(fields[i].status_name,
+                sin_phase1831_source_nonzero(
+                    base,fields[i].source_rva,fields[i].is_byte));
+}
 /* The Source 2006 THISCALL entry passes "this" in ECX and
  * its other args on the stack. Declaring a FASTCALL thunk with
  * one ignored EDX argument preserves exact x86 stack cleanup:
@@ -161,6 +235,7 @@ static int __fastcall sin_client_init_witness(
     (void)unused_edx;
     sin_log("client-init-enter",0u);
     result=original(self,engine_factory,second,globals);
+    sin_phase1831_after_original_init(0);
     sin_log(result!=0?"client-init-return-true":"client-init-return-false",
             (DWORD)result);
     return result;
@@ -173,6 +248,7 @@ static unsigned char __fastcall sin_server_init_witness(
     (void)unused_edx;
     sin_log("server-init-enter",0u);
     result=original(self,engine_factory,second,filesystem_factory,globals);
+    sin_phase1831_after_original_init(1);
     sin_log(result!=0?"server-init-return-true":"server-init-return-false",
             (DWORD)result);
     return result;
