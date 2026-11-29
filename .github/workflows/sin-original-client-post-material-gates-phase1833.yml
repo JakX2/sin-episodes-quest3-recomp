@@ -1,0 +1,49 @@
+name: SiN Phase1833 original 1220B client Init post-material BOOL gates and three static objects
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-post-material-gates-phase1833.yml'
+      - 'include/sin_compat/original_client_post_material_gates_phase1833.hpp'
+      - 'tests/test_original_client_post_material_gates_phase1833.cpp'
+      - 'research/tools/audit_sin_original_client_post_material_gates_phase1833.py'
+      - 'research/tests/phase1833/**'
+      - 'research/phases/2026-11-29-original-client-init-gates-phase1833.md'
+  workflow_dispatch:
+jobs:
+  linux-original-free-client-source-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm complete 1220B original client Init SHA metadata, five mandatory source bool branches and three 6B static getters
+        run: python3 research/tools/audit_sin_original_client_post_material_gates_phase1833.py --self-test
+      - name: Inherited actual PE32 client/server proxy SHA init original-free source audit
+        run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
+      - name: GCC source original five BOOL gate and required MatSystemSurface virtual+8 failure tests
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_client_post_material_gates_phase1833.cpp -o /tmp/sin-phase1833-gcc
+          /tmp/sin-phase1833-gcc
+      - name: Clang ASan UBSan 512 source-selective original client success paths and mandatory failures
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_post_material_gates_phase1833.cpp -o /tmp/sin-phase1833-san
+          /tmp/sin-phase1833-san
+      - name: Ninja CMake CTest original client 3 complete 6B static getters and fail-closed source bypass
+        run: |
+          cmake -S research/tests/phase1833 -B /tmp/sin-phase1833 -G Ninja
+          cmake --build /tmp/sin-phase1833 --parallel
+          ctest --test-dir /tmp/sin-phase1833 --output-on-failure
+  windows-native-win32-client-post-material-source:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 1220B client Init native source
+        run: cmake -S research/tests/phase1833 -B build-phase1833 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile real Win32 native client source gate API with original-inert VA tokens and /W4 /WX
+        run: cmake --build build-phase1833 --config Release --parallel
+      - name: Run 512 actual native Win32 x86 fake client post-material source paths, 5 bool and surface interface hard gates
+        run: ctest --test-dir build-phase1833 -C Release --output-on-failure
+      - name: Rebuild ACTUAL independently compiled Win32 client.dll/server.dll proxy binaries and original C++ Init observer
+        run: |
+          cmake -S pc/windows_x86_proxy -B build-phase1833-real-dll -G "Visual Studio 17 2022" -A Win32
+          cmake --build build-phase1833-real-dll --config Release --target sin_pc_client sin_pc_server sin_phase1828_win32_init_witness_test --parallel
+      - name: Test actual production Win32 native 3/4-argument Init vtable observer with no game code
+        run: ctest --test-dir build-phase1833-real-dll -C Release --output-on-failure -R sin_phase1828_native_original_init_witness
