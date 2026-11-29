@@ -25,7 +25,7 @@ def direct_call(p,address):
     return (address+5+struct.unpack("<i",encoded[1:])[0])&0xffffffff
 def load_manifest():
     data=json.loads(CATALOG.read_text(encoding="utf-8"))
-    if data["source_function_bytes"]!=833 or len(data["loops"])!=5:
+    if data["provenance"]["source_function_bytes"]!=833 or len(data["loops"])!=5:
         raise ValueError("original gamma helper length/loop count mismatch")
     expected_bounds=[256,1024,256,1024,4096]
     intervals=[]
@@ -110,7 +110,7 @@ def audit(raw):
             bytes.fromhex("d97c2428"),bytes.fromhex("d97c2430"))
     for link in data["dependencies"]:
         target=va(link["target_va"])
-        calls=link.get("callsites",[])
+        calls=list(link.get("callsites",[]))
         if "callsite_va" in link:calls.append(link["callsite_va"])
         for call in calls:
             if direct_call(pe,va(call))!=target:
