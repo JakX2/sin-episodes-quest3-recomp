@@ -996,13 +996,16 @@ int main(int argc,char** argv) {
                                p.tableProxy!=nullptr ||
                                p.arrayProp!=nullptr || p.arrayLength!=nullptr)
                                 return fail(104,"source 24 BaseEntity field types/offsets/custom guards");
-                            const bool safe=
+                            bool safe=
                                 meta.policy==be::ProxyPolicy::SourceVector ||
-                                meta.policy==be::ProxyPolicy::SourceFloat ||
-                                (phase1765Fixture &&
-                                 sin_compat::
-                                    original_client_baseentity_default_int_phase1765::
-                                    BySlot(static_cast<unsigned>(k))!=nullptr);
+                                meta.policy==be::ProxyPolicy::SourceFloat;
+#if defined(SIN_PHASE1765_TEST_DEFAULTS)
+                            if(phase1765Fixture &&
+                               sin_compat::
+                                  original_client_baseentity_default_int_phase1765::
+                                  BySlot(static_cast<unsigned>(k))!=nullptr)
+                                safe=true;
+#endif
                             if((!safe && p.valueProxy!=nullptr) ||
                                (safe && (!p.valueProxy ||
                                 !owned(module,
