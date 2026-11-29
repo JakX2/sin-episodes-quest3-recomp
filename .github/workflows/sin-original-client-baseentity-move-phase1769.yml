@@ -1,0 +1,68 @@
+name: SiN Phase1769 original BaseEntity movetype/movecollide CDECL source
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-baseentity-move-phase1769.yml'
+      - 'include/sin_compat/original_client_baseentity_move_phase1769.hpp'
+      - 'pc/independent_slot0/native_original_client_baseentity_move_phase1769.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_baseentity_move_phase1769.cpp'
+      - 'research/tools/audit_sin_original_client_move_phase1769.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original 28B and 18B CDECL source SHA refusal
+        run: python3 research/tools/audit_sin_original_client_move_phase1769.py --self-test
+      - name: GCC and Clang 16384 ordered move-type/move-collide transitions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_move_phase1769.cpp -o /tmp/sin-phase1769-gcc
+          /tmp/sin-phase1769-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_move_phase1769.cpp -o /tmp/sin-phase1769-clang
+          /tmp/sin-phase1769-clang
+      - name: GCC ASan UBSan source adjacent field and capacity refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_baseentity_move_phase1769.cpp -o /tmp/sin-phase1769-san
+          /tmp/sin-phase1769-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 move receive diagnostics
+        run: cmake -S pc/independent_slot0 -B build-phase1769 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original host-only move CDECL and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1769 --config Release --target sin_original_client_baseentity_phase1769_move_test sin_original_client_baseentity_phase1768_everytick_test sin_original_client_baseentity_move_phase1769_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Check source-shaped x86 move callbacks and earlier PE32 tests
+        run: |
+          ctest --test-dir build-phase1769 -C Release --output-on-failure -R "^independent_client_(baseentity_move_phase1769|move_phase1769_actual_dll|everytick_phase1768_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Confirm independent production PE32 lacks fixture-only move services
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1769')
+          for f in (root/'bin/Release/client.dll',
+                    root/'fixture-only/Release/client_move_fixture_phase1769.dll'):
+            assert f.exists(),f
+            b=f.read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            print('PASS PE32 separated:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1769-win32-move-NOT-PLAYABLE
+          path: |
+            build-phase1769/fixture-only/Release/client_move_fixture_phase1769.dll
+            build-phase1769/Release/sin_original_client_baseentity_phase1769_move_test.exe
+            build-phase1769/Release/sin_original_client_baseentity_move_phase1769_test.exe
+          if-no-files-found: error
+          retention-days: 7

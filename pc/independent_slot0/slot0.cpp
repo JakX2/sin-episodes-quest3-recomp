@@ -62,6 +62,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_EVERYTICK_PHASE1768)
 #include "native_original_client_baseentity_everytick_phase1768.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_MOVE_PHASE1769)
+#include "native_original_client_baseentity_move_phase1769.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -3173,6 +3176,54 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     hostWorld=world;
     // Original virtual data/related services remain test-only requests.
     // Do NOT write ClientClass.recvTable or enable actual Source decoder.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_MOVE_PHASE1769)
+// Test-only source CBaseEntity movetype/movecollide CDECL callbacks.
+// Unlike generic DPT_Int, source callbacks ignore pOut and directly write
+// entity+0x144 and +0x148, including movetype's unconditional reset.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostMovePhase1769(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace move=sin_independent::
+        native_original_client_baseentity_move_phase1769;
+    return move::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldMovePhase1769() noexcept {
+    namespace move=sin_independent::
+        native_original_client_baseentity_move_phase1769;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldEveryTickPhase1768());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0u].dataTable)return nullptr;
+    auto* base=world->props[0u].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable ||
+       base->props[19u].dataTable->count!=8 ||
+       !base->props[22u].valueProxy ||
+       !base->props[23u].valueProxy)return nullptr;
+    auto& mt=base->props[17u];
+    auto& mc=base->props[18u];
+    if(mt.type!=rx::RecvType::Int ||
+       mc.type!=rx::RecvType::Int ||
+       mt.fieldOffset!=0 || mc.fieldOffset!=0 ||
+       (mt.valueProxy && mt.valueProxy!=&move::SourceMoveTypeToHost) ||
+       (mc.valueProxy && mc.valueProxy!=&move::SourceMoveCollideToHost))
+        return nullptr;
+    mt.valueProxy=&move::SourceMoveTypeToHost;
+    mc.valueProxy=&move::SourceMoveCollideToHost;
+    hostWorld=world;
+    // Game-facing ClientClass.recvTable and networking remain disabled.
     return world;
 }
 #endif
