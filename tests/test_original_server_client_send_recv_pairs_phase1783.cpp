@@ -189,7 +189,6 @@ int main(int argc,char** argv) {
         assert(extra.className==asymmetricNames[k] &&
                extra.sourcePropertyName==expectedExtras[k] &&
                extra.extraSlot==expectedSlots[k]);
-        const auto match=sourceServerIDs.size();
         bool found=false;
         for(const auto& record:originalServer)
             if(record.name==extra.className) {
@@ -204,7 +203,6 @@ int main(int argc,char** argv) {
                 found=true;break;
             }
         assert(found);
-        (void)match;
     }
 
     auto mapped=clients;
