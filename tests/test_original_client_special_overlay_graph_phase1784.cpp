@@ -1,4 +1,5 @@
 #include "sin_compat/original_client_class_catalog.hpp"
+#include "sin_compat/original_client_overlay_aux_context_phase1785.hpp"
 #include "sin_compat/original_client_native32_recvtable_image.hpp"
 #include "sin_compat/original_client_native32_recvtable_manifest.hpp"
 #include "sin_compat/original_engine_class_collector_phase1773.hpp"
@@ -131,6 +132,33 @@ int main(int argc,char** argv) {
     length.properties.push_back({0u,collect::kNone});
     assert(length.properties.size()==kSourceLengthProps);
 
+    // Phase1785: connect the 15 actual graph edges to the two already
+    // source-authenticated proxy arithmetic paths. A 28B TEST-owned helper
+    // contains no executable addresses. Native +0/+4 callbacks stay OFF.
+    namespace aux=sin_compat::original_client_overlay_aux_context_phase1785;
+    namespace proxy=sin_compat::original_client_overlay_proxy_offset;
+    aux::OwnedHostContext hostProxy;
+    std::vector<std::uint8_t> hostParent(aux::kSourceParentMemberOffset+4u,0u);
+    constexpr std::uint32_t hostBase=96u;
+    for(unsigned b=0u;b<4u;++b)
+        hostParent[aux::kSourceParentMemberOffset+b]=
+            static_cast<std::uint8_t>(hostBase>>(8u*b));
+    std::vector<aux::HostPlan> sourceProxyPlans;
+    assert(hostProxy.TryPlanAll(
+        hostParent,hostBase+aux::kSourceLayerCount*aux::kSourceLayerStride,
+        sourceProxyPlans));
+    assert(sourceProxyPlans.size()==kSourceLayerCount);
+    for(std::uint32_t i=0u;i<kSourceLayerCount;++i) {
+        assert(special.properties[i+1u].type==5u &&
+               special.properties[i+1u].nested==kSourceLayerHostTableIndex);
+        assert(sourceProxyPlans[i].index==i &&
+               sourceProxyPlans[i].destinationOffset==hostBase+i*32u);
+        assert(sourceProxyPlans[i].callback==
+               (i==0u?proxy::CallbackSlot::HelperPlus0:
+                       proxy::CallbackSlot::HelperPlus4));
+        assert(!sourceProxyPlans[i].CanInvokeRetailCallback());
+    }
+
     // Source-proven numeric names are original 000..014. First element
     // uses source callback +0x24 -> 0x24127180; remaining 14 have
     // +0x20 callback -> 0x24127150. Those method bodies are NOT run.
@@ -182,6 +210,9 @@ int main(int argc,char** argv) {
     assert(cleared.newlyCleared.size()==kProjectedRegisteredTables);
     for(std::size_t i=0u;i<tables.size();++i)
         assert(!tables[i].initialized && runtime[i]==0u);
+    hostProxy.Reset();
+    aux::HostPlan stalePlan{};
+    assert(!hostProxy.TryPlan(0u,hostParent,1024u,stalePlan));
     assert(registry.TryResetFreeChain() && registry.CheckLinks());
     assert(registry.FreeHead()==0u &&
            registry.ActiveCount()==0u);
@@ -191,6 +222,15 @@ int main(int argc,char** argv) {
         assert(registry.TryAppend(key+1u,out));
         assert(registry.LastAllocationReusedSlot());
     }
+    aux::OwnedHostContext freshProxy;
+    std::vector<aux::HostPlan> rebuiltProxyPlans;
+    assert(freshProxy.TryPlanAll(
+        hostParent,hostBase+aux::kSourceLayerCount*aux::kSourceLayerStride,
+        rebuiltProxyPlans));
+    assert(rebuiltProxyPlans.size()==sourceProxyPlans.size());
+    for(std::size_t i=0u;i<sourceProxyPlans.size();++i)
+        assert(rebuiltProxyPlans[i].destinationOffset==
+               sourceProxyPlans[i].destinationOffset);
     assert(registry.HighWater()==kProjectedRegisteredTables &&
            registry.CheckLinks());
     assert(!image.CanExposeToRetailEngine() &&
