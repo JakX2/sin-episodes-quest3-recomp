@@ -41,6 +41,9 @@
 #if defined(SIN_SOURCE_COLLISION_CHANGE_PHASE1761)
 #include "native_original_client_collision_change_phase1761.h"
 #endif
+#if defined(SIN_SOURCE_COLLISION_SOLIDFLAGS_PHASE1762)
+#include "native_original_client_collision_solidflags_phase1762.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2769,6 +2772,63 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     collision->props[7u].valueProxy=&cx::SourceSpecifiedVectorToHost;
     // Do NOT write ClientClass.recvTable or invoke 0x2411AE30 / engine.
     hostWorld=world;
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_COLLISION_SOLIDFLAGS_PHASE1762)
+// Owner-bounded synthetic receive callback. Never register retail decoder,
+// invoke original physics/partition virtuals, or treat as game initialization.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostSolidFlagsPhase1762(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace sf=sin_independent::
+        native_original_client_collision_solidflags_phase1762;
+    return sf::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+unsigned __cdecl SiNTestReadHostSolidFlagsEventsPhase1762(
+    unsigned index) noexcept {
+    namespace sf=sin_independent::
+        native_original_client_collision_solidflags_phase1762;
+    return sf::ReadEvent(index);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldSolidFlagsPhase1762() noexcept {
+    namespace sf=sin_independent::
+        native_original_client_collision_solidflags_phase1762;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    // Phase1761's getter quite deliberately refuses non-null callback[3].
+    // Invoke it on cold table only; cache the module-owned pointer after
+    // verifying the Phase1761 leaf callbacks and original receive geometry.
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldCollisionChangePhase1761());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable)return nullptr;
+    auto* collision=base->props[19u].dataTable;
+    if(collision->count!=8 || !collision->props ||
+       collision->props[3u].fieldOffset!=0 ||
+       !collision->props[4u].valueProxy ||
+       !collision->props[5u].valueProxy ||
+       !collision->props[6u].valueProxy ||
+       !collision->props[7u].valueProxy)return nullptr;
+    for(unsigned i=0u;i<3u;++i)
+        if(collision->props[i].valueProxy!=nullptr)return nullptr;
+    auto* proxy=collision->props[3u].valueProxy;
+    if(proxy && proxy!=&sf::SourceSolidFlagsToHost)return nullptr;
+    collision->props[3u].valueProxy=&sf::SourceSolidFlagsToHost;
+    hostWorld=world;
+    // Source solidflags RecvProp has fieldOffset=0, because its custom
+    // callback takes pStruct and writes the WORD at pStruct+0x24.
     return world;
 }
 #endif

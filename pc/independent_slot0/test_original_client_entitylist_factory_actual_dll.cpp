@@ -30,6 +30,9 @@
 #if defined(SIN_PHASE1761_TEST_COLLISION)
 #include "native_original_client_collision_change_phase1761.h"
 #endif
+#if defined(SIN_PHASE1762_TEST_SOLIDFLAGS)
+#include "native_original_client_collision_solidflags_phase1762.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -371,7 +374,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0 ||
         std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0 ||
         std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0 ||
-        std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0))
+        std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0 ||
+        std::strcmp(argv[2],"--fixture-solidflags-phase1762")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -471,9 +475,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1762_TEST_SOLIDFLAGS)
+    const bool phase1762Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-solidflags-phase1762")==0;
+#else
+    const bool phase1762Fixture=false;
+#endif
 #if defined(SIN_PHASE1761_TEST_COLLISION)
-    const bool phase1761Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0;
+    const bool phase1761Fixture=phase1762Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0);
 #else
     const bool phase1761Fixture=false;
 #endif
@@ -897,6 +908,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1762Fixture?
+                            "SiNTestGetWorldSolidFlagsPhase1762":
                             phase1761Fixture?
                             "SiNTestGetWorldCollisionChangePhase1761":
                             phase1760Fixture?
@@ -1025,7 +1038,8 @@ int main(int argc,char** argv) {
                                        (((phase1760Fixture &&
                                          ((t==0u && k==0u) ||
                                           (t==1u && k<2u))) ||
-                                         (phase1761Fixture && t==2u && k>=4u)) ?
+                                         (phase1761Fixture && t==2u && k>=4u) ||
+                                         (phase1762Fixture && t==2u && k==3u)) ?
                                         (!item.valueProxy || !owned(module,
                                             reinterpret_cast<const void*>(
                                                 item.valueProxy))) :
@@ -1115,9 +1129,14 @@ int main(int argc,char** argv) {
                                     ~cx::kEntityDirtyMask);
                                 const auto* const coll=
                                     base->props[19u].dataTable;
-                                for(std::size_t k=0u;k<4u;++k)
+                                for(std::size_t k=0u;k<3u;++k)
                                     if(coll->props[k].valueProxy!=nullptr)
                                         return fail(122,"unsafe solid or bounds proxy enabled");
+                                if((!phase1762Fixture && coll->props[3u].valueProxy) ||
+                                   (phase1762Fixture && (!coll->props[3u].valueProxy ||
+                                   !owned(module,reinterpret_cast<const void*>(
+                                        coll->props[3u].valueProxy)))))
+                                    return fail(122,"unexpected solidflags proxy publication");
                                 rx::NativeProxyData input{};
                                 input.prop=&coll->props[4u];
                                 input.value.integer=0x12345678u;
@@ -1168,6 +1187,80 @@ int main(int argc,char** argv) {
                                    readEvent(9u)!=0u ||
                                    record->recvTable!=nullptr)
                                     return fail(129,"collision dirty gate leaked to engine");
+                            }
+#endif
+
+#if defined(SIN_PHASE1762_TEST_SOLIDFLAGS)
+                            if(phase1762Fixture) {
+                                namespace sf=sin_compat::
+                                    original_client_collision_solidflags_phase1762;
+                                namespace cx=sin_compat::
+                                    original_client_collision_change_phase1761;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                using ReadEvent=unsigned(__cdecl *)(unsigned) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostSolidFlagsPhase1762");
+                                const auto pr=GetProcAddress(module,
+                                    "SiNTestReadHostSolidFlagsEventsPhase1762");
+                                if(!pi || !pr ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pr)))
+                                    return fail(130,"original solidflags host fixture services absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                const auto readEvent=reinterpret_cast<ReadEvent>(pr);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u) ||
+                                   readEvent(0u)!=0u)
+                                    return fail(131,"solidflags owner install refusal");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                auto* sub=owner+0x16Cu;
+                                sf::Store16(sub+sf::kFieldOffset,0u);
+                                const auto originalBefore=sub[0x23u];
+                                const auto originalAfter=sub[0x26u];
+                                cx::Store32(owner+cx::kEntityDirtyFlagsOffset,
+                                    0xA0000001u);
+                                const auto* const coll=
+                                    base->props[19u].dataTable;
+                                rx::NativeProxyData input{};
+                                input.prop=&coll->props[3u];
+                                input.value.integer=0xABCD0001u;
+                                auto invoke=[&](std::uint32_t val)->bool {
+                                    input.value.integer=val;
+                                    return invoke_cdecl_three(
+                                        reinterpret_cast<void*>(
+                                            coll->props[3u].valueProxy),
+                                        &input,sub,sub+sf::kFieldOffset);
+                                };
+                                if(!invoke(0xABCD0001u) ||
+                                   sf::Load16(sub+0x24u)!=1u ||
+                                   readEvent(0u)!=1u ||
+                                   readEvent(1u)!=1u ||
+                                   cx::Load32(owner+0x140u)!=0xA0000001u)
+                                    return fail(132,"source solidflags WORD CDECL/first virtual event");
+                                if(!invoke(0xABCD0001u) || readEvent(0u)!=1u)
+                                    return fail(133,"source unchanged low-WORD skips event");
+                                if(!invoke(0x0005u) || readEvent(0u)!=3u ||
+                                   readEvent(2u)!=1u || readEvent(3u)!=4u)
+                                    return fail(134,"source bit0x04 physics-only event");
+                                if(!invoke(0x00C5u) || readEvent(0u)!=6u ||
+                                   readEvent(4u)!=1u || readEvent(5u)!=2u ||
+                                   readEvent(6u)!=3u ||
+                                   cx::Load32(owner+0x140u)!=(0xA0000001u|0x14000u))
+                                    return fail(135,"source bit0xC0 collision event order");
+                                if(!invoke(0x00C1u) || readEvent(0u)!=8u ||
+                                   readEvent(7u)!=1u || readEvent(8u)!=4u)
+                                    return fail(136,"source bit0x04 transition independently fires");
+                                if(!invoke(0x0005u) || readEvent(0u)!=12u ||
+                                   readEvent(9u)!=1u || readEvent(10u)!=2u ||
+                                   readEvent(11u)!=3u || readEvent(12u)!=4u)
+                                    return fail(137,"source simultaneous collision/physics order");
+                                if(sf::Load16(sub+0x24u)!=0x0005u ||
+                                   sub[0x23u]!=originalBefore ||
+                                   sub[0x26u]!=originalAfter ||
+                                   readEvent(13u)!=0u ||
+                                   record->recvTable!=nullptr)
+                                    return fail(138,"solidflags width/retail isolation");
                             }
 #endif
                             if(record->recvTable!=nullptr)
@@ -1374,7 +1467,11 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1761Fixture?
+            std::puts(phase1762Fixture?
+                      "PASS Phase1762 loaded PE32 client.dll: source solidflags "
+                      "custom 16-bit write, ordered 0xC0/0x04 event paths, "
+                      "native x86 CDECL balanced and retail/physics BLOCKED" :
+                      phase1761Fixture?
                       "PASS Phase1761 loaded diagnostic PE32 client.dll: "
                       "four collision receive predicates with ordered "
                       "dirty/invalidation host-only witness, MSVC x86 "
@@ -1640,7 +1737,10 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestGetWorldNestedLeafProxiesPhase1760") ||
        GetProcAddress(module,"SiNTestInstallHostCollisionChangePhase1761") ||
        GetProcAddress(module,"SiNTestReadHostCollisionEventsPhase1761") ||
-       GetProcAddress(module,"SiNTestGetWorldCollisionChangePhase1761"))
+       GetProcAddress(module,"SiNTestGetWorldCollisionChangePhase1761") ||
+       GetProcAddress(module,"SiNTestInstallHostSolidFlagsPhase1762") ||
+       GetProcAddress(module,"SiNTestReadHostSolidFlagsEventsPhase1762") ||
+       GetProcAddress(module,"SiNTestGetWorldSolidFlagsPhase1762"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
