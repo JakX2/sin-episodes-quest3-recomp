@@ -59,6 +59,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_EFFECTS_PHASE1767)
 #include "native_original_client_baseentity_effects_phase1767.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_EVERYTICK_PHASE1768)
+#include "native_original_client_baseentity_everytick_phase1768.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -3114,6 +3117,62 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     effects.valueProxy=&ef::SourceEffectsToHost;
     hostWorld=world;
     // Game-facing ClientClass.recvTable and all runtime vtables remain off.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_EVERYTICK_PHASE1768)
+// Test-only source CBaseEntity m_bSimulatedEveryTick/m_bAnimatedEveryTick.
+// Two 1-byte original fields share one native CDECL callback. Original
+// virtual+0x44 and 0x240C8F00 never execute against any engine pointer.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostEveryTickPhase1768(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace tick=sin_independent::
+        native_original_client_baseentity_everytick_phase1768;
+    return tick::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+unsigned __cdecl SiNTestReadHostEveryTickEventsPhase1768(
+    unsigned index) noexcept {
+    namespace tick=sin_independent::
+        native_original_client_baseentity_everytick_phase1768;
+    return tick::ReadEvent(index);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldEveryTickPhase1768() noexcept {
+    namespace tick=sin_independent::
+        native_original_client_baseentity_everytick_phase1768;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldEffectsPhase1767());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0u].dataTable)return nullptr;
+    auto* base=world->props[0u].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable ||
+       base->props[19u].dataTable->count!=8 ||
+       !base->props[5u].valueProxy)return nullptr;
+    for(unsigned k=22u;k<24u;++k) {
+        const auto& prop=base->props[k];
+        if(prop.type!=rx::RecvType::Int ||
+           prop.fieldOffset!=static_cast<std::int32_t>(
+                                             0x470u+(k-22u)) ||
+           (prop.valueProxy &&
+            prop.valueProxy!=&tick::SourceEveryTickToHost))
+            return nullptr;
+    }
+    base->props[22u].valueProxy=&tick::SourceEveryTickToHost;
+    base->props[23u].valueProxy=&tick::SourceEveryTickToHost;
+    hostWorld=world;
+    // Original virtual data/related services remain test-only requests.
+    // Do NOT write ClientClass.recvTable or enable actual Source decoder.
     return world;
 }
 #endif
