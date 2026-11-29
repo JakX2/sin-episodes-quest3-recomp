@@ -18,8 +18,17 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "sin_compat/original_client_native32_recvtable_manifest.hpp"
+#include "sin_compat/original_client_static_table_names_phase1791.hpp"
+#include "sin_compat/original_client_nested_array_table.hpp"
+#include "sin_compat/original_client_aux_dynamic_receivers.hpp"
 
 namespace sin_compat::original_client_overlay_native32_image_phase1790 {
+namespace source=sin_compat::original_client_native32_recvtable_manifest;
+namespace sourceNames=sin_compat::original_client_static_table_names_phase1791;
+namespace classArrays=sin_compat::original_client_nested_array_table;
+namespace auxArrays=sin_compat::original_client_aux_dynamic_receivers;
+namespace links=sin_compat::original_client_static_recvtable_links;
 inline constexpr std::size_t kLayers=15u;
 inline constexpr std::size_t kOuterProps=16u;
 inline constexpr std::size_t kAuxAliases=kOuterProps+1u;
@@ -227,6 +236,108 @@ bool TryAttach(Arena& arena,std::uint32_t originalParentProperty,
     }
 }
 
+// Phase1793: The source name/type/link contract must be checked on the
+// *same arena* as the opt-in specialized graph. Previous TryWalk() only
+// checked type <=5 and count <=256, so a valid-but-wrong static type,
+// swapped class root, forged static child edge, or generated-array offset
+// could be accepted. This private helper is read-only and fail-closed.
+// It must not be used to claim original executable RecvProxy ownership.
+template<class Arena>
+bool TryValidateAllSourceTables(
+    const Arena& arena,const std::vector<std::uint32_t>& roots,
+    const std::vector<std::uint32_t>& staticTables,
+    const std::vector<std::uint32_t>& genericTables,
+    const Tokens& special) noexcept {
+    if(roots.size()!=source::kStaticClassTables ||
+       staticTables.size()!=source::kStaticTables ||
+       genericTables.size()!=source::kGeneratedGenericSubtables ||
+       staticTables[kOriginalLayerStaticOrdinal]!=special.originalLayerTable)
+        return false;
+    try {
+        if(arena.Read32(staticTables[kOriginalOverlayParentOrdinal]+
+                        kNativeTableProps)!=special.originalParentProp)
+            return false;
+        // Exact 191 source client-root order is distinct from arbitrary
+        // order of a 211-table exhaustive inventory traversal.
+        for(std::size_t i=0u;i<roots.size();++i)
+            if(roots[i]!=staticTables[i])return false;
+        std::size_t staticProps=0u,type5=0u;
+        for(std::size_t i=0u;i<staticTables.size();++i) {
+            const auto table=staticTables[i];
+            const auto count=source::kCounts[i];
+            const auto props=arena.Read32(table+kNativeTableProps);
+            if(arena.Read32(table+kNativeTableCount)!=count ||
+               (count!=0u && props==0u) ||
+               arena.ReadString(arena.Read32(table+kNativeTableName))!=
+                   sourceNames::kOriginalTables[i].name)
+                return false;
+            staticProps+=count;
+            for(std::uint32_t j=0u;j<count;++j) {
+                std::uint32_t p=0u;
+                if(!CheckedProp(props,j,p))return false;
+                const auto type=source::kTypes[source::kTypePrefixes[i]+j];
+                if(arena.Read32(p+kNativePropType)!=type)return false;
+                if(type!=kType5)continue;
+                ++type5;
+                std::uint32_t target=0u;
+                unsigned routes=0u;
+                for(const auto& edge:links::kOriginalSourceEdges)
+                    if(edge.parentTableOrdinal==i &&
+                       edge.parentPropertySlot==j) {
+                        target=staticTables[edge.childTableOrdinal];
+                        ++routes;
+                    }
+                for(std::size_t k=0u;k<source::kGeneratedGenericSubtables;++k)
+                    if(source::kGeneratedOuters[k].parentTableOrdinal==i &&
+                       source::kGeneratedOuters[k].parentSlot==j) {
+                        target=genericTables[k];
+                        ++routes;
+                    }
+                if(i==kOriginalOverlayParentOrdinal && j==0u) {
+                    target=special.outerTable;
+                    ++routes;
+                }
+                if(routes!=1u ||
+                   arena.Read32(p+kNativePropChild)!=target)
+                    return false;
+            }
+        }
+        if(staticProps!=source::kStaticPropertySlots ||
+           type5!=source::kNativeTypeFiveProps)return false;
+        std::size_t generatedProps=0u;
+        for(std::size_t k=0u;k<genericTables.size();++k) {
+            const bool isClass=k<classArrays::kSourceArrayShapeCount;
+            const auto shape=k<classArrays::kSourceArrayShapeCount?k:
+                k-classArrays::kSourceArrayShapeCount;
+            const auto count=isClass?
+                classArrays::kOriginalShapes[shape].elements:
+                auxArrays::kSourceShapes[shape].elements;
+            const auto stride=isClass?
+                classArrays::kOriginalShapes[shape].byteStride:
+                auxArrays::kSourceShapes[shape].byteStride;
+            const auto elementType=isClass?
+                classArrays::kOriginalShapes[shape].elementNativeType:
+                auxArrays::kSourceShapes[shape].originalElementType;
+            const auto table=genericTables[k];
+            const auto props=arena.Read32(table+kNativeTableProps);
+            if(arena.Read32(table+kNativeTableCount)!=count ||
+               (count!=0u && props==0u))return false;
+            generatedProps+=count;
+            for(std::uint32_t j=0u;j<count;++j) {
+                std::uint32_t p=0u;
+                if(!CheckedProp(props,j,p) ||
+                   arena.Read32(p+kNativePropType)!=elementType ||
+                   arena.Read32(p+kNativePropMember)!=j*stride ||
+                   arena.ReadString(arena.Read32(p+kNativePropName))!=NumberName(j))
+                    return false;
+            }
+        }
+        return generatedProps==source::kGeneratedGenericSubtableProps;
+    } catch(const std::exception&) {
+        return false;
+    }
+}
+
 // Source-order depth-first traversal over *actual 32-bit pointer tokens*.
 // Caller's allowlist should contain all 211 source static tables, fourteen
 // pre-existing generic dynamic tables, and exactly two specialized tables.
@@ -239,7 +350,8 @@ bool TryWalk(const Arena& arena,const std::vector<std::uint32_t>& roots,
              const std::vector<std::uint32_t>& genericTables,
              const Tokens& special,Walk& output) {
     if(roots.size()!=191u || staticTables.size()!=211u ||
-       genericTables.size()!=14u || !TryAudit(arena,special))
+       genericTables.size()!=14u || !TryAudit(arena,special) ||
+       !TryValidateAllSourceTables(arena,roots,staticTables,genericTables,special))
         return false;
     try {
         std::unordered_set<std::uint32_t> allowed;
@@ -283,6 +395,9 @@ bool TryWalk(const Arena& arena,const std::vector<std::uint32_t>& roots,
         };
         for(const auto root:roots)
             if(!visit(root,0u))return false;
+        if(staged.tables!=227u || staged.properties!=1818u ||
+           staged.nestedType5!=223u ||
+           staged.registrationOrder.size()!=227u)return false;
         output=std::move(staged);
         return true;
     } catch(const std::exception&) {
