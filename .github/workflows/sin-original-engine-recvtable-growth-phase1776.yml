@@ -1,0 +1,40 @@
+name: SiN Phase1776 original engine RecvTable growth and free-chain lifecycle
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-recvtable-growth-phase1776.yml'
+      - 'include/sin_compat/original_engine_recvtable_allocator_phase1776.hpp'
+      - 'include/sin_compat/original_engine_recvtable_registry_phase1774.hpp'
+      - 'tests/test_original_engine_recvtable_allocator_phase1776.cpp'
+      - 'research/tools/audit_sin_original_engine_recvtable_growth_phase1776.py'
+      - 'research/phases/2026-11-29-original-engine-recvtable-growth-phase1776.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original engine rel32 CALL mutations and SHA refusal
+        run: python3 research/tools/audit_sin_original_engine_recvtable_growth_phase1776.py --self-test
+      - name: GCC and Clang host-controlled 8-byte RecvTable allocation lifecycle
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_recvtable_allocator_phase1776.cpp -o /tmp/sin-phase1776-gcc
+          /tmp/sin-phase1776-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_recvtable_allocator_phase1776.cpp -o /tmp/sin-phase1776-clang
+          /tmp/sin-phase1776-clang
+      - name: GCC ASan UBSan 16-bit index boundary and reset/reuse stress
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_recvtable_allocator_phase1776.cpp -o /tmp/sin-phase1776-san
+          /tmp/sin-phase1776-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1776 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source-only growth, unlink and append fixtures
+        run: cmake --build build-phase1776 --config Release --target sin_original_engine_recvtable_allocator_phase1776_test sin_original_engine_recvtable_unlink_phase1775_test sin_original_engine_recvtable_registry_phase1774_test --parallel
+      - name: Execute host-owned index-list lifecycle tests
+        run: ctest --test-dir build-phase1776 -C Release --output-on-failure -R "^independent_client_class_engine_recvtable_(allocator_phase1776|unlink_phase1775|registry_phase1774)_native$"
