@@ -38,6 +38,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_PROXY_LEAVES_PHASE1760)
 #include "native_original_client_nested_leaf_proxies_phase1760.h"
 #endif
+#if defined(SIN_SOURCE_COLLISION_CHANGE_PHASE1761)
+#include "native_original_client_collision_change_phase1761.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2697,6 +2700,67 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     anim->props[0].valueProxy=&px::SourceAnimationTimeToHost;
     prediction->props[0].valueProxy=&px::SourcePredictableIDToHost;
     prediction->props[1].valueProxy=&px::SourcePlayerSimulatedToHost;
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_COLLISION_CHANGE_PHASE1761)
+// Diagnostic-only pStruct=owner+0x16c; the host and the PE32 fixture
+// jointly own the 1200-byte synthetic entity. No game engine callbacks.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostCollisionChangePhase1761(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace cx=sin_independent::
+        native_original_client_collision_change_phase1761;
+    return cx::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+unsigned __cdecl SiNTestReadHostCollisionEventsPhase1761(
+    unsigned index) noexcept {
+    namespace cx=sin_independent::
+        native_original_client_collision_change_phase1761;
+    return cx::ReadEvent(index);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldCollisionChangePhase1761() noexcept {
+    namespace cx=sin_independent::
+        native_original_client_collision_change_phase1761;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    auto* world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldNestedLeafProxiesPhase1760());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable)return nullptr;
+    auto* collision=base->props[19u].dataTable;
+    if(collision->count!=8 || !collision->props ||
+       collision->props[4u].fieldOffset!=0x28 ||
+       collision->props[5u].fieldOffset!=0x30 ||
+       collision->props[6u].fieldOffset!=0x34 ||
+       collision->props[7u].fieldOffset!=0x40)return nullptr;
+    for(unsigned i=0u;i<4u;++i)
+        if(collision->props[i].valueProxy!=nullptr)return nullptr;
+    // The test calls this getter twice. It must return the same host
+    // table, but it may never overwrite a callback installed by anyone
+    // other than this fixture.
+    if((collision->props[4u].valueProxy &&
+        collision->props[4u].valueProxy!=&cx::SourceSurroundTypeToHost) ||
+       (collision->props[5u].valueProxy &&
+        collision->props[5u].valueProxy!=&cx::SourceTriggerBloatToHost) ||
+       (collision->props[6u].valueProxy &&
+        collision->props[6u].valueProxy!=&cx::SourceSpecifiedVectorToHost) ||
+       (collision->props[7u].valueProxy &&
+        collision->props[7u].valueProxy!=&cx::SourceSpecifiedVectorToHost))
+        return nullptr;
+    collision->props[4u].valueProxy=&cx::SourceSurroundTypeToHost;
+    collision->props[5u].valueProxy=&cx::SourceTriggerBloatToHost;
+    collision->props[6u].valueProxy=&cx::SourceSpecifiedVectorToHost;
+    collision->props[7u].valueProxy=&cx::SourceSpecifiedVectorToHost;
+    // Do NOT write ClientClass.recvTable or invoke 0x2411AE30 / engine.
     return world;
 }
 #endif

@@ -1,0 +1,70 @@
+name: SiN Phase1761 source collision receive change predicates in actual PE32
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-collision-change-phase1761.yml'
+      - 'include/sin_compat/original_client_collision_change_phase1761.hpp'
+      - 'pc/independent_slot0/native_original_client_collision_change_phase1761.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_collision_change_phase1761.cpp'
+      - 'research/tools/audit_sin_original_client_collision_change_phase1761.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject synthetic altered original callback hashes and bad E8 links
+        run: python3 research/tools/audit_sin_original_client_collision_change_phase1761.py --self-test
+      - name: GCC and Clang source-verified change-detection semantics
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_collision_change_phase1761.cpp -o /tmp/sin-phase1761-gcc
+          /tmp/sin-phase1761-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_collision_change_phase1761.cpp -o /tmp/sin-phase1761-clang
+          /tmp/sin-phase1761-clang
+      - name: ASan/UBSan invalid owner, float and event regression coverage
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_collision_change_phase1761.cpp -o /tmp/sin-phase1761-san
+          /tmp/sin-phase1761-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 and original-collision diagnostic
+        run: cmake -S pc/independent_slot0 -B build-phase1761 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original host-only CDECL callbacks and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1761 --config Release --target sin_original_client_baseentity_phase1761_collision_test sin_original_client_baseentity_phase1760_leaves_test sin_original_client_collision_change_phase1761_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Run actual x86 CDECL and loaded PE32 regression tests
+        run: |
+          ctest --test-dir build-phase1761 -C Release --output-on-failure -R "^independent_client_(collision_change_phase1761|nested_leaves_phase1760_actual_dll|collision_phase1761_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Check executable is PE32 and fixture-only export isolation
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1761')
+          for f in (
+            root/'bin/Release/client.dll',
+            root/'fixture-only/Release/client_collision_change_fixture_phase1761.dll',
+          ):
+            assert f.exists(),f
+            b=f.read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            print('PASS PE32 diagnostic isolated:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1761-win32-collision-receive-NOT-PLAYABLE
+          path: |
+            build-phase1761/fixture-only/Release/client_collision_change_fixture_phase1761.dll
+            build-phase1761/Release/sin_original_client_baseentity_phase1761_collision_test.exe
+            build-phase1761/Release/sin_original_client_collision_change_phase1761_test.exe
+          if-no-files-found: error
+          retention-days: 7
