@@ -47,6 +47,9 @@
 #if defined(SIN_SOURCE_COLLISION_SOLID_PHASE1763)
 #include "native_original_client_collision_solid_phase1763.h"
 #endif
+#if defined(SIN_SOURCE_COLLISION_BOUNDS_PHASE1764)
+#include "native_original_client_collision_bounds_phase1764.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2891,6 +2894,67 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     collision->props[2u].valueProxy=&ss::SourceSolidToHost;
     hostWorld=world;
     // Game-facing ClientClass.recvTable and decoder intentionally NULL.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_COLLISION_BOUNDS_PHASE1764)
+// Last two RecvTable collision leaf proxies: host-only, known vtable getters
+// this+0x08/0x14, candidate sqrt radius via injected finite calculator.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostBoundsPhase1764(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace bb=sin_independent::
+        native_original_client_collision_bounds_phase1764;
+    return bb::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+unsigned __cdecl SiNTestReadHostBoundsEventsPhase1764(
+    unsigned index) noexcept {
+    namespace bb=sin_independent::
+        native_original_client_collision_bounds_phase1764;
+    return bb::ReadEvent(index);
+}
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestSetHostBoundsRadiusKnownPhase1764(bool known) noexcept {
+    namespace bb=sin_independent::
+        native_original_client_collision_bounds_phase1764;
+    return bb::SetRadiusKnown(known);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldBoundsPhase1764() noexcept {
+    namespace bb=sin_independent::
+        native_original_client_collision_bounds_phase1764;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    // Phase1763 getter correctly refuses already installed bounds leaves:
+    // run the previous getter only once, then inspect cached module-owned
+    // table on repeated calls. Engine ClientClass never receives this.
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldSolidPhase1763());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable)return nullptr;
+    auto* collision=base->props[19u].dataTable;
+    if(collision->count!=8 || !collision->props ||
+       collision->props[0u].fieldOffset!=0x08 ||
+       collision->props[1u].fieldOffset!=0x14)return nullptr;
+    for(unsigned i=2u;i<8u;++i)
+        if(!collision->props[i].valueProxy)return nullptr;
+    const auto p0=collision->props[0u].valueProxy;
+    const auto p1=collision->props[1u].valueProxy;
+    if((p0 && p0!=&bb::SourceMinsToHost) ||
+       (p1 && p1!=&bb::SourceMaxsToHost))return nullptr;
+    collision->props[0u].valueProxy=&bb::SourceMinsToHost;
+    collision->props[1u].valueProxy=&bb::SourceMaxsToHost;
+    hostWorld=world;
     return world;
 }
 #endif
