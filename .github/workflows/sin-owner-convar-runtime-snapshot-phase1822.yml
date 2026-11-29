@@ -1,0 +1,54 @@
+name: SiN Phase1822 owner SHA-gated ConVar runtime snapshot build, no retail DLLs
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-owner-convar-runtime-snapshot-phase1822.yml'
+      - 'research/tools/sin_win32_factory_probe_phase657.cpp'
+      - 'research/tools/audit_sin_owner_convar_snapshot_phase1822.py'
+      - 'research/phases/2026-11-29-owner-convar-runtime-snapshot-phase1822.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-convar-owner-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-only read-only 6 original server RVA probes, SHA-before-LoadLibrary gate
+        run: python3 research/tools/audit_sin_owner_convar_snapshot_phase1822.py --self-test
+      - name: Inherited complete original 54B ConVar name lookup auditor fake-retail self-test
+        run: python3 research/tools/audit_sin_original_server_events_svcheats_phase1820.py --self-test
+      - name: Inherited complete original 36B register and 35B developer wrapper source checks
+        run: python3 research/tools/audit_sin_original_server_cvar_register_phase1821.py --self-test
+
+  windows-native-win32-owner-convar-probe-build-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure owner-only original PE32 CreateInterface probe with bounded ConVar snapshot
+        run: cmake -S pc/windows_x86_proxy -B build-phase1822 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile ONLY original SHA256-gated factory probe and read-only ConVar observer
+        run: cmake --build build-phase1822 --config Release --target sin_pc_original_factory_abi_probe_phase657 --parallel
+      - name: Validate built EXE is native PE32 i386, without executing any original DLL
+        shell: pwsh
+        run: |
+          $path = "build-phase1822/bin/Release/sin_pc_original_factory_abi_probe_phase657.exe"
+          if (!(Test-Path $path)) { throw "Missing owner-only original-free probe EXE" }
+          $env:SIN_OWNER_PROBE_EXE = $path
+          @'
+          import os, pathlib,struct
+          b=pathlib.Path(os.environ['SIN_OWNER_PROBE_EXE']).read_bytes()
+          assert b[:2]==b'MZ'
+          pe,=struct.unpack_from('<I',b,0x3c)
+          assert b[pe:pe+4]==b'PE\x00\x00'
+          machine,=struct.unpack_from('<H',b,pe+4)
+          magic,=struct.unpack_from('<H',b,pe+24)
+          assert (machine,magic)==(0x014c,0x010b)
+          print("PASS Phase1822 native Windows i386 read-only owner probe compiled; no original DLL loaded")
+          '@ | python -
+      - name: Upload ONLY SHA-gated owner EXE, never retail game binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1822-owner-convar-snapshot-win32-original-free
+          path: build-phase1822/bin/Release/sin_pc_original_factory_abi_probe_phase657.exe
+          retention-days: 7
+          if-no-files-found: error
