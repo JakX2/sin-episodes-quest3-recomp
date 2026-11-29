@@ -33,6 +33,8 @@ struct PrefixObservation final {
     std::size_t attempted=0u;
     std::size_t required_complete=0u;
     bool complete=false; // only REQUIRED query prefix, never Init
+    HostGlobal clientGlobalsBeforeQueries{}; // Phase658 source store-before-query
+    bool clientStoredGlobalsEarly=false;
 };
 static_assert(sizeof(void*)==4u && sizeof(NativeBfRead)==24u);
 inline std::uint32_t NativeToken(const void* p) noexcept {
@@ -53,6 +55,11 @@ inline PrefixObservation RunRequiredQueries(init::Role role,
        (role==init::Role::Server && !filesystemFactory))return observed;
     const auto source=init::original_manifest(role);
     if(source.count>observed.stores.size())return observed;
+    if(role==init::Role::Client) {
+        observed.clientGlobalsBeforeQueries={
+            init::kClientGlobalsVA,NativeToken(globals)};
+        observed.clientStoredGlobalsEarly=true;
+    }
     for(std::size_t i=0u;i<source.count;++i) {
         const auto& query=source.queries[i];
         const Factory provider=query.factory==init::Factory::FileSystem?
