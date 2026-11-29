@@ -1,0 +1,55 @@
+name: SiN Phase1791 original 211 native32 RecvTable names and class-ID repair
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-static-table-names-phase1791.yml'
+      - 'include/sin_compat/original_client_static_table_names_phase1791.hpp'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'research/manifests/original_client_static_recvtable_names_phase1791.csv'
+      - 'research/tools/audit_sin_original_static_table_names_phase1791.py'
+      - 'tests/test_original_client_static_table_names_phase1791.cpp'
+      - 'tests/test_original_client_overlay_native32_image_phase1790.cpp'
+      - 'tests/test_original_server_client_send_recv_pairs_phase1783.cpp'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-static-recvtable-names-phase1791.md'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned source CSV SHA256 and original-free original-class association
+        run: |
+          echo "1bb6abd724e80af96a5df03d537e018b75224974f9bf6357b80d609a54051512  research/manifests/original_client_static_recvtable_names_phase1791.csv" | sha256sum --check
+          python3 research/tools/audit_sin_original_static_table_names_phase1791.py --self-test --manifest research/manifests/original_client_static_recvtable_names_phase1791.csv --catalog research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: GCC original 211 static native RecvTable name pointers and 227-table recursion
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_static_table_names_phase1791.cpp -o /tmp/sin-phase1791-gcc
+          /tmp/sin-phase1791-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvtable_names_phase1791.csv
+      - name: Clang all 211 named tables plus malformed names and original World case
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_static_table_names_phase1791.cpp -o /tmp/sin-phase1791-clang
+          /tmp/sin-phase1791-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvtable_names_phase1791.csv
+      - name: Clang ASan UBSan 211 source name pointers in host-owned arena
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_static_table_names_phase1791.cpp -o /tmp/sin-phase1791-san
+          /tmp/sin-phase1791-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvtable_names_phase1791.csv
+      - name: Original Phase1783 164 server SendTable vs original client RecvTable names regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-restored
+          /tmp/sin-phase1783-restored research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv research/manifests/original_server_client_extra_recvprops_phase1783.csv
+      - name: Existing Phase1790 native32 owned image integration
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_native32_image_phase1790.cpp -o /tmp/sin-phase1790-inherited
+          /tmp/sin-phase1790-inherited research/manifests/original_client_class_catalog_phase1696.tsv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Visual Studio 2022 native PE32
+        run: cmake -S pc/independent_slot0 -B build-phase1791 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original name source image, original class-ID match and native32 overlay
+        run: cmake --build build-phase1791 --config Release --target sin_original_client_static_table_names_phase1791_test sin_original_server_client_send_recv_pairs_phase1783_test sin_original_client_overlay_native32_image_phase1790_test --parallel
+      - name: Run source-authenticated Win32 RecvTable names and class matching
+        run: ctest --test-dir build-phase1791 -C Release --output-on-failure -R "^(independent_client_(static_table_names_phase1791|overlay_native32_image_phase1790)_native|independent_original_server_client_send_recv_pairs_phase1783_native)$"

@@ -30,6 +30,7 @@
 #include "sin_compat/original_client_class_catalog.hpp"
 #include "sin_compat/original_client_aux_recvtable_metadata.hpp"
 #include "sin_compat/original_client_native32_recvtable_manifest.hpp"
+#include "sin_compat/original_client_static_table_names_phase1791.hpp"
 #include "sin_compat/original_client_nested_array_table.hpp"
 #include "sin_compat/original_client_aux_dynamic_receivers.hpp"
 #include "sin_compat/original_client_native_member_offsets.hpp"
@@ -39,6 +40,7 @@
 
 namespace sin_compat::original_client_native32_recvtable_image {
 namespace src=sin_compat::original_client_native32_recvtable_manifest;
+namespace sourceNames=sin_compat::original_client_static_table_names_phase1791;
 namespace classes=sin_compat::original_client_class_catalog;
 namespace aux=sin_compat::original_client_aux_recvtable_metadata;
 namespace classArrays=sin_compat::original_client_nested_array_table;
@@ -194,6 +196,12 @@ struct Image final {
                                 image.staticPropArrayTokens[i]);
             image.arena.Write32(table+kNativeRecvTablePropCountOffset,count);
             image.arena.Write32(table+8u,0u);  // original table ctor
+            // Phase1791: original 2006 PE32 RecvTable constructor places
+            // an original network table NAME pointer at native +0x0C.
+            // Copy source-attested text into OWNED host arena bytes,
+            // never copy the original native DLL string address.
+            image.arena.Write32(table+12u,image.arena.StoreString(
+                std::string(sourceNames::kOriginalTables[i].name)));
             image.arena.Write8(table+16u,0u);
             image.arena.Write8(table+kNativeRecvTableVisitedOffset,0u);
             for(std::size_t j=0u;j<count;++j) {
@@ -566,8 +574,10 @@ private:
             const auto count=src::kCounts[i];
             const auto props=staticPropArrayTokens[i];
             if(arena.Read32(table+kNativeRecvTablePropsOffset)!=props ||
-               arena.Read32(table+kNativeRecvTablePropCountOffset)!=count)
-                throw std::logic_error("static RecvTable source header drift");
+               arena.Read32(table+kNativeRecvTablePropCountOffset)!=count ||
+               arena.ReadString(arena.Read32(table+12u))!=
+                   sourceNames::kOriginalTables[i].name)
+                throw std::logic_error("static RecvTable source header/name drift");
             for(std::uint32_t j=0u;j<count;++j) {
                 const auto p=props+j*src::kOriginalRecvPropStride;
                 const auto originalType=src::kTypes[src::kTypePrefixes[i]+j];
