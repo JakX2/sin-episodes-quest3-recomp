@@ -1,0 +1,49 @@
+name: SiN Phase1797 DDDecisionMade source-gated server replay into client
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dddecisionmade-replay-phase1797.yml'
+      - 'include/sin_compat/original_dd_decisionmade_server_replay_phase1797.hpp'
+      - 'tests/test_original_dd_decisionmade_server_replay_phase1797.cpp'
+      - 'research/tools/audit_sin_original_dd_decisionmade_server_replay_phase1797.py'
+      - 'research/tests/phase1797/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-dddecisionmade-server-replay-phase1797.md'
+      - 'include/sin_compat/original_dd_decisionmade_record_lifetime_phase1796.hpp'
+  workflow_dispatch:
+
+jobs:
+  original-free-source-and-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original PE32 sender and receiver source checks
+        run: |
+          python3 research/tools/audit_sin_original_dd_decisionmade_lifetime_phase1796.py --self-test
+          python3 research/tools/audit_sin_original_dd_decisionmade_server_replay_phase1797.py --self-test
+      - name: GCC original source typed sender to client 2500-case replay
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_server_replay_phase1797.cpp -o /tmp/sin-phase1797-gcc
+          /tmp/sin-phase1797-gcc
+      - name: Clang source typed replay and original negative branch rules
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_server_replay_phase1797.cpp -o /tmp/sin-phase1797-clang
+          /tmp/sin-phase1797-clang
+      - name: Clang ASan UBSan 2-slot reset and source original packet order
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dd_decisionmade_server_replay_phase1797.cpp -o /tmp/sin-phase1797-san
+          /tmp/sin-phase1797-san
+      - name: Existing Phase1796 typed receiver regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_record_lifetime_phase1796.cpp -o /tmp/sin-phase1796-gcc
+          /tmp/sin-phase1796-gcc
+
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated native Win32 x86 replay test project
+        run: cmake -S research/tests/phase1797 -B build-phase1797 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source 2006 server sender to client receiver integration
+        run: cmake --build build-phase1797 --config Release --parallel
+      - name: Execute host Win32 x86 sender and receiver test
+        run: ctest --test-dir build-phase1797 -C Release --output-on-failure
