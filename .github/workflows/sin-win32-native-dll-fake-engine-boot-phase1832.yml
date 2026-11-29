@@ -1,0 +1,60 @@
+name: SiN Phase1832 actual Win32 client/server DLL dynamic Init boot through fake Source engine
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-win32-native-dll-fake-engine-boot-phase1832.yml'
+      - 'research/tests/phase1832/**'
+      - 'research/tools/audit_sin_win32_dynamic_dll_engine_boot_phase1832.py'
+      - 'research/phases/2026-11-29-win32-native-dll-fake-engine-boot-phase1832.md'
+      - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
+      - 'pc/windows_x86_proxy/src/client.def'
+      - 'pc/windows_x86_proxy/src/server.def'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-real-dll-source-build-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm synthetic engine links EXACT production Win32 proxy sources and .def exports, 3/4 x86 Init args and whole-SHA fake-retail refusal
+        run: python3 research/tools/audit_sin_win32_dynamic_dll_engine_boot_phase1832.py --self-test
+      - name: Inherited actual Win32 original Init vtable/48+31 security audit
+        run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
+
+  windows-native-win32-real-dll-dynamic-engine-init:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure actual SAME PRODUCTION source PE32 client.dll/server.dll and independent synthetic original DLLs and synthetic Source engine EXE
+        run: cmake -S research/tests/phase1832 -B build-phase1832 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native actual DLLs and fake original siblings for DLL loaded Source Init smoke
+        run: cmake --build build-phase1832 --config Release --parallel
+      - name: Execute native x86 independent synthetic engine loading actual client/server DLLs and invoking true/false original Init methods
+        run: ctest --test-dir build-phase1832 -C Release --output-on-failure
+      - name: Verify actual game-named PE32 i386 proxy DLLs, fake originals and independent Source engine executable
+        shell: pwsh
+        run: |
+          $env:SIN_1832_BIN=(Resolve-Path 'build-phase1832/bin/Release').Path
+          $py=@'
+          import os,pathlib,struct
+          bdir=pathlib.Path(os.environ['SIN_1832_BIN'])
+          for name in ('client.dll','server.dll','sin_original_client.dll','sin_original_server.dll','sin_phase1832_fake_source_engine_boot.exe'):
+            b=(bdir/name).read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+            print('PASS Phase1832 native original-free Windows fake engine boot PE32',name)
+          '@
+          $py | python -
+      - name: Upload ONLY independently compiled source-built client/server DLLs; fake originals stay inside CI
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1832-real-proxy-client-server-only-original-free
+          path: |
+            build-phase1832/bin/Release/client.dll
+            build-phase1832/bin/Release/server.dll
+          retention-days: 7
+          if-no-files-found: error
