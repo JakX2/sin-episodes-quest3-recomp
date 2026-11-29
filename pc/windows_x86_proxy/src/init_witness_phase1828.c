@@ -37,6 +37,7 @@ typedef struct SinWitnessState {
     SinPhase1828Trace trace;
     int role_server;
     int installed;
+    int retail_source_authenticated;
 } SinWitnessState;
 
 static SinWitnessState g_witness={0};
@@ -180,7 +181,7 @@ static unsigned char __fastcall sin_server_init_witness(
 static int sin_install_exact(
     void *object,void **expected_original_table,
     void *expected_original_init,int server_role,
-    SinPhase1828Trace observer) {
+    SinPhase1828Trace observer,int actual_retail_sha_authenticated) {
     void **table;
     void *replacement;
     void *previous;
@@ -214,6 +215,7 @@ static int sin_install_exact(
     g_witness.original_init=expected_original_init;
     g_witness.role_server=server_role;
     g_witness.trace=observer;
+    g_witness.retail_source_authenticated=actual_retail_sha_authenticated;
     /* Synchronizes with the engine's first virtual call; only the
      * source object's vptr changes. Does NOT modify .text/.rdata,
      * other original data, or invoke original Init ahead of time.
@@ -252,7 +254,7 @@ int sin_phase1828_install_original(
     if((uintptr_t)object!=expected_object)
         return 0;
     return sin_install_exact(object,(void**)expected_vtable,
-                             (void*)expected_init,server_role,observer);
+                             (void*)expected_init,server_role,observer,1);
 }
 
 #ifdef SIN_PHASE1828_TEST_HOST
@@ -261,7 +263,7 @@ int sin_phase1828_install_synthetic(
     void *expected_test_slot_zero,int server_role,
     SinPhase1828Trace observer) {
     return sin_install_exact(test_object,expected_test_vtable,
-                             expected_test_slot_zero,server_role,observer);
+                             expected_test_slot_zero,server_role,observer,0);
 }
 #endif
 
