@@ -1,0 +1,55 @@
+name: SiN Phase1788 original 353B AnimOverlay length handler order
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-overlay-length-transition-phase1788.yml'
+      - 'include/sin_compat/original_client_overlay_length_transition_phase1788.hpp'
+      - 'tests/test_original_client_overlay_length_transition_phase1788.cpp'
+      - 'tests/test_original_client_special_overlay_graph_phase1784.cpp'
+      - 'research/tools/audit_sin_original_overlay_length_transition_phase1788.py'
+      - 'research/tools/audit_sin_original_overlay_prepare_array_phase1787.py'
+      - 'research/tools/audit_sin_original_overlay_helper_abi_phase1786.py'
+      - 'research/phases/2026-11-29-original-overlay-length-transition-phase1788.md'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original 353B handler, 111B detacher and 149B remover audit
+        run: python3 research/tools/audit_sin_original_overlay_length_transition_phase1788.py --self-test
+      - name: GCC original 353B length handler operation order all 256 counts
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_length_transition_phase1788.cpp -o /tmp/sin-phase1788-gcc
+          /tmp/sin-phase1788-gcc
+      - name: Clang all valid 15-layer transitions and independent sidecar count
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_length_transition_phase1788.cpp -o /tmp/sin-phase1788-clang
+          /tmp/sin-phase1788-clang
+      - name: Clang ASan UBSan 256 transition plan lifecycle
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_overlay_length_transition_phase1788.cpp -o /tmp/sin-phase1788-san
+          /tmp/sin-phase1788-san
+      - name: Original 191-source-class 227-table integrated overlay graph
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-phase1788-graph
+          /tmp/sin-phase1788-graph research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Inherited Phase1787 original array preparation and Phase1786 dispatch
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_prepare_array_phase1787.cpp -o /tmp/sin-phase1787
+          /tmp/sin-phase1787
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_original_helper_phase1786.cpp -o /tmp/sin-phase1786
+          /tmp/sin-phase1786
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Visual Studio 2022 native PE32
+        run: cmake -S pc/independent_slot0 -B build-phase1788 -G "Visual Studio 17 2022" -A Win32
+      - name: Build 353B transition, 65B prepare, original helper and graph tests
+        run: cmake --build build-phase1788 --config Release --target sin_original_client_overlay_length_transition_phase1788_test sin_original_client_overlay_prepare_array_phase1787_test sin_original_client_overlay_original_helper_phase1786_test sin_original_client_special_overlay_graph_phase1784_test --parallel
+      - name: Run original-free Win32 animation length transition regressions
+        run: ctest --test-dir build-phase1788 -C Release --output-on-failure -R "^independent_client_(overlay_length_transition_phase1788|overlay_prepare_array_phase1787|overlay_original_helper_phase1786|special_overlay_graph_phase1784)_native$"
