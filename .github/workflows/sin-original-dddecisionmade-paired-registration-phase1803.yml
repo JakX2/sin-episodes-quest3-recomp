@@ -1,0 +1,51 @@
+name: SiN Phase1803 original paired DDDecisionMade variable registration ABI
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dddecisionmade-paired-registration-phase1803.yml'
+      - 'include/sin_compat/original_dddecisionmade_paired_registration_phase1803.hpp'
+      - 'tests/test_original_dddecisionmade_paired_registration_phase1803.cpp'
+      - 'research/tools/audit_sin_original_dddecisionmade_paired_registration_phase1803.py'
+      - 'research/tests/phase1803/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-dddecisionmade-paired-registration-phase1803.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-auditor counterfeit rejection without commercial DLLs
+        run: python3 research/tools/audit_sin_original_dddecisionmade_paired_registration_phase1803.py --self-test
+      - name: GCC paired -1 variable declarations and 5000 framed client deliveries
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_paired_registration_phase1803.cpp -o /tmp/sin-phase1803-gcc
+          /tmp/sin-phase1803-gcc
+      - name: Clang ASan UBSan host-only registry and full receive chain
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dddecisionmade_paired_registration_phase1803.cpp -o /tmp/sin-phase1803-san
+          /tmp/sin-phase1803-san
+      - name: Inherited Phase1802 full DDDecisionMade receive integration
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_dd_bridge_phase1802.cpp -o /tmp/sin-phase1802-inherited
+          /tmp/sin-phase1802-inherited
+      - name: Inherited Phase1801 original engine usermessage framing
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_frame_phase1801.cpp -o /tmp/sin-phase1801-inherited
+          /tmp/sin-phase1801-inherited
+      - name: Isolated Ninja CMake CTest original message registry
+        run: |
+          cmake -S research/tests/phase1803 -B /tmp/sin-phase1803-cmake -G Ninja
+          cmake --build /tmp/sin-phase1803-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1803-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 paired DDDecisionMade registration metadata
+        run: cmake -S research/tests/phase1803 -B build-phase1803 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 MSVC x86 host-only registration compatibility test
+        run: cmake --build build-phase1803 --config Release --parallel
+      - name: Test variable metadata, two synthetic IDs and 5000 deliveries
+        run: ctest --test-dir build-phase1803 -C Release --output-on-failure
