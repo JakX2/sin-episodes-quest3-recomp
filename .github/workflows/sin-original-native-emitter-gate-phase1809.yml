@@ -1,0 +1,46 @@
+name: SiN Phase1809 native Win32 original VSoundEmitter001 virtual slot0
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-native-emitter-gate-phase1809.yml'
+      - 'include/sin_compat/original_native_emitter_gate_phase1809.hpp'
+      - 'research/tests/phase1809/**'
+      - 'tests/test_original_native_emitter_gate_phase1809.cpp'
+      - 'research/tools/audit_sin_original_native_emitter_gate_phase1809.py'
+      - 'research/phases/2026-11-29-original-native-emitter-gate-phase1809.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-source-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source-authenticated original emitter opcode witnesses and counterfeit rejection
+        run: python3 research/tools/audit_sin_original_native_emitter_gate_phase1809.py --self-test
+      - name: Inherited Phase658 all 37 required interface queries original-free audit
+        run: python3 research/tools/audit_original_module_init_phase658.py --self-test
+      - name: Inherited original engine user-message size contract
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_size_phase1805.cpp -o /tmp/sin-phase1805-inherited
+          /tmp/sin-phase1805-inherited
+
+  windows-native-win32-emitter-gate:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 37 required interface queries plus native synthetic emitter vtable
+        run: cmake -S research/tests/phase1809 -B build-phase1809 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 synthetic client/server and provider test
+        run: cmake --build build-phase1809 --config Release --parallel
+      - name: Execute x86 VSoundEmitter001 slot0 callback on both Init methods
+        run: ctest --test-dir build-phase1809 -C Release --output-on-failure
+      - name: Upload ONLY synthetic Win32 test DLLs and EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1809-synthetic-win32-emitter-gate
+          path: |
+            build-phase1809/Release/sin_phase1809_stub_client.dll
+            build-phase1809/Release/sin_phase1809_stub_server.dll
+            build-phase1809/Release/sin_phase1809_native_loader_test.exe
+          retention-days: 7
+          if-no-files-found: error
