@@ -1,0 +1,76 @@
+name: SiN Phase1828 native Windows real-original Init slot0 hybrid boot witness
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-win32-hybrid-init-witness-phase1828.yml'
+      - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
+      - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'pc/windows_x86_proxy/CMakeLists.txt'
+      - 'pc/windows_x86_proxy/tests/test_native_init_witness_phase1828.c'
+      - 'pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1'
+      - 'research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py'
+      - 'research/phases/2026-11-29-win32-hybrid-init-witness-phase1828.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-original-2006-vtable-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate full original x86 48/31 vtable slot and native Init ABI witness source, reject counterfeit retail DLL
+        run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
+      - name: Inherited exact original static getter source and 6 registration append audits
+        run: |
+          python3 research/tools/audit_sin_original_server_static_getters_phase1826.py --self-test
+          python3 research/tools/audit_sin_original_server_array_append_phase1825.py --self-test
+
+  windows-native-win32-client-server-dlls-real-original-init-seam:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure actual Windows x86 client.dll server.dll proxy modules and private original Init witness
+        run: cmake -S pc/windows_x86_proxy -B build-phase1828 -G "Visual Studio 17 2022" -A Win32
+      - name: Build BOTH real PE32 named client.dll/server.dll hybrid proxies, fake original siblings, native slot-zero ABI regression
+        run: |
+          cmake --build build-phase1828 --config Release --target sin_pc_client sin_pc_server sin_pc_fake_client sin_pc_fake_server sin_pc_proxy_tests sin_phase1828_win32_init_witness_test --parallel
+      - name: Exercise actual built DLL exports with fake original modules, then native x86 48/31 virtual preservation and return forwarding
+        run: |
+          ctest --test-dir build-phase1828 -C Release --output-on-failure -R "sin_pc_win32_factory_forwarding|sin_phase1828_native_original_init_witness"
+      - name: Parse opt-in owner Windows real game launch script with PowerShell AST, NEVER launch owner original game in CI
+        shell: pwsh
+        run: |
+          $path = "pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1"
+          $tokens = $null
+          $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+          if (!$ast -or !(Get-Content $path -Raw).Contains('ORIGINAL_INIT_BOTH_OBSERVED')) { throw 'Missing owner Init original return evidence logic' }
+          Write-Host "PASS Phase1828 owner original Windows launcher script parses; no game launched"
+      - name: Check both built named game DLLs have native Intel PE32 machine and not x64/Android
+        shell: pwsh
+        run: |
+          $env:SIN_GAME_DLL_DIR = (Resolve-Path "build-phase1828/bin/Release").Path
+          $py = @'
+          import os,pathlib,struct
+          root=pathlib.Path(os.environ["SIN_GAME_DLL_DIR"])
+          for name in ("client.dll","server.dll"):
+            b=(root/name).read_bytes()
+            assert b[:2]==b"MZ"
+            pe,=struct.unpack_from("<I",b,0x3c)
+            assert b[pe:pe+4]==b"PE\x00\x00"
+            machine,=struct.unpack_from("<H",b,pe+4)
+            magic,=struct.unpack_from("<H",b,pe+24)
+            assert (machine,magic)==(0x14c,0x10b)
+            print("PASS Phase1828 native win32 named hybrid boot module",name)
+          '@
+          $py | python -
+      - name: Upload ONLY independently compiled hybrid proxy game DLLs and host-only probe, no commercial game bytes
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1828-win32-hybrid-game-modules-original-free
+          path: |
+            build-phase1828/bin/Release/client.dll
+            build-phase1828/bin/Release/server.dll
+            build-phase1828/bin/Release/sin_phase1828_win32_init_witness_test.exe
+          retention-days: 7
+          if-no-files-found: error
