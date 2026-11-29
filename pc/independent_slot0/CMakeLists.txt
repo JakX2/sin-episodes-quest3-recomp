@@ -3680,6 +3680,19 @@ target_include_directories(sin_original_client_zero_prop_virtuals_phase1779_test
 add_test(NAME independent_client_zero_prop_virtuals_phase1779_native
   COMMAND sin_original_client_zero_prop_virtuals_phase1779_test)
 
+# Phase1780 integrates the source-authenticated 191 ClientClass roots /
+# 224 reachable RecvTables with the original 8B engine indexed allocator.
+# Original overlay type5 child remains unresolved; retail slot5 stays OFF.
+add_executable(sin_original_client_engine_224_table_lifecycle_phase1780_test
+  ../../tests/test_original_client_engine_224_table_lifecycle_phase1780.cpp)
+target_compile_features(sin_original_client_engine_224_table_lifecycle_phase1780_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_engine_224_table_lifecycle_phase1780_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_engine_224_table_lifecycle_phase1780_native
+  COMMAND sin_original_client_engine_224_table_lifecycle_phase1780_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
