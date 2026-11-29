@@ -3733,7 +3733,8 @@ add_test(NAME independent_original_server_client_send_recv_pairs_phase1783_nativ
   COMMAND sin_original_server_client_send_recv_pairs_phase1783_test
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_source_class_ids_phase1782.csv"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_sendtable_names_phase1783.csv")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_sendtable_names_phase1783.csv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_client_extra_recvprops_phase1783.csv")
 
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
