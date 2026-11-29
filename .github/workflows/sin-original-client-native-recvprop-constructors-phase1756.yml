@@ -1,0 +1,76 @@
+name: SiN Phase1756 source 60B RecvProp builders and native CDECL proxies
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-native-recvprop-constructors-phase1756.yml'
+      - 'include/sin_compat/original_client_recvprop_layout_phase1756.hpp'
+      - 'pc/independent_slot0/native_original_client_world_recvprops_phase1756.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_recvprop_layout_phase1756.cpp'
+      - 'research/tools/audit_sin_original_client_recvprop_constructors_phase1756.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm 109B Vector, 113B DataTable, 106B float, 146B int builder and proxy SHA refusal
+        run: python3 research/tools/audit_sin_original_client_recvprop_constructors_phase1756.py --self-test
+      - name: Strict GCC + Clang portable 60B RecvProp builder geometry
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_recvprop_layout_phase1756.cpp -o /tmp/sin-phase1756-gcc
+          /tmp/sin-phase1756-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_recvprop_layout_phase1756.cpp -o /tmp/sin-phase1756-clang
+          /tmp/sin-phase1756-clang
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer portable constructor checks
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_recvprop_layout_phase1756.cpp -o /tmp/sin-phase1756-san
+          /tmp/sin-phase1756-san
+  native-win32-loaded-client:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent production and native 60B typed RecvProp DLLs
+        run: cmake -S pc/independent_slot0 -B build-phase1756 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original client, Phase1755 metadata fixture and new source typed proxy DLL
+        run: |
+          cmake --build build-phase1756 --config Release --target sin_original_client_entitylist_factory_actual_dll_test sin_original_client_world_phase1755_metadata_test sin_original_client_world_phase1756_recvprops_test --parallel
+      - name: Run real loaded DLL native CDECL float, Vec3 and int8 proxy integration
+        run: |
+          ctest --test-dir build-phase1756 -C Release --output-on-failure -R "^independent_client_(entitylist_factory_actual_dll|world_metadata_phase1755_actual_dll|world_recvprops_phase1756_actual_dll)_native$"
+      - name: Verify ordinary client.dll stays separate native PE32 non-forwarder
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1756')
+          files=[
+            root/'bin/Release/client.dll',
+            root/'fixture-only/Release/client_world_recvtable_metadata_phase1755.dll',
+            root/'fixture-only/Release/client_world_recvprops_fixture_phase1756.dll',
+          ]
+          for f in files:
+              assert f.exists(),f
+              b=f.read_bytes()
+              assert b[:2]==b'MZ'
+              pe,=struct.unpack_from('<I',b,0x3c)
+              assert b[pe:pe+4]==bytes((80,69,0,0))
+              assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+              assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+              assert b'sin_original_client.dll' not in b.lower()
+              print('PASS native PE32 nonforwarding diagnostic module:',f)
+          assert len({f.resolve() for f in files})==3
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1756-win32-dtworld-native-typed-recvprops-NOT-PLAYABLE
+          path: |
+            build-phase1756/fixture-only/Release/client_world_recvprops_fixture_phase1756.dll
+            build-phase1756/Release/sin_original_client_world_phase1756_recvprops_test.exe
+          if-no-files-found: error
+          retention-days: 7
