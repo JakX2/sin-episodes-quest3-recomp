@@ -73,10 +73,87 @@ if ($UseGameInfoFromGameBin) {
     throw 'SE1 GameInfo.txt not found directly above GameBin; refuse guessing the original Source -game path'
   }
   $gameInfoText=Get-Content -LiteralPath $gameInfo -Raw -ErrorAction Stop
-  # Accept plain or double-quoted KeyValues tokens, but require exact
-  # original app ID and the original Game SE1 search-path entry.
-  if ($gameInfoText -notmatch '(?mi)^\s*"?SteamAppId"?\s+"?1300"?\s*$' -or
-      $gameInfoText -notmatch '(?mi)^\s*"?Game"?\s+"?SE1"?\s*$') {
+  # The actual original GameInfo.txt has an inline // comment after
+  # SteamAppId 1300. Accept that and optional quoted KeyValues tokens,
+  # but require the complete exact value on its own source line.
+  if ($gameInfoText -notmatch '(?mi)^[ \t]*"?SteamAppId"?[ \t]+"?1300"?[ \t]*(?://[^\r\n]*)?
+    throw 'GameInfo.txt does not match the user-provided original SE1 SteamAppId 1300 + Game SE1 search path'
+  }
+  $launchArguments=('-game "{0}" {1}' -f $modRoot,$GameArguments).Trim()
+  Write-Output 'PHASE1831_GAMEINFO_OK: owner SE1/GameInfo.txt SteamAppId1300 and Game SE1; -game mod path explicitly added'
+}
+
+$stagedByThisScript=$false
+$launchStarted=$false
+try {
+  & $stager -Action Install -GameBin $bin -ProxyBin $proxy -DisposableTestCopyConfirmed
+  $stagedByThisScript=$true
+  $params=@{
+    GameBin=$bin
+    GameExecutable=$GameExecutable
+    GameArguments=$launchArguments
+    DisposableTestCopyConfirmed=$true
+    BootObservationSeconds=$BootObservationSeconds
+  }
+  if ($InitWitness) { $params['InitWitness']=$true }
+  if ($ObserveEngineModules) { $params['ObserveEngineModules']=$true }
+  Write-Output 'PHASE1831_START: owner disposable Windows game copy with independently compiled PE32 proxies'
+  $launchStarted=$true
+  & $launcher @params
+  Write-Output 'PHASE1831_DONE: check same-PID ORIGINAL_INIT_BOTH_OBSERVED and ORIGINAL_ENGINE_MODULES_OBSERVED independently'
+} finally {
+  if ($stagedByThisScript -and $RestoreOnExitConfirmed) {
+    # This restoration is explicit opt-in: it must NOT run while
+    # a real game or launched child process is still using proxies.
+    & $stager -Action Restore -GameBin $bin -DisposableTestCopyConfirmed
+    Write-Output 'PHASE1831_RESTORED: verified originals restored to disposable game copy'
+  } elseif ($stagedByThisScript) {
+    Write-Warning 'PHASE1831_PROXY_STAGED: original files remain as sin_original_*.dll. Restore manually after ALL original game processes have exited.'
+    Write-Output ('OWNER_RESTORE_COMMAND: & "{0}" -Action Restore -GameBin "{1}" -DisposableTestCopyConfirmed' -f $stager,$bin)
+  } elseif ($launchStarted) {
+    Write-Warning 'PHASE1831: launch attempted without confirmed stage; verify game copy manually'
+  }
+}
+ -or
+      $gameInfoText -notmatch '(?mi)^[ \t]*"?Game"?[ \t]+"?SE1"?[ \t]*(?://[^\r\n]*)?
+    throw 'GameInfo.txt does not match the user-provided original SE1 SteamAppId 1300 + Game SE1 search path'
+  }
+  $launchArguments=('-game "{0}" {1}' -f $modRoot,$GameArguments).Trim()
+  Write-Output 'PHASE1831_GAMEINFO_OK: owner SE1/GameInfo.txt SteamAppId1300 and Game SE1; -game mod path explicitly added'
+}
+
+$stagedByThisScript=$false
+$launchStarted=$false
+try {
+  & $stager -Action Install -GameBin $bin -ProxyBin $proxy -DisposableTestCopyConfirmed
+  $stagedByThisScript=$true
+  $params=@{
+    GameBin=$bin
+    GameExecutable=$GameExecutable
+    GameArguments=$launchArguments
+    DisposableTestCopyConfirmed=$true
+    BootObservationSeconds=$BootObservationSeconds
+  }
+  if ($InitWitness) { $params['InitWitness']=$true }
+  if ($ObserveEngineModules) { $params['ObserveEngineModules']=$true }
+  Write-Output 'PHASE1831_START: owner disposable Windows game copy with independently compiled PE32 proxies'
+  $launchStarted=$true
+  & $launcher @params
+  Write-Output 'PHASE1831_DONE: check same-PID ORIGINAL_INIT_BOTH_OBSERVED and ORIGINAL_ENGINE_MODULES_OBSERVED independently'
+} finally {
+  if ($stagedByThisScript -and $RestoreOnExitConfirmed) {
+    # This restoration is explicit opt-in: it must NOT run while
+    # a real game or launched child process is still using proxies.
+    & $stager -Action Restore -GameBin $bin -DisposableTestCopyConfirmed
+    Write-Output 'PHASE1831_RESTORED: verified originals restored to disposable game copy'
+  } elseif ($stagedByThisScript) {
+    Write-Warning 'PHASE1831_PROXY_STAGED: original files remain as sin_original_*.dll. Restore manually after ALL original game processes have exited.'
+    Write-Output ('OWNER_RESTORE_COMMAND: & "{0}" -Action Restore -GameBin "{1}" -DisposableTestCopyConfirmed' -f $stager,$bin)
+  } elseif ($launchStarted) {
+    Write-Warning 'PHASE1831: launch attempted without confirmed stage; verify game copy manually'
+  }
+}
+) {
     throw 'GameInfo.txt does not match the user-provided original SE1 SteamAppId 1300 + Game SE1 search path'
   }
   $launchArguments=('-game "{0}" {1}' -f $modRoot,$GameArguments).Trim()
