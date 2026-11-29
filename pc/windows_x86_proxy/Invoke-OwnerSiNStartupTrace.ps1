@@ -180,14 +180,24 @@ try {
     $sawEngine = $false
     $sawClient = $false
     $sawServer = $false
+    $expectedClient = [System.IO.Path]::GetFullPath((Join-Path $bin 'client.dll'))
+    $expectedServer = [System.IO.Path]::GetFullPath((Join-Path $bin 'server.dll'))
     $rounds = [Math]::Max(1, ($BootObservationSeconds * 4))
     for ($tick = 0; $tick -lt $rounds; ++$tick) {
       if ($game.HasExited) { break }
       try {
-        $modules = @($game.Modules | ForEach-Object { $_.ModuleName.ToLowerInvariant() })
-        $sawEngine = $sawEngine -or ($modules -contains 'engine.dll')
-        $sawClient = $sawClient -or ($modules -contains 'client.dll')
-        $sawServer = $sawServer -or ($modules -contains 'server.dll')
+        $game.Refresh()
+        $modules = @($game.Modules)
+        $sawEngine = $sawEngine -or (@($modules | Where-Object {
+          $_.ModuleName -eq 'engine.dll' }).Count -gt 0)
+        $sawClient = $sawClient -or (@($modules | Where-Object {
+          $_.ModuleName -eq 'client.dll' -and
+          [string]::Equals($_.FileName,$expectedClient,
+            [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0)
+        $sawServer = $sawServer -or (@($modules | Where-Object {
+          $_.ModuleName -eq 'server.dll' -and
+          [string]::Equals($_.FileName,$expectedServer,
+            [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0)
         if ($sawEngine -and $sawClient -and $sawServer) {
           $sawAll = $true
           break
@@ -199,9 +209,9 @@ try {
       Start-Sleep -Milliseconds 250
     }
     if ($sawAll) {
-      Write-Output ("ORIGINAL_ENGINE_MODULES_OBSERVED: pid={0} engine.dll=1 client.dll=1 server.dll=1; this is MODULE LOAD, not level spawn or reconstructed Init success" -f $game.Id)
+      Write-Output ("ORIGINAL_ENGINE_MODULES_OBSERVED: pid={0} engine.dll=1 staged_client.dll=1 staged_server.dll=1; this is MODULE LOAD, not level spawn or reconstructed Init success" -f $game.Id)
     } else {
-      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} client.dll={2} server.dll={3}. A game launcher may spawn a child process; do not infer boot success" -f $game.Id,$sawEngine,$sawClient,$sawServer)
+      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} staged_client.dll={2} staged_server.dll={3}. A game launcher may spawn a child process; do not infer boot success" -f $game.Id,$sawEngine,$sawClient,$sawServer)
     }
     # Keep the owner process alive and observable after the bounded
     # module check. Script does not kill, suspend, or attach a debugger.
