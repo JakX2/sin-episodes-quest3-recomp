@@ -29,7 +29,7 @@ def source_check():
   if s not in h or s not in t:raise ValueError('native source helper/test absent '+s)
  for s in ('ORIGINAL_INIT_SOURCE_STATE','ORIGINAL_INIT_BOTH_OBSERVED','ORIGINAL_ENGINE_MODULES_OBSERVED'):
   if s not in run:raise ValueError('owner real Windows boot evidence missing '+s)
- for s in ('if (-not $DisposableTestCopyConfirmed)','-Action Check','-Action Install','-Action Restore','Invoke-OwnerSiNStartupTrace.ps1','InitWitness','ObserveEngineModules'):
+ for s in ('if (-not $DisposableTestCopyConfirmed)','-Action Check','-Action Install','-Action Restore','Invoke-OwnerSiNStartupTrace.ps1','InitWitness','ObserveEngineModules','UseGameInfoFromGameBin','SteamAppId','GameInfo.txt','-game'):
   if s not in owner:raise ValueError('owner verified boot/restore prerequisite missing '+s)
  if owner.index('-Action Check')>owner.index('-Action Install'):raise ValueError('stage happened before original SHA preflight')
  for banned in ('WriteProcessMemory(', 'CreateRemoteThread(', 'DebugActiveProcess(', 'TerminateProcess('):
