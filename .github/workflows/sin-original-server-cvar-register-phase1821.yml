@@ -1,0 +1,38 @@
+name: SiN Phase1821 original server 36B ConVar Register + developer lookup
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-cvar-register-phase1821.yml'
+      - 'include/sin_compat/original_server_cvar_register_phase1821.hpp'
+      - 'tests/test_original_server_cvar_register_phase1821.cpp'
+      - 'research/tools/audit_sin_original_server_cvar_register_phase1821.py'
+      - 'research/tests/phase1821/**'
+      - 'research/phases/2026-11-29-original-server-cvar-register-phase1821.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-server-cvar-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify entire original 36B/35B ConVar registration and developer wrapper metadata, refuse counterfeit
+        run: python3 research/tools/audit_sin_original_server_cvar_register_phase1821.py --self-test
+      - name: Inherited original 54B sv_cheats required lookup source audit without original game
+        run: python3 research/tools/audit_sin_original_server_events_svcheats_phase1820.py --self-test
+      - name: Inherited original server bootstrap source audit
+        run: python3 research/tools/audit_sin_original_server_init_tail_phase1811.py --self-test
+      - name: Inherited actual 30B/31B saved server context helper GCC
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_init_context_triple_phase1812.cpp -o /tmp/sin-phase1812-inherited
+          /tmp/sin-phase1812-inherited
+
+  windows-native-win32-convar-registration:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 36B saved-next register and developer ConVar via actual native MSVC x86
+        run: cmake -S research/tests/phase1821 -B build-phase1821 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile synthetic native ConVar registration and developer global bridge
+        run: cmake --build build-phase1821 --config Release --parallel
+      - name: Call native vtable+0x20 registration after saving next, EngineCvar+0x0C developer, then required sv_cheats
+        run: ctest --test-dir build-phase1821 -C Release --output-on-failure
