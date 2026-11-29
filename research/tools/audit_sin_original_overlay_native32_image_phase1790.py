@@ -53,6 +53,32 @@ PARENT_EDGE=(
     (0x240C36C9,"68a4070000"), # member +0x7A4
 )
 
+# Three original source-name allocations are INDIRECT through these
+# formatting wrappers; the earlier five 621B calls were DIRECT only.
+SOURCE_FORMATTER=(0x24126FF0,104,
+    "a861162940542f67ca44f0f455ede3e948af53f9ee6f3ddd101612f5ddbd7e03")
+SOURCE_FORMAT_WRAPPERS=(
+    (0x24127060,19,"43aaa1ea916d4e4e165ffb64a1e2117338caffa88e4ddbfad9cec5bd3b14acad"),
+    (0x24127080,19,"a156a5c1853bc7d1b42ced7ae6642b19d83c87bd7fb4a8261fe0d928a7951d17"),
+)
+SOURCE_FORMAT_CALLS=(
+    (0x241272B4,0x24127060), # lengthprop15
+    (0x241272EC,0x24127080), # _LPT_m_AnimOverlay_15
+    (0x241273DC,0x24127080), # _ST_m_AnimOverlay_15
+    (0x2412706A,0x24126FF0),
+    (0x2412708A,0x24126FF0),
+    (0x24127031,0x2416FCF0),
+)
+SOURCE_FORMAT_STRINGS=(
+    (0x24298C48,b"lengthprop%d\\0"),
+    (0x24298C3C,b"_LPT_%s_%d\\0"),
+    (0x24298C24,b"_ST_%s_%d\\0"),
+    (0x242884D0,b"m_AnimOverlay\\0"),
+)
+SOURCE_FORMATTED_NAMES=(
+    "lengthprop15","_LPT_m_AnimOverlay_15","_ST_m_AnimOverlay_15",
+)
+
 def verify(source:bytes)->dict:
     parent=verify_phase1789(source)
     need(parent["original_client_sha256"]==CLIENT_SHA,
@@ -63,6 +89,20 @@ def verify(source:bytes)->dict:
     for va,hx in AUX_ALIAS_WRITES+NUMBERED_LAYER_LOOP+CALLBACK_WRITES+PARENT_EDGE+PARENT_ONCE_GUARD:
         actual=pe.at(va,len(bytes.fromhex(hx)))
         need(actual==bytes.fromhex(hx),"original source instruction "+hex(va))
+    for va,size,digest in (SOURCE_FORMATTER,)+SOURCE_FORMAT_WRAPPERS:
+        need(hashlib.sha256(pe.at(va,size)).hexdigest()==digest,
+             "original formatting method SHA "+hex(va))
+        need(pe.at(va+size,2)==b"\\xcc\\xcc",
+             "original formatting method boundary "+hex(va))
+    for site,target in SOURCE_FORMAT_CALLS:
+        call=pe.at(site,5)
+        need(call[0]==0xE8 and site+5+struct.unpack("<i",call[1:])[0]==target,
+             "original formatting call "+hex(site))
+    for va,raw in SOURCE_FORMAT_STRINGS:
+        need(pe.at(va,len(raw),".rdata")==raw,
+             "original formatting string "+hex(va))
+    need(tuple(len(name)+1 for name in SOURCE_FORMATTED_NAMES)==(13,22,21),
+         "formatted string allocation sizes")
     need(parent["helper_allocation_count"]==1 and
          parent["generated_overlay_descriptor_count"]==16 and
          parent["shared_auxiliary_context_bytes"]==28,
@@ -81,7 +121,13 @@ def verify(source:bytes)->dict:
         "original_numbered_property_names":"000..014",
         "source_original_first_proxy_va":"0x24127180",
         "source_original_later_proxy_va":"0x24127150",
-        "host_dynamic_table_names_are_synthetic":True,
+        "source_generated_dynamic_table_names":list(SOURCE_FORMATTED_NAMES[1:]),
+        "source_length_property_name":SOURCE_FORMATTED_NAMES[0],
+        "original_formatter_indirect_allocations":3,
+        "original_formatter_allocated_bytes":[13,22,21],
+        "source_builder_direct_and_format_allocations":8,
+        "source_direct_plus_formatted_minimum_bytes":1144,
+        "host_dynamic_table_names_are_source_derived":True,
         "host_arena_source_callback_pointers_are_null":True,
         "source_parent_one_shot_guard_va":"0x24337460",
         "source_parent_sets_guard_before_builder":True,
@@ -97,7 +143,8 @@ def self_test()->None:
                 CALLBACK_WRITES+PARENT_EDGE+PARENT_ONCE_GUARD})==(
                 len(AUX_ALIAS_WRITES)+len(NUMBERED_LAYER_LOOP)+
                 len(CALLBACK_WRITES)+len(PARENT_EDGE)+len(PARENT_ONCE_GUARD))
-    need(1+1+15==17 and 16*60+28+60+20+20==1088,
+    need(1+1+15==17 and 16*60+28+60+20+20==1088 and
+         13+22+21==56 and 1088+56==1144,
          "original reference geometry")
     try:verify(b"fake original DLL")
     except ValueError:pass
