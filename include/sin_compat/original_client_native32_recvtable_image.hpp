@@ -302,6 +302,19 @@ struct Image final {
                                 image.dynamicPropArrayTokens[i]);
             image.arena.Write32(table+kNativeRecvTablePropCountOffset,count);
             image.arena.Write32(table+8u,0u);
+            // Phase1794 original 351B generic builder 0x24126E90:
+            // after materializing generated descriptors, it writes the
+            // caller-provided OUTER PROPERTY name pointer directly into
+            // the 20B dynamic child RecvTable+0x0C. The separate "%s"
+            // formatting allocation is for the outer RecvProp name,
+            // NOT the child table name. Represent the literal source
+            // table name as an OWNED host 32-bit string token.
+            const auto originalName=classSource?
+                classArrays::kOriginalShapes[i].networkProperty:
+                auxArrays::kSourceShapes[
+                    i-classArrays::kSourceArrayShapeCount].networkProperty;
+            image.arena.Write32(table+12u,
+                image.arena.StoreString(std::string(originalName)));
             image.arena.Write8(table+16u,0u);
             image.arena.Write8(table+kNativeRecvTableVisitedOffset,0u);
             for(std::uint32_t j=0u;j<count;++j) {
@@ -675,10 +688,15 @@ private:
                 classArrays::kOriginalShapes[k].elementNativeType:
                 auxArrays::kSourceShapes[
                     k-classArrays::kSourceArrayShapeCount].originalElementType;
+            const auto sourceTableName=classSource?
+                classArrays::kOriginalShapes[k].networkProperty:
+                auxArrays::kSourceShapes[
+                    k-classArrays::kSourceArrayShapeCount].networkProperty;
             const auto props=dynamicPropArrayTokens[k];
             if(arena.Read32(table+kNativeRecvTablePropsOffset)!=props ||
-               arena.Read32(table+kNativeRecvTablePropCountOffset)!=count)
-                throw std::logic_error("generated RecvTable source header drift");
+               arena.Read32(table+kNativeRecvTablePropCountOffset)!=count ||
+               arena.ReadString(arena.Read32(table+12u))!=sourceTableName)
+                throw std::logic_error("generated RecvTable source header/name drift");
             for(std::uint32_t j=0u;j<count;++j) {
                 const auto p=props+j*src::kOriginalRecvPropStride;
                 const std::string sourceIndexName={
