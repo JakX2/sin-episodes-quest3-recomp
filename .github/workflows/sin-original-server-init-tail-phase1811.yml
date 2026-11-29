@@ -1,0 +1,34 @@
+name: SiN Phase1811 original server post-emitter Init tail source audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-init-tail-phase1811.yml'
+      - 'research/catalog/original_server_init_tail_boundaries_phase1811.json'
+      - 'research/tools/audit_sin_original_server_init_tail_phase1811.py'
+      - 'research/phases/2026-11-29-original-server-init-tail-phase1811.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-server-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate selective original server startup tail catalog without proprietary game bytes
+        run: python3 research/tools/audit_sin_original_server_init_tail_phase1811.py --self-test
+      - name: Inherited Phase658 original client/server Init 37-query source audit
+        run: python3 research/tools/audit_original_module_init_phase658.py --self-test
+      - name: Inherited Phase1809 original emitter full-function source audit
+        run: python3 research/tools/audit_sin_original_native_emitter_gate_phase1809.py --self-test
+      - name: Inherited Phase1810 CommandLine/material full-function source audit
+        run: python3 research/tools/audit_sin_original_native_client_material_gate_phase1810.py --self-test
+
+  windows-native-win32-inherited-client-gates:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure inherited native x86 client CommandLine/material gate test
+        run: cmake -S research/tests/phase1810 -B build-phase1811-inherited -G "Visual Studio 17 2022" -A Win32
+      - name: Build inherited synthetic client Win32 DLL and loader EXE
+        run: cmake --build build-phase1811-inherited --config Release --parallel
+      - name: Regress inherited native x86 original client Init gates
+        run: ctest --test-dir build-phase1811-inherited -C Release --output-on-failure
