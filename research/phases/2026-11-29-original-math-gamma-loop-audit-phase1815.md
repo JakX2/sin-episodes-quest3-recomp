@@ -1,4 +1,4 @@
-# Phase1815: original server 833-byte gamma/brightness table construction source map
+# Phase1815, corrected Phase1817: original server 833-byte gamma/brightness table construction source map
 
 ## Origin and proof boundary
 
@@ -32,10 +32,13 @@ source output locations, loop counts and call edges,
 without claiming that a portable C++ pow(), floor or rounding
 policy recreates the exact x87 behavior.
 
-## Five original loops, seven output tables
+## Five original loops, eight output tables (Phase1817 correction)
 
 The original 833-byte function contains FIVE counted native x86
-loop regions with seven distinct source output arrays:
+loop regions with **eight** distinct source output arrays. The final
+4096-iteration loop makes TWO destination writes, a 32-bit float
+and a byte, each iteration. Phase1815 initially omitted the float
+output; Phase1817 identified and corrected that mistake:
 
 | Source loop start | Count | Original output | Exact destination range |
 | --- | ---: | --- | --- |
@@ -43,12 +46,12 @@ loop regions with seven distinct source output arrays:
 | 0x2226CEA0 | 1024 | DWORD table | 0x22582CA8 through 0x22583CA7 |
 | 0x2226CF60 | 256 | three float tables (one write to each per iteration) | A: 0x225800A8 through 0x225804A7; B: 0x225814A8 through 0x225818A7; C: 0x225840A8 through 0x225844A7 |
 | 0x2226CFD0 | 1024 | DWORD table, one-based destination indexing | 0x22581CA8 through 0x22582CA7 |
-| 0x2226D060 | 4096 | byte table | 0x225804A8 through 0x225814A7 |
+| 0x2226D060 | 4096 | **float table** at 0x2226D07D, then a separate **byte table** at 0x2226D0C7 | Floats: 0x225844A8 through 0x225884A7; bytes: 0x225804A8 through 0x225814A7 |
 
 Count values derive from complete original CMP ESI
 immediate operands 0x100,0x400,0x100,0x400,0x1000.
 Every table output store opcode embeds its original
-VA and output width. The combined seven array
+VA and output width. The combined eight array
 ranges do NOT overlap.
 
 The 1024-DWORD table beginning at original base label
@@ -57,6 +60,16 @@ the original code increments ESI *before* storing.
 Thus it writes indices **1 through 1024**, preserving
 base element 0. This is similar to Phase1814's 256
 x87 sine values written to 1-based output indices.
+
+**A further Phase1817 finding:** these eight gamma tables, the
+Phase1814 256-float sine table, and the Phase1816 256-float exponent
+table form TEN contiguous original arrays covering the exact
+**34,048-byte region 0x225800A8 through 0x225885A7** with no gaps.
+The 4096-float table (16 KiB) occupies the space between the
+third 256-float gamma table and the final 256-byte gamma table.
+Its original x87 FST at 0x2226D07D is followed by a conditional
+single-precision 1.0 clamp at 0x2226D08B; the same loop
+writes the 4096-byte gamma table at 0x2226D0C7.
 
 Several arrays lie directly adjacent in original global memory:
 - Three-float-table A ends immediately before the final
@@ -120,14 +133,14 @@ The new owner-private read-only original PE32 auditor:
   entire 833-byte helper function SHA256, and
   parent complete 391-byte bootstrap SHA256;
 - Verifies all FIVE CMP ESI immediate bounds;
-- Checks all SEVEN original source output table
+- Checks all EIGHT original source output table
   store instructions and their embedded VAs;
 - Checks the 1-based loop increment and index;
 - Validates all six direct relative calls to
   0x223A7A60 and one to 0x2226CD30;
 - Verifies complete 103-byte subordinate
   function SHA256 and original RET boundary;
-- Checks seven non-overlapping table ranges,
+- Checks eight non-overlapping table ranges,
   lengths and expected original write widths.
 
 Hosted Linux CI runs only the invented-data source
@@ -149,7 +162,7 @@ Recover the complete native 0x223A7A60 math helper
 and original 0x2226CD30 gamma finalizer with their
 precise x87 calling convention and numerical
 rounding first. Only then derive a platform-neutral
-numerical port of all seven gamma tables, validating
+numerical port of all eight gamma tables, validating
 its output against an owner-held original 32-bit
 Windows runtime if that runtime can be instrumented.
 
