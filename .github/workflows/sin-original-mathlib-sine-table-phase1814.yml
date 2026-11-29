@@ -1,0 +1,51 @@
+name: SiN Phase1814 original server x87 FSIN sine table initializer
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-mathlib-sine-table-phase1814.yml'
+      - 'include/sin_compat/original_mathlib_sine_table_phase1814.hpp'
+      - 'tests/test_original_mathlib_sine_table_phase1814.cpp'
+      - 'research/tools/audit_sin_original_mathlib_sine_table_phase1814.py'
+      - 'research/tests/phase1814/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-mathlib-sine-table-phase1814.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-x87-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm 49B original FILD FMUL FSIN FSTP source audit counterfeit rejection
+        run: python3 research/tools/audit_sin_original_mathlib_sine_table_phase1814.py --self-test
+      - name: GCC verify all 256 original output positions, portable approximations, 100 replays
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_mathlib_sine_table_phase1814.cpp -o /tmp/sin-phase1814-gcc
+          /tmp/sin-phase1814-gcc
+      - name: Clang ASan UBSan 256-index original FSIN write range and host failure guards
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_mathlib_sine_table_phase1814.cpp -o /tmp/sin-phase1814-san
+          /tmp/sin-phase1814-san
+      - name: Inherited Phase1813 original CPU table selection 256 source combinations
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_mathlib_cpu_dispatch_phase1813.cpp -o /tmp/sin-phase1813-inherited
+          /tmp/sin-phase1813-inherited
+      - name: Inherited Phase1812 3-DWORD server context store/retrieve
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_init_context_triple_phase1812.cpp -o /tmp/sin-phase1812-inherited
+          /tmp/sin-phase1812-inherited
+      - name: Isolated Ninja CMake CTest original 49-byte sine helper
+        run: |
+          cmake -S research/tests/phase1814 -B /tmp/sin-phase1814-build -G Ninja
+          cmake --build /tmp/sin-phase1814-build --parallel
+          ctest --test-dir /tmp/sin-phase1814-build --output-on-failure
+
+  windows-native-win32-x87-index:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 256-entry sine table host model
+        run: cmake -S research/tests/phase1814 -B build-phase1814 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 original sine write order reconstruction
+        run: cmake --build build-phase1814 --config Release --parallel
+      - name: Test original 1-based x87 FSIN loop indexing and portable numerical samples
+        run: ctest --test-dir build-phase1814 -C Release --output-on-failure
