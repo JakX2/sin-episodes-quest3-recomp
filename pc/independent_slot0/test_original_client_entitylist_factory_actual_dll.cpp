@@ -36,6 +36,9 @@
 #if defined(SIN_PHASE1763_TEST_SOLID)
 #include "native_original_client_collision_solid_phase1763.h"
 #endif
+#if defined(SIN_PHASE1764_TEST_BOUNDS)
+#include "native_original_client_collision_bounds_phase1764.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -379,7 +382,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0 ||
         std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0 ||
         std::strcmp(argv[2],"--fixture-solidflags-phase1762")==0 ||
-        std::strcmp(argv[2],"--fixture-solid-phase1763")==0))
+        std::strcmp(argv[2],"--fixture-solid-phase1763")==0 ||
+        std::strcmp(argv[2],"--fixture-bounds-phase1764")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -479,9 +483,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1764_TEST_BOUNDS)
+    const bool phase1764Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-bounds-phase1764")==0;
+#else
+    const bool phase1764Fixture=false;
+#endif
 #if defined(SIN_PHASE1763_TEST_SOLID)
-    const bool phase1763Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-solid-phase1763")==0;
+    const bool phase1763Fixture=phase1764Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-solid-phase1763")==0);
 #else
     const bool phase1763Fixture=false;
 #endif
@@ -919,6 +930,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1764Fixture?
+                            "SiNTestGetWorldBoundsPhase1764":
                             phase1763Fixture?
                             "SiNTestGetWorldSolidPhase1763":
                             phase1762Fixture?
@@ -1053,7 +1066,8 @@ int main(int argc,char** argv) {
                                           (t==1u && k<2u))) ||
                                          (phase1761Fixture && t==2u && k>=4u) ||
                                          (phase1762Fixture && t==2u && k==3u) ||
-                                         (phase1763Fixture && t==2u && k==2u)) ?
+                                         (phase1763Fixture && t==2u && k==2u) ||
+                                         (phase1764Fixture && t==2u && k<2u)) ?
                                         (!item.valueProxy || !owned(module,
                                             reinterpret_cast<const void*>(
                                                 item.valueProxy))) :
@@ -1144,8 +1158,12 @@ int main(int argc,char** argv) {
                                 const auto* const coll=
                                     base->props[19u].dataTable;
                                 for(std::size_t k=0u;k<2u;++k)
-                                    if(coll->props[k].valueProxy!=nullptr)
-                                        return fail(122,"unsafe bounds proxies enabled");
+                                    if(phase1764Fixture ?
+                                       (!coll->props[k].valueProxy ||
+                                        !owned(module,reinterpret_cast<const void*>(
+                                             coll->props[k].valueProxy))) :
+                                       coll->props[k].valueProxy!=nullptr)
+                                        return fail(122,"unexpected bounds proxy state");
                                 if((!phase1763Fixture && coll->props[2u].valueProxy) ||
                                    (phase1763Fixture && (!coll->props[2u].valueProxy ||
                                     !owned(module,reinterpret_cast<const void*>(
@@ -1355,9 +1373,87 @@ int main(int argc,char** argv) {
                                 c::Store32(owner+0x14Cu,oldHandle);
                                 c::Store32(sub+0x20u,0u);
                                 if(record->recvTable!=nullptr ||
-                                   coll->props[0u].valueProxy ||
-                                   coll->props[1u].valueProxy)
-                                    return fail(146,"solid receives leaked to retail engine");
+                                   (!phase1764Fixture &&
+                                    (coll->props[0u].valueProxy ||
+                                     coll->props[1u].valueProxy)) ||
+                                   (phase1764Fixture &&
+                                    (!coll->props[0u].valueProxy ||
+                                     !coll->props[1u].valueProxy)))
+                                    return fail(146,"solid/bounds leaked to retail engine");
+                            }
+#endif
+
+#if defined(SIN_PHASE1764_TEST_BOUNDS)
+                            if(phase1764Fixture) {
+                                namespace bounds=sin_compat::
+                                    original_client_collision_bounds_phase1764;
+                                namespace c=sin_compat::
+                                    original_client_collision_change_phase1761;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                using ReadEvent=unsigned(__cdecl *)(unsigned) noexcept;
+                                using RadiusGate=bool(__cdecl *)(bool) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostBoundsPhase1764");
+                                const auto pr=GetProcAddress(module,
+                                    "SiNTestReadHostBoundsEventsPhase1764");
+                                const auto pg=GetProcAddress(module,
+                                    "SiNTestSetHostBoundsRadiusKnownPhase1764");
+                                if(!pi || !pr || !pg ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pr)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pg)))
+                                    return fail(147,"host-only source bounds fixture exports absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                const auto readEvent=reinterpret_cast<ReadEvent>(pr);
+                                const auto radiusGate=reinterpret_cast<RadiusGate>(pg);
+                                if(install(nullptr,1200u) || install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u) ||
+                                   readEvent(0u)!=0u || !radiusGate(true))
+                                    return fail(148,"bounds host owner/radius gate refusal");
+                                auto* const owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                auto* const sub=owner+0x16Cu;
+                                std::memset(sub+0x08u,0,24u);
+                                const std::uint32_t sentinel=0xC2C60000u;
+                                c::Store32(sub+0x2Cu,sentinel);
+                                c::Store32(owner+0x140u,0xA0000001u);
+                                const auto* const coll=base->props[19u].dataTable;
+                                rx::NativeProxyData input{};
+                                std::uint32_t dims[3]{0xC0400000u,0xC0800000u,0u};
+                                input.prop=&coll->props[0u];
+                                std::memcpy(&input.value,dims,sizeof(dims));
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[0u].valueProxy),
+                                     &input,sub,sub+bounds::kMinsOffset) ||
+                                   c::Load32(sub+0x08u)!=dims[0] ||
+                                   c::Load32(sub+0x0Cu)!=dims[1] ||
+                                   c::Load32(sub+0x2Cu)!=0x40200000u ||
+                                   readEvent(0u)!=4u ||
+                                   readEvent(1u)!=1u || readEvent(2u)!=3u ||
+                                   readEvent(3u)!=4u || readEvent(4u)!=5u)
+                                    return fail(149,"original min getter, 2.5 radius, CDECL ABI");
+                                dims[0]=0x40400000u;
+                                dims[1]=0x40800000u;
+                                input.prop=&coll->props[1u];
+                                std::memcpy(&input.value,dims,sizeof(dims));
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[1u].valueProxy),
+                                     &input,sub,sub+bounds::kMaxsOffset) ||
+                                   c::Load32(sub+0x14u)!=dims[0] ||
+                                   c::Load32(sub+0x18u)!=dims[1] ||
+                                   c::Load32(sub+0x2Cu)!=0x40A00000u ||
+                                   readEvent(0u)!=8u ||
+                                   readEvent(5u)!=2u || readEvent(6u)!=3u ||
+                                   readEvent(7u)!=4u || readEvent(8u)!=5u ||
+                                   c::Load32(owner+0x140u)!=(0xA0000001u|0x14000u))
+                                    return fail(150,"original max getter, 5 radius, CDECL ABI");
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(coll->props[1u].valueProxy),
+                                     &input,sub,sub+bounds::kMaxsOffset) ||
+                                   readEvent(0u)!=8u || readEvent(9u)!=0u ||
+                                   record->recvTable!=nullptr)
+                                    return fail(151,"bounds unchanged and retail isolation");
+                                // No real imported x87 sqrt or partition engine
+                                // callback runs. Those remain blocked.
                             }
 #endif
                             if(record->recvTable!=nullptr)
@@ -1564,7 +1660,13 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1763Fixture?
+            std::puts(phase1764Fixture?
+                      "PASS Phase1764 loaded PE32 client.dll: both source min/max "
+                      "custom Vec3 proxies with proven CCollisionProperty "
+                      "getters, host-radius half-diagonal, x86 CDECL balanced "
+                      "and complete 8-leaf test-only collision table; "
+                      "game networking/engine callbacks BLOCKED" :
+                      phase1763Fixture?
                       "PASS Phase1763 loaded PE32 client.dll: source solid DWORD "
                       "setter, owned handle registry/probe 1->6, source "
                       "ordered invalidation and native x86 CDECL balanced; "
@@ -1846,7 +1948,11 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestInstallHostSolidPhase1763") ||
        GetProcAddress(module,"SiNTestConfigureHostSolidProbePhase1763") ||
        GetProcAddress(module,"SiNTestReadHostSolidEventsPhase1763") ||
-       GetProcAddress(module,"SiNTestGetWorldSolidPhase1763"))
+       GetProcAddress(module,"SiNTestGetWorldSolidPhase1763") ||
+       GetProcAddress(module,"SiNTestInstallHostBoundsPhase1764") ||
+       GetProcAddress(module,"SiNTestReadHostBoundsEventsPhase1764") ||
+       GetProcAddress(module,"SiNTestSetHostBoundsRadiusKnownPhase1764") ||
+       GetProcAddress(module,"SiNTestGetWorldBoundsPhase1764"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
