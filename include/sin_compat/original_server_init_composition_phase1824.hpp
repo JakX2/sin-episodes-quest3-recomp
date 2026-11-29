@@ -263,9 +263,34 @@ public:
             return r;
         }
         r.virtualAutoSystemInitialized=true;
-        // The real original still calls two independent
-        // hard-success AL gates at 0x221E7930 and 0x221E7939,
-        // followed by the remaining handler/bootstrap tail.
+        // Phase1829 original-missing-file branch: original 576B
+        // scene.cache and modelsounds.cache Init source returns AL=1
+        // if filesystem Open(name,rb,MOD) returns NULL. Real
+        // present-file parser remains unknown and refuses success.
+        if(d.exerciseOriginalNoCacheFastPathsSyntheticOnly) {
+            r.stage=Stage::SourceDualCacheGates;
+            if(!d.syntheticCacheFileProbe) {
+                r.code=Code::CacheGateHostUnavailable;
+                r.originalBlockedSiteVA=kUnknownBooleanGate1VA;
+                return r;
+            }
+            r.sourceCacheInitialization=
+                cache::TryBothOriginalMissingFileFastPaths(
+                    *d.syntheticCacheFileProbe);
+            if(!r.sourceCacheInitialization.passedBothOriginalMissingFileFastPaths) {
+                r.code=Code::CacheGateRequiresUnimplementedParser;
+                r.originalBlockedSiteVA=
+                    r.sourceCacheInitialization.failedOriginalGameDLLInitCallVA;
+                return r;
+            }
+            // The original NEXT requests VDebugOverlay003 and
+            // runs the late allocator/stats/bootstrap tail. That
+            // original engine behavior is still unimplemented.
+            r.stage=Stage::PostCacheOriginalTail;
+            r.code=Code::UnimplementedPostCacheTail;
+            r.originalBlockedSiteVA=0x221E7942u;
+            return r;
+        }
         r.stage=Stage::TwoMoreRequiredBooleanGates;
         r.code=Code::UnimplementedBooleanGates;
         r.originalBlockedSiteVA=kUnknownBooleanGate1VA;
