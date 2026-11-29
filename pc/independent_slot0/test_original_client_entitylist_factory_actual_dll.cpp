@@ -15,6 +15,9 @@
 #if defined(SIN_PHASE1755_TEST_METADATA)
 #include "native_original_client_world_recvtable_metadata_phase1755.h"
 #endif
+#if defined(SIN_PHASE1756_TEST_RECVPROPS)
+#include "native_original_client_world_recvprops_phase1756.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -198,6 +201,21 @@ bool invoke_two_void(void* owner,void* fn,void* entity,
     }
     return before==after;
 }
+bool invoke_cdecl_three(void* fn,const void* sourceData,
+                        void* entity,void* target) {
+    std::uintptr_t before=0u,after=0u;
+    __asm {
+        mov before,esp
+        push target
+        push entity
+        push sourceData
+        mov eax,fn
+        call eax
+        add esp,12
+        mov after,esp
+    }
+    return before==after;
+}
 bool invoke_two_return(void* owner,void* fn,std::uint32_t first,
                        std::uint32_t second,std::uint32_t expected) {
     std::uintptr_t before=0u,after=0u,result=0u;
@@ -336,7 +354,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0 ||
         std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0 ||
         std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0 ||
-        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0))
+        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0 ||
+        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -436,9 +455,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1756_TEST_RECVPROPS)
+    const bool phase1756Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0;
+#else
+    const bool phase1756Fixture=false;
+#endif
 #if defined(SIN_PHASE1755_TEST_METADATA)
-    const bool phase1755Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0;
+    const bool phase1755Fixture=phase1756Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0);
 #else
     const bool phase1755Fixture=false;
 #endif
@@ -913,7 +939,15 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1755Fixture?
+            std::puts(phase1756Fixture?
+                      "PASS Phase1756 real native PE32 client.dll: nine "
+                      "actual 60B typed RecvProp structures and 20B "
+                      "RecvTable source ABI, original type/offset/stride "
+                      "and eight local CDECL float, vector, int8 proxy "
+                      "callbacks writing original CWorld fields with "
+                      "native stack cleanup; baseclass and engine "
+                      "decoder remain BLOCKED" :
+                      phase1755Fixture?
                       "PASS Phase1755 loaded PE32 client.dll: original "
                       "DT_World 9 x 60-byte RecvProp source metadata, "
                       "baseclass plus eight declared source property names "
@@ -1135,7 +1169,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestSetHostClientClassGatePhase1753") ||
        GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753") ||
        GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754") ||
-       GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755"))
+       GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755") ||
+       GetProcAddress(module,"SiNTestGetNativeWorldRecvPropsPhase1756"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
