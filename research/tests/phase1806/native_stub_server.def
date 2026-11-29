@@ -1,0 +1,3 @@
+LIBRARY "sin_phase1806_stub_server"
+EXPORTS
+    CreateInterface
