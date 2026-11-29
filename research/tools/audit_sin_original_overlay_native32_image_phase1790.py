@@ -70,10 +70,10 @@ SOURCE_FORMAT_CALLS=(
     (0x24127031,0x2416FCF0),
 )
 SOURCE_FORMAT_STRINGS=(
-    (0x24298C48,b"lengthprop%d\\0"),
-    (0x24298C3C,b"_LPT_%s_%d\\0"),
-    (0x24298C24,b"_ST_%s_%d\\0"),
-    (0x242884D0,b"m_AnimOverlay\\0"),
+    (0x24298C48,b"lengthprop%d\0"),
+    (0x24298C3C,b"_LPT_%s_%d\0"),
+    (0x24298C24,b"_ST_%s_%d\0"),
+    (0x242884D0,b"m_AnimOverlay\0"),
 )
 SOURCE_FORMATTED_NAMES=(
     "lengthprop15","_LPT_m_AnimOverlay_15","_ST_m_AnimOverlay_15",
@@ -92,7 +92,7 @@ def verify(source:bytes)->dict:
     for va,size,digest in (SOURCE_FORMATTER,)+SOURCE_FORMAT_WRAPPERS:
         need(hashlib.sha256(pe.at(va,size)).hexdigest()==digest,
              "original formatting method SHA "+hex(va))
-        need(pe.at(va+size,2)==b"\\xcc\\xcc",
+        need(pe.at(va+size,2)==b"\xcc\xcc",
              "original formatting method boundary "+hex(va))
     for site,target in SOURCE_FORMAT_CALLS:
         call=pe.at(site,5)
