@@ -196,7 +196,8 @@ int main() {
     // verify both actual production proxies still provide the
     // exact fake original singleton and unmodified method slots.
     SetEnvironmentVariableA("SIN_PC_INIT_WITNESS","0");
-    for(auto* r:{&client,&server}) {
+    LoadedRole* roles[]={&client,&server};
+    for(auto* r:roles) {
         const auto factory=Export<Factory>(r->proxy,"CreateInterface");
         int status=-1;
         const void* original=factory(r==&client?
