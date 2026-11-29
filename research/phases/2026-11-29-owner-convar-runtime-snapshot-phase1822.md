@@ -92,7 +92,7 @@ Only the following safe metadata is logged:
       "event":"phase1822_convar_runtime_snapshot",
       "status":"read_ok",
       "post_dllmain":true,
-      "pending_head_populated":true,
+      "pending_head_populated":false,
       "pending_entries":0,
       "registration_accessor_present":false,
       "engine_cvar_provider_present":false,
