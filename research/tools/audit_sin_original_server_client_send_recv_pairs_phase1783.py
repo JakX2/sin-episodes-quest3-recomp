@@ -18,6 +18,7 @@ import struct
 import sys
 
 from audit_sin_original_dll_interface_abi import ORIGINALS, PEImage
+from audit_sin_original_engine_recvtable_growth_phase1776 import PE32
 from audit_sin_original_server_class_ids_phase1782 import (
     SERVER_SHA, source_registration_records,
 )
@@ -179,7 +180,10 @@ def verify(client:bytes,server:bytes,
          hashlib.sha256(server).hexdigest()==SERVER_SHA,
          "original client/server whole PE32 checksums mismatch")
     sp,cp=PEImage(server),PEImage(client)
-    source_server=source_registration_records(server,sp)
+    # Phase1782's original server CRT source enumerator expects the
+    # read-only PE32 section adapter; use the separate 5-field PEImage
+    # for SendTable and client RecvTable constructor scans.
+    source_server=source_registration_records(server,PE32(server))
     source_client=registration_records(cp)
     need(len(source_server)==SERVER_STATIC_CLASSES and
          len(source_client)==CLIENT_STATIC_CLASSES,
