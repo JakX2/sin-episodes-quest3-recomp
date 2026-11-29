@@ -25,10 +25,10 @@ namespace exponent=original_math_exponent_table_phase1816;
 inline constexpr std::uint32_t kOriginalGammaFunctionVA=0x2226CDA0u;
 inline constexpr std::size_t kOriginalGammaFunctionBytes=833u;
 inline constexpr std::uint32_t kOriginalPowEntryVA=0x223A7A60u;
-inline constexpr std::size_t kOriginalPowCallsiteCount=6u;
-inline constexpr std::uint32_t kOriginalPowCallsites[6u]={
+inline constexpr std::size_t kOriginalPowCallsiteCount=7u;
+inline constexpr std::uint32_t kOriginalPowCallsites[7u]={
     0x2226CE3Eu,0x2226CEFEu,0x2226CF72u,
-    0x2226CF88u,0x2226CF9Eu,0x2226CFDEu
+    0x2226CF88u,0x2226CF9Eu,0x2226CFDEu,0x2226D06Eu
 };
 inline constexpr double kSourceNorm1023=0.0009775171065493646;
 inline constexpr double kSourceNorm1024=0.0009765625;
