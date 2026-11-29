@@ -15,3 +15,14 @@ else()
 endif()
 add_test(NAME sin_original_engine_usermessage_phase1801
   COMMAND sin_original_engine_usermessage_phase1801_test)
+
+add_executable(sin_original_engine_dd_bridge_phase1801_test
+  "${SIN_ROOT}/tests/test_original_engine_usermessage_dd_bridge_phase1801.cpp")
+target_include_directories(sin_original_engine_dd_bridge_phase1801_test PRIVATE "${SIN_ROOT}/include")
+if(MSVC)
+  target_compile_options(sin_original_engine_dd_bridge_phase1801_test PRIVATE /W4 /WX /EHsc)
+else()
+  target_compile_options(sin_original_engine_dd_bridge_phase1801_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME sin_original_engine_dd_bridge_phase1801
+  COMMAND sin_original_engine_dd_bridge_phase1801_test)
