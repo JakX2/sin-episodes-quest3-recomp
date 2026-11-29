@@ -1,0 +1,51 @@
+name: SiN Phase1830 original 875B server Init final TRUE exits and stats vtable
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-final-tail-phase1830.yml'
+      - 'include/sin_compat/original_server_init_final_tail_phase1830.hpp'
+      - 'tests/test_original_server_init_final_tail_phase1830.cpp'
+      - 'research/tools/audit_sin_original_server_init_final_tail_phase1830.py'
+      - 'research/tests/phase1830/**'
+      - 'research/phases/2026-11-29-original-server-init-final-tail-phase1830.md'
+      - 'include/sin_compat/original_server_init_composition_phase1824.hpp'
+      - 'tests/test_original_server_init_composition_phase1824.cpp'
+  workflow_dispatch:
+jobs:
+  linux-original-free-server-final-tail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit unchanged original 875B GameDLL Init end branches, optional overlay, malloc, stats slot1 and both AL1 returns
+        run: python3 research/tools/audit_sin_original_server_init_final_tail_phase1830.py --self-test
+      - name: Inherited two 576B original cache BOOL gate audits
+        run: python3 research/tools/audit_sin_original_server_dual_cache_gates_phase1829.py --self-test
+      - name: GCC original source optional debug overlay and allocation-null TRUE exit, no commercial DLL
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_init_final_tail_phase1830.cpp -o /tmp/sin-phase1830-gcc
+          /tmp/sin-phase1830-gcc
+      - name: Clang ASan UBSan 512 source two TRUE exits and 8 fault paths
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_init_final_tail_phase1830.cpp -o /tmp/sin-phase1830-san
+          /tmp/sin-phase1830-san
+      - name: Ninja standalone CMake original end-of-Init both return TRUE source branches
+        run: |
+          cmake -S research/tests/phase1830 -B /tmp/sin-phase1830 -G Ninja
+          cmake --build /tmp/sin-phase1830 --parallel
+          ctest --test-dir /tmp/sin-phase1830 --output-on-failure
+  windows-native-win32-all-three-bool-and-final-al1:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 875B GameDLL source final tail
+        run: cmake -S research/tests/phase1830 -B build-phase1830 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 final original factory/allocator/stats tail
+        run: cmake --build build-phase1830 --config Release --parallel
+      - name: Test native original AL1 0x221E7978 and 0x221E7997 both routes
+        run: ctest --test-dir build-phase1830 -C Release --output-on-failure
+      - name: Configure inherited x86 joined server Init with all three source BOOL gates and final selected source AL1 exits
+        run: cmake -S research/tests/phase1824 -B build-phase1824-phase1830 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original joined server code Phase658 through Phase1830 without any original game runtime
+        run: cmake --build build-phase1824-phase1830 --config Release --parallel
+      - name: Execute x86 original source-order system integration through final TRUE exits (but no playable retail claims)
+        run: ctest --test-dir build-phase1824-phase1830 -C Release --output-on-failure
