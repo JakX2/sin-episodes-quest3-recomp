@@ -7,6 +7,7 @@
 // original executable callbacks or live VClient011.slot5 publication.
 #include "sin_compat/original_client_class_catalog.hpp"
 #include "sin_compat/original_client_native32_recvtable_image.hpp"
+#include "sin_compat/original_client_static_table_names_phase1791.hpp"
 #include "sin_compat/original_engine_client_class_ids_phase1781.hpp"
 #include <array>
 #include <cstddef>
@@ -20,6 +21,7 @@ namespace sin_compat::original_client_classinfo_native32_phase1792 {
 namespace ids=original_engine_client_class_ids_phase1781;
 namespace client=original_client_class_catalog;
 namespace native=original_client_native32_recvtable_image;
+namespace sourceNames=original_client_static_table_names_phase1791;
 inline constexpr std::size_t kSourceClientClasses=191u;
 inline constexpr std::size_t kAuthenticatedServerClasses=164u;
 inline constexpr std::size_t kClientOnlyClasses=27u;
@@ -74,6 +76,11 @@ inline bool TryAudit(const OwnedNativeImage& owned,
             const auto node=owned.arena.Read32(record+0u);
             if(node!=owned.classNodes[owned.serverToClientOrdinal[i]] ||
                owned.arena.Read32(node+ids::kSourceClientClassIdOffset)!=i ||
+               owned.arena.Read32(record+12u)!=0u || // inert host policy
+               !ids::EqualAsciiFolded(
+                   owned.arena.ReadString(owned.arena.Read32(
+                       node+ids::kSourceClientClassNameOffset)),
+                   server[i].networkName) ||
                !ids::EqualAsciiFolded(
                    owned.arena.ReadString(owned.arena.Read32(record+4u)),
                    server[i].networkName) ||
@@ -105,14 +112,19 @@ inline bool TryBuild(const native::Image& sourceImage,
                      OwnedNativeImage& output) {
     if(!sourceCatalog.IsLoaded() ||
        sourceCatalog.Size()!=kSourceClientClasses ||
-       server.size()!=kAuthenticatedServerClasses)return false;
+       server.size()!=kAuthenticatedServerClasses ||
+       sourceImage.classHeadToken!=sourceImage.classNodeTokens[0u])
+        return false;
     try {
         std::vector<ids::HostClientClass> clients;
         clients.reserve(kSourceClientClasses);
         std::size_t ordinal=0u;
         for(const auto* cls=sourceCatalog.Head();cls;cls=cls->next,++ordinal) {
             if(ordinal>=kSourceClientClasses ||
-               sourceImage.classNodeTokens[ordinal]==0u)return false;
+               sourceImage.classNodeTokens[ordinal]==0u ||
+               cls->originalRecvTableVA!=
+                   sourceNames::kOriginalTables[ordinal].originalTableVA)
+                return false;
             const auto old=sourceImage.classNodeTokens[ordinal];
             if(sourceImage.arena.Read32(old+0u)!=0u ||
                sourceImage.arena.Read32(old+4u)!=0u ||
