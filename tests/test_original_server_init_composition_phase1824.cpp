@@ -111,11 +111,14 @@ struct AutoHost final:systems::IHost {
         {systems::kPendingHeadVA,0u},
         {systems::kCountVA,1u},
         {systems::kArrayVA,0x50010000u},
-        {systems::kCapacityVA,1u},
+        {systems::kCapacityVA,7u},
         {0x50010000u,0x50020000u}
     };
     std::uint8_t initialized=0u;
     std::size_t virtualCalls=0u;
+    std::size_t insertCalls=0u;
+    std::size_t failInsertAt=static_cast<std::size_t>(-1);
+    bool enableSyntheticInsertion=false;
     bool virtualSuccess=true;
     bool read_u8(std::uint32_t va,std::uint8_t& value) override {
         if(va!=systems::kInitFlagVA)return false;
@@ -137,16 +140,24 @@ struct AutoHost final:systems::IHost {
                                 std::uint32_t) override {
         assert(false);return false;
     }
-    bool insert_original_221f54f0(std::uint32_t,
-        std::uint32_t,std::uint32_t) override {
-        assert(false);return false;
+    bool insert_original_221f54f0(std::uint32_t owner,
+        std::uint32_t index,std::uint32_t object) override {
+        if(!enableSyntheticInsertion)return false;
+        assert(owner==systems::kArrayVA);
+        const auto call=insertCalls++;
+        if(call==failInsertAt)return false;
+        assert(index==words[systems::kCountVA] && index<7u);
+        const auto base=words[systems::kArrayVA];
+        words[base+index*4u]=object;
+        words[systems::kCountVA]=index+1u;
+        return true;
     }
     bool warn_duplicate_original(std::uint32_t) override {
         assert(false);return false;
     }
     bool virtual_init_slot_zero(std::uint32_t object,
                                 bool& al) override {
-        assert(object==0x50020000u);
+        assert(object==0x50020000u || enableSyntheticInsertion);
         ++virtualCalls;al=virtualSuccess;
         return true;
     }
@@ -295,6 +306,65 @@ int main() {
                f.autoGame.virtualCalls==1u &&
                f.autoGame.initialized==1u &&
                r.virtualAutoSystemInitialized);
+    }
+    // Phase1825: reconstruct the SIX original shared 23-byte
+    // array-append wrapper calls from the 17-call original gap.
+    // All six object-producing functions remain synthetic-token
+    // inputs, and the five earlier dictionary registrations are
+    // STILL omitted. The model STILL refuses full native Init.
+    {
+        Fixture f{};
+        f.autoGame.enableSyntheticInsertion=true;
+        auto d=f.Dependencies(true);
+        d.exerciseSixSourceArrayAppendsSyntheticOnly=true;
+        d.syntheticSixFactoryReturns={{
+            0x70000000u,0x70000100u,0x70000200u,
+            0x70000300u,0x70000400u,0x70000500u
+        }};
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::UnimplementedBooleanGates &&
+               r.stage==compose::Stage::TwoMoreRequiredBooleanGates &&
+               r.gapsBypassedOnlyInSyntheticTest &&
+               r.sixSourceArrayAppends.code==
+                    compose::append::Code::Completed &&
+               r.sixSourceArrayAppends.sourceAppendsCompleted==6u &&
+               r.sixSourceArrayAppends.originalCallerStackDwordsPendingCleanup==0u);
+        assert(f.autoGame.insertCalls==6u &&
+               f.autoGame.words[systems::kCountVA]==7u &&
+               f.autoGame.virtualCalls==7u &&
+               r.autoSystems.virtual_init_calls==7u &&
+               f.autoGame.initialized==1u);
+        for(std::uint32_t i=0u;i<6u;++i)
+            assert(f.autoGame.words[0x50010000u+4u*(i+1u)]==
+                   d.syntheticSixFactoryReturns[i]);
+        assert(r.gameEventCalls==2u &&
+               f.log[5u]=="event:resource/ModEvents.res");
+    }
+    // Host-only rejection of original 23B wrapper insertion #4
+    // blocks second event and AutoGameSystem, with precise source
+    // original callsite and three already committed appends.
+    {
+        Fixture f{};
+        f.autoGame.enableSyntheticInsertion=true;
+        f.autoGame.failInsertAt=3u;
+        auto d=f.Dependencies(true);
+        d.exerciseSixSourceArrayAppendsSyntheticOnly=true;
+        d.syntheticSixFactoryReturns={{
+            0x71000000u,0x71000100u,0x71000200u,
+            0x71000300u,0x71000400u,0x71000500u
+        }};
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::SourceSixArrayAppendsFailed &&
+               r.stage==compose::Stage::SourceSixArrayAppends &&
+               r.sixSourceArrayAppends.sourceAppendsCompleted==3u &&
+               r.originalBlockedSiteVA==
+                   compose::append::kSourceAppendCallsites[3u] &&
+               f.autoGame.insertCalls==4u &&
+               f.autoGame.words[systems::kCountVA]==4u &&
+               r.gameEventCalls==1u &&
+               f.autoGame.virtualCalls==0u);
     }
     // Original required interface version missing means no CPU
     // dispatch, math output, ConVar calls or game-event loads.
