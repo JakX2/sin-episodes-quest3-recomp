@@ -3612,6 +3612,18 @@ target_include_directories(sin_original_engine_class_collector_phase1773_test
 add_test(NAME independent_client_class_engine_collector_phase1773_native
   COMMAND sin_original_engine_class_collector_phase1773_test)
 
+# Phase1774: independently SHA-pinned original engine 102-byte RecvTable
+# list insertion, with host-owned 8-byte nodes and 16-bit source indices.
+# Never connect to the retail engine allocator or network tables.
+add_executable(sin_original_engine_recvtable_registry_phase1774_test
+  ../../tests/test_original_engine_recvtable_registry_phase1774.cpp)
+target_compile_features(sin_original_engine_recvtable_registry_phase1774_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_engine_recvtable_registry_phase1774_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_class_engine_recvtable_registry_phase1774_native
+  COMMAND sin_original_engine_recvtable_registry_phase1774_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
