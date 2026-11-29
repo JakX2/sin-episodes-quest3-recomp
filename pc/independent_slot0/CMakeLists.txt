@@ -3805,6 +3805,19 @@ target_include_directories(sin_original_client_overlay_shared_allocator_phase178
 add_test(NAME independent_client_overlay_shared_allocator_phase1789_native
   COMMAND sin_original_client_overlay_shared_allocator_phase1789_test)
 
+# Phase1790: materialize original 16+1 60-byte RecvProps and two
+# 20-byte specialized RecvTables directly in the existing host PE32 arena.
+# Original parent now has a host-owned child; retail slot5 is STILL OFF.
+add_executable(sin_original_client_overlay_native32_image_phase1790_test
+  ../../tests/test_original_client_overlay_native32_image_phase1790.cpp)
+target_compile_features(sin_original_client_overlay_native32_image_phase1790_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_overlay_native32_image_phase1790_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_overlay_native32_image_phase1790_native
+  COMMAND sin_original_client_overlay_native32_image_phase1790_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
