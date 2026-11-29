@@ -227,11 +227,32 @@ static_assert(sizeof(FakeConvarNode)==16u);
 static_assert(sizeof(FakeEngineConvar)==16u);
 static_assert(sizeof(FakeDictionary)==8u);
 
+struct FakeCacheProbe final:compose::cache::IHost {
+    bool scenePresent=false;
+    bool soundsPresent=false;
+    std::size_t opens=0u;
+    bool ProbeOriginalFileOpen(
+        const char* name,const char* mode,const char* pathId,
+        bool& present) noexcept override {
+        assert(std::strcmp(mode,"rb")==0 &&
+               std::strcmp(pathId,"MOD")==0);
+        ++opens;
+        if(std::strcmp(name,"scene.cache")==0)present=scenePresent;
+        else if(std::strcmp(name,"modelsounds.cache")==0)present=soundsPresent;
+        else return false;
+        return true;
+    }
+    bool OriginalOptionalVersionCallback(
+        std::uint32_t,std::uint32_t& result) noexcept override {
+        result=0u;return true;
+    }
+};
 struct Fixture final {
     InterfaceHost engine{};
     MathHost math{};
     ContextHost context{};
     AutoHost autoGame{};
+    FakeCacheProbe cacheProbe{};
     std::vector<std::string> log{};
     std::vector<std::uint32_t> dictionaryObjects{};
     FakeDictionary dictionary{dictionaryObjects};
@@ -440,6 +461,67 @@ int main() {
                r.gameEventCalls==1u &&
                f.dictionaryObjects.empty() &&
                f.autoGame.insertCalls==0u);
+    }
+    // Phase1829: both REAL original cache BOOL functions return AL1
+    // on their source missing-file branch. This is purely
+    // synthetic test-only after the still-unmodeled earlier gap.
+    // The full GameDLL Init must then stop at original later
+    // VDebugOverlay/factory/allocator tail, NOT return true.
+    {
+        Fixture f{};
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=&f.cacheProbe;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::UnimplementedPostCacheTail &&
+               r.stage==compose::Stage::PostCacheOriginalTail &&
+               r.originalBlockedSiteVA==0x221E7942u &&
+               r.sourceCacheInitialization.passedBothOriginalMissingFileFastPaths &&
+               r.sourceCacheInitialization.sourceBooleanGatesReturnedTrue==2u &&
+               r.sourceCacheInitialization.scene.state.needsRebuild &&
+               r.sourceCacheInitialization.modelSounds.state.needsRebuild &&
+               f.cacheProbe.opens==2u &&
+               r.autoSystems.code==systems::Code::Completed);
+    }
+    // An EXISTING real cache would require the original 576B
+    // reader's header/record parser. This model never fakes
+    // parsed-cache success or allows the late Init tail.
+    {
+        Fixture f{};f.cacheProbe.scenePresent=true;
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=&f.cacheProbe;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::CacheGateRequiresUnimplementedParser &&
+               r.originalBlockedSiteVA==0x221E7930u &&
+               r.sourceCacheInitialization.sourceBooleanGatesReturnedTrue==0u &&
+               f.cacheProbe.opens==1u);
+    }
+    {
+        Fixture f{};f.cacheProbe.soundsPresent=true;
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=&f.cacheProbe;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::CacheGateRequiresUnimplementedParser &&
+               r.originalBlockedSiteVA==0x221E7939u &&
+               r.sourceCacheInitialization.sourceBooleanGatesReturnedTrue==1u &&
+               f.cacheProbe.opens==2u);
+    }
+    // Missing synthetic filesystem provider is an explicit host
+    // dependency rejection, not an original Init success.
+    {
+        Fixture f{};
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=nullptr;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::CacheGateHostUnavailable &&
+               r.originalBlockedSiteVA==0x221E7930u);
     }
     // Original required interface version missing means no CPU
     // dispatch, math output, ConVar calls or game-event loads.

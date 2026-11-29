@@ -23,6 +23,7 @@
 #include "sin_compat/original_server_autogamesystem_phase660.hpp"
 #include "sin_compat/original_server_array_append_phase1825.hpp"
 #include "sin_compat/original_server_static_getters_phase1826.hpp"
+#include "sin_compat/original_server_dual_cache_gates_phase1829.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,6 +38,7 @@ namespace events=original_server_events_svcheats_phase1820;
 namespace systems=original_server_autogamesystem_phase660;
 namespace append=original_server_array_append_phase1825;
 namespace static_getters=original_server_static_getters_phase1826;
+namespace cache=original_server_dual_cache_gates_phase1829;
 
 // COMPLETE original source 875-byte ServerGameDLL003::Init:
 //   VA 0x221E7640, returns x86 RET 0x10.
@@ -67,7 +69,9 @@ enum class Code : std::uint8_t {
     MissingRequiredCheats, UnimplementedRegistrationGap,
     SourceSixArrayAppendsFailed, StaticObjectRegistrationFailed,
     AutoGameSystemsFailed,
-    UnimplementedBooleanGates
+    UnimplementedBooleanGates,
+    CacheGateHostUnavailable, CacheGateRequiresUnimplementedParser,
+    UnimplementedPostCacheTail
 };
 enum class Stage : std::uint8_t {
     None, RequiredInterfacesAndSoundEmitter,
@@ -75,7 +79,8 @@ enum class Stage : std::uint8_t {
     ThreeFactoryContextGlobals, FirstGameEvent,
     ConvarRegisterAndDeveloper, RequiredSvCheats,
     RegistrationObjectsUnimplemented, SourceSixArrayAppends,
-    StaticObjectRegistrations, SecondGameEvent, AutoGameSystems, TwoMoreRequiredBooleanGates
+    StaticObjectRegistrations, SecondGameEvent, AutoGameSystems, TwoMoreRequiredBooleanGates,
+    SourceDualCacheGates, PostCacheOriginalTail
 };
 struct Dependencies final {
     interface_prefix::IHost& engineHost;
@@ -111,6 +116,8 @@ struct Dependencies final {
     bool exerciseStaticGetterRegistrationSyntheticOnly=false;
     bool syntheticStaticObjectsConstructed=false;
     void* syntheticDictionaryProvider=nullptr;
+    bool exerciseOriginalNoCacheFastPathsSyntheticOnly=false;
+    cache::IHost* syntheticCacheFileProbe=nullptr;
 };
 struct Result final {
     Code code=Code::InvalidSyntheticInput;
@@ -124,6 +131,7 @@ struct Result final {
     systems::Result autoSystems{};
     append::Result sixSourceArrayAppends{};
     static_getters::Result staticObjectRegistrations{};
+    cache::DualResult sourceCacheInitialization{};
     std::uint32_t originalBlockedSiteVA=0u;
     std::size_t gameEventCalls=0u;
     bool gameEventFirstReturned=false;
@@ -255,9 +263,34 @@ public:
             return r;
         }
         r.virtualAutoSystemInitialized=true;
-        // The real original still calls two independent
-        // hard-success AL gates at 0x221E7930 and 0x221E7939,
-        // followed by the remaining handler/bootstrap tail.
+        // Phase1829 original-missing-file branch: original 576B
+        // scene.cache and modelsounds.cache Init source returns AL=1
+        // if filesystem Open(name,rb,MOD) returns NULL. Real
+        // present-file parser remains unknown and refuses success.
+        if(d.exerciseOriginalNoCacheFastPathsSyntheticOnly) {
+            r.stage=Stage::SourceDualCacheGates;
+            if(!d.syntheticCacheFileProbe) {
+                r.code=Code::CacheGateHostUnavailable;
+                r.originalBlockedSiteVA=kUnknownBooleanGate1VA;
+                return r;
+            }
+            r.sourceCacheInitialization=
+                cache::TryBothOriginalMissingFileFastPaths(
+                    *d.syntheticCacheFileProbe);
+            if(!r.sourceCacheInitialization.passedBothOriginalMissingFileFastPaths) {
+                r.code=Code::CacheGateRequiresUnimplementedParser;
+                r.originalBlockedSiteVA=
+                    r.sourceCacheInitialization.failedOriginalGameDLLInitCallVA;
+                return r;
+            }
+            // The original NEXT requests VDebugOverlay003 and
+            // runs the late allocator/stats/bootstrap tail. That
+            // original engine behavior is still unimplemented.
+            r.stage=Stage::PostCacheOriginalTail;
+            r.code=Code::UnimplementedPostCacheTail;
+            r.originalBlockedSiteVA=0x221E7942u;
+            return r;
+        }
         r.stage=Stage::TwoMoreRequiredBooleanGates;
         r.code=Code::UnimplementedBooleanGates;
         r.originalBlockedSiteVA=kUnknownBooleanGate1VA;
