@@ -1,0 +1,41 @@
+name: SiN Phase1773 client class source cross-audit and engine RecvTable traversal
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-class-consistency-phase1773.yml'
+      - 'include/sin_compat/original_engine_class_collector_phase1773.hpp'
+      - 'tests/test_original_engine_class_collector_phase1773.cpp'
+      - 'research/tools/audit_sin_original_client_class_consistency_phase1773.py'
+      - 'research/tools/audit_sin_original_client_191_registrars_phase1772.py'
+      - 'research/tools/audit_sin_original_client_class_registry.py'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'research/phases/2026-11-29-original-class-engine-collector-phase1773.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-check 191 metadata entries and invented SHA-guarded audit mutations
+        run: python3 research/tools/audit_sin_original_client_class_consistency_phase1773.py --self-test
+      - name: GCC and Clang host-only engine class table traversal
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_class_collector_phase1773.cpp -o /tmp/sin-phase1773-gcc
+          /tmp/sin-phase1773-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_class_collector_phase1773.cpp -o /tmp/sin-phase1773-clang
+          /tmp/sin-phase1773-clang
+      - name: GCC ASan UBSan malformed list and recursion refusals
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_class_collector_phase1773.cpp -o /tmp/sin-phase1773-san
+          /tmp/sin-phase1773-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1773 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source-only class table collector and inherited registrars
+        run: cmake --build build-phase1773 --config Release --target sin_original_engine_class_collector_phase1773_test sin_original_client_class_191_registrars_phase1772_test --parallel
+      - name: Run engine collector and inherited 191-class registration models
+        run: ctest --test-dir build-phase1773 -C Release --output-on-failure -R "^independent_client_class_(engine_collector_phase1773|191_registrars_phase1772)_native$"
