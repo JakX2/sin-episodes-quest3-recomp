@@ -131,7 +131,7 @@ def audit(data):
         if p.read(x["missingReturn"],16)!=bytes.fromhex(
             "c6463c015f5db0015e81c430020000c3"):
             raise ValueError("native original missing-cache success exit changed")
-        if p.read(x["emptyReturn"]+14,2)!=bytes.fromhex("32c0"):
+        if p.read(x["emptyReturn"]+15,2)!=bytes.fromhex("32c0"):
             raise ValueError("original invalid repository name false return changed")
     return {
         "whole_original_PE32":True,
