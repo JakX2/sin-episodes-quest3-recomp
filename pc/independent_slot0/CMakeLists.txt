@@ -3589,6 +3589,18 @@ target_include_directories(sin_original_client_class_head_phase1771_test
 add_test(NAME independent_client_class_head_phase1771_native
   COMMAND sin_original_client_class_head_phase1771_test)
 
+# Phase1772: all source 191 21B/61B direct client class registrars,
+# in the original CRT startup array's relative order. Inert source labels.
+# Test-only, NO VClient011.slot5 retail engine callback publication.
+add_executable(sin_original_client_class_191_registrars_phase1772_test
+  ../../tests/test_original_client_class_191_registrars_phase1772.cpp)
+target_compile_features(sin_original_client_class_191_registrars_phase1772_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_class_191_registrars_phase1772_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_class_191_registrars_phase1772_native
+  COMMAND sin_original_client_class_191_registrars_phase1772_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
