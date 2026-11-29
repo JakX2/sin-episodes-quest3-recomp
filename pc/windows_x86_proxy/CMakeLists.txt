@@ -5,6 +5,15 @@ project(sin_pc_win32_factory_proxy LANGUAGES C CXX)
 # by the C++ compiler itself; DEF aliases for C targets truncate at '@'.
 set_source_files_properties(tests/fake_original.c PROPERTIES LANGUAGE CXX)
 
+# Phase1828: MSVC C does not accept __thiscall typed function pointers.
+# Compile only this bridge + its ABI regression in C++ mode for exact
+# native 2006 thiscall/fastcall; the header exports C linkage.
+# The existing factory_proxy.c production interface remains C.
+set_source_files_properties(
+  src/init_witness_phase1828.c
+  tests/test_native_init_witness_phase1828.c
+  PROPERTIES LANGUAGE CXX)
+
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "This smoke target requires a Windows x86 (Win32/PE32) compiler, not x64 or Android.")
 endif()
