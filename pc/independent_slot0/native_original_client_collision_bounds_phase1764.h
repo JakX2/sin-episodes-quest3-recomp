@@ -1,8 +1,9 @@
 #pragma once
 // Phase1764: original two final DT_CollisionProperty Vec3 receive leaves,
 // separately compiled host-only MSVC PE32 fixture, no real engine callbacks.
-// Original getters are source-proven constant LEA, but source IAT sqrt bit
-// exactness is not; the host explicitly approves a finite candidate radius.
+// Original getters are source-proven constant LEA, and original sqrt
+// initial target is x87 FSQRT. Runtime pointer/fp-control are not bound;
+// the test host explicitly approves a finite candidate radius.
 #include "sin_compat/original_client_collision_bounds_phase1764.hpp"
 #include "native_original_client_collision_solid_phase1763.h"
 #include "native_original_client_world_recvprops_phase1756.h"

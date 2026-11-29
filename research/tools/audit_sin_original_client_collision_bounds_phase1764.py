@@ -24,6 +24,7 @@ SOURCE=(
  (0x24119780,4,"840cd7c1c41b518c1fe191951395dcac56c16a63d65f97ad855355ba794b2ca7","vtable mins getter this+8"),
  (0x24119790,4,"dd9fb9b70598fa70d2f544d70e0faf8ff028fc6b8fcb88f35c9d2eaf38d86e7d","vtable maxs getter this+0x14"),
  (0x24119750,1,hashlib.sha256(b'\xc3').hexdigest(),"vtable change notification NOOP ret"),
+ (0x24167BA0,7,"6a9288ec74ac316568f99c1082f7fe146f57cf2af3a34ba4c989052209a3d807","initial x87 FLD FSQRT RET sqrt target"),
  (0x2411B360,288,"392f0aefedb8e439a24cb46a712a03e81a35318249be98a574cc2ee497eb7785","DT_CollisionProperty 8 fields"),
 )
 CALLS=(
@@ -67,6 +68,9 @@ def verify_original(data:bytes)->None:
        "original CCollisionProperty vtable slot drift: "+hex(slot))
  need(rdata_word(data,0x242DE348)==0x3F000000,
       "original collision diagonal radius scale !=0.5")
+ need(rdata_word(data,0x242FC48C)==0x24167BA0 and
+      pe.read(0x24167BA0,7)==bytes.fromhex('d9442404d9fac3'),
+      "original sqrt IAT initial target or FLD/FSQRT/RET changed")
  mn=pe.read(0x2411B320,30)
  mx=pe.read(0x2411B340,30)
  need(bytes.fromhex('ff5008') in mn and bytes.fromhex('ff5204') in mx,
@@ -82,9 +86,10 @@ def verify_original(data:bytes)->None:
  print("PASS Phase1764 original CCollisionProperty vtable slot+04/+08 getter "
        "this+0x08/0x14 and +0x48 no-op; SHA 2x30B wrappers, 175B helper, "
        "91B comparators, 2x83B Vec setters; 7 E8 targets; 0.5 scale and "
-       "0x2C radius output; engine sqrt/invalidation not callable")
+       "0x2C radius output; source x87 7B sqrt target proven; engine "
+       "invalidation and runtime sqrt pointer not callable")
 def self_test()->None:
- need(len(SOURCE)==11 and len(CALLS)==7,"source pinned counts drift")
+ need(len(SOURCE)==12 and len(CALLS)==7,"source pinned counts drift")
  for _,n,sha,label in SOURCE:
   need(len(sha)==64 and not sha_ok(b'\xCC'*n,n,sha),
        "synthetic SHA mutation incorrectly accepted: "+label)

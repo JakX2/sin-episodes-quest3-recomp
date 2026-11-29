@@ -1,8 +1,9 @@
 #pragma once
 // Phase1764 source-authenticated min/max collision receive geometry.
 // Native callbacks are only present in a separately built Win32 TEST DLL.
-// Source 2006 PE32 CCollisionProperty getters are trivial this+0x8/0x14,
-// but the original imported sqrt and partition services aren't callable.
+// Source 2006 PE32 CCollisionProperty getters are trivial this+0x8/0x14.
+// The original sqrt dispatch pointer's INITIAL target is a 7-byte x87
+// FLD/FSQRT/RET, but runtime replacement and x87 context are not bound.
 // Require explicit host-only radius resolver; game-facing RecvTable NULL.
 #include "sin_compat/original_client_collision_change_phase1761.hpp"
 #include <cstddef>
@@ -19,7 +20,8 @@ inline constexpr std::uint32_t kGetMinsVA=0x24119780u;
 inline constexpr std::uint32_t kGetMaxsVA=0x24119790u;
 inline constexpr std::uint32_t kChangeNoopVA=0x24119750u;
 inline constexpr std::uint32_t kRadiusSourceScaleVA=0x242DE348u;
-inline constexpr std::uint32_t kOriginalSqrtImportPtrVA=0x242FC48Cu;
+inline constexpr std::uint32_t kOriginalSqrtDispatchPtrVA=0x242FC48Cu;
+inline constexpr std::uint32_t kOriginalSqrtInitialTargetVA=0x24167BA0u;
 inline constexpr std::uint32_t kMinsOffset=0x08u;
 inline constexpr std::uint32_t kMaxsOffset=0x14u;
 inline constexpr std::uint32_t kRadiusOffset=0x2Cu;
@@ -63,9 +65,10 @@ inline Result ApplyPair(Host& h,const std::uint32_t (&newMin)[3],
     const bool minChanged=!SameVector(oldMin,newMin);
     const bool maxChanged=!SameVector(oldMax,newMax);
     if(!minChanged && !maxChanged)return Result::Unchanged;
-    // The true 0x242FC48C runtime sqrt pointer is not bound to any host
-    // service. The source formula uses a half-diagonal (float 0.5 from
-    // 0x242DE348), but bit-level runtime rounding is unproven. Refuse
+    // The initial target of 0x242FC48C is the authenticated 7-byte
+    // x87 FLD/FSQRT/RET at 0x24167BA0. Do not execute it via a
+    // foreign game pointer: host runtime target/fp-control context may
+    // differ. The source half-diagonal factor is 0.5 from 0x242DE348. Refuse
     // unknown radius requests BEFORE any partially committed writes.
     std::uint32_t radiusBits=0u;
     if(!h.radiusResolver(h.radiusCookie,newMin,newMax,&radiusBits))
