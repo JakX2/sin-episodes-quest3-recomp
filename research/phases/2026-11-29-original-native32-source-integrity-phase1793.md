@@ -143,6 +143,36 @@ The branch C++ and Windows GitHub CI must be observed passing before
 the runtime-validator result can be claimed green. Mergeability alone
 is not CI success.
 
+## Original 2006 PE32 static and dynamic RecvTable constructor proof
+
+Original client.dll has TWO source functions creating the same 20B
+RecvTable native header. This phase directly verified both against
+the unchanged, owner-private PE32 original:
+
+| Source call boundary | Bytes | Full SHA-256 |
+| --- | ---: | --- |
+| 0x24126A30, static table constructor | 34 | 6f9e7546053378e2146df443c8244c8250fa214ff339c5404fefd8c291a05555 |
+| 0x24126D50, dynamic table constructor | 36 | c6ebab665525b706f20c7c67603ec975f835084052ad0e3a0883029f54305697 |
+
+Both constructors set native +0 to the RecvProp array, +4 to property
+count, +8 to zero, +12 to the original network-table name pointer and
+the flags at +16 and +17 to zero. The full 621-byte overlay builder
+calls the dynamic constructor exactly at 0x24127307 and 0x241273F1.
+
+New read-only private original auditor:
+research/tools/audit_sin_original_overlay_native_ctors_phase1793.py.
+It authenticates original complete client.dll SHA, the complete
+constructor/function region SHA digests, twelve precise field-write
+instruction sites, and the two exact original relative CALL targets.
+The matching original-file evidence PASSED locally against the
+owner-provided unchanged client.dll. Public CI runs only the
+fabricated-data self-test, so proprietary PE32 bytes do not enter
+the repository or action logs.
+
+The native dynamic table destructor and heap ownership remain
+unproven; both constructors setting the same fields does not
+establish that their allocations can be freed using the same path.
+
 ## Limitations and future work
 
 The 227-table image still exists only as **host-owned 32-bit arena
