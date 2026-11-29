@@ -1,0 +1,295 @@
+#pragma once
+// Phase1790: materialize the SHA-attested 621B original AnimOverlay graph
+// as OWNED 32-bit ARENA TOKENS, extending the existing Phase1700 host arena.
+// This is NOT a native Win32 RecvTable, an executable callback image, or
+// permission to answer VClient011.slot5. The original source builder uses
+// ONE 28B helper referenced by 16 outer RecvProps and a separate length
+// RecvProp: 17 NON-OWNING references, NOT 17 allocations.
+// Original callback VAs are NEVER written into the host arena. Synthetic
+// dynamic table names are explicitly not original 2006 string identities.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <functional>
+#include <limits>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace sin_compat::original_client_overlay_native32_image_phase1790 {
+inline constexpr std::size_t kLayers=15u;
+inline constexpr std::size_t kOuterProps=16u;
+inline constexpr std::size_t kAuxAliases=kOuterProps+1u;
+inline constexpr std::uint32_t kRecvPropBytes=60u;
+inline constexpr std::uint32_t kRecvTableBytes=20u;
+inline constexpr std::uint32_t kAuxContextBytes=28u;
+inline constexpr std::uint32_t kOverlayMemberOffset=0x7A4u;
+inline constexpr std::uint32_t kElementStride=32u;
+inline constexpr std::uint32_t kType5=5u;
+inline constexpr std::uint32_t kNativePropName=0u;
+inline constexpr std::uint32_t kNativePropType=4u;
+inline constexpr std::uint32_t kNativePropHelper=20u;
+inline constexpr std::uint32_t kNativePropVarCallback=32u;
+inline constexpr std::uint32_t kNativePropTableCallback=36u;
+inline constexpr std::uint32_t kNativePropChild=40u;
+inline constexpr std::uint32_t kNativePropMember=44u;
+inline constexpr std::uint32_t kNativePropIndex=48u;
+inline constexpr std::uint32_t kNativeTableProps=0u;
+inline constexpr std::uint32_t kNativeTableCount=4u;
+inline constexpr std::uint32_t kNativeTableName=12u;
+inline constexpr std::uint32_t kOriginalLayerStaticOrdinal=196u;
+inline constexpr std::uint32_t kOriginalOverlayParentOrdinal=197u;
+inline constexpr const char* kHostLengthTableName="HOST_LPT_Overlay_15";
+inline constexpr const char* kHostOuterTableName="HOST_ST_Overlay_15";
+inline constexpr const char* kHostLengthPropertyName="lengthprop15";
+
+struct Tokens final {
+    std::uint32_t originalParentProp=0u;
+    std::uint32_t originalLayerTable=0u;
+    std::uint32_t generatedProps=0u; // original size request: 960
+    std::uint32_t sharedAux=0u; // original size request: 28
+    std::uint32_t lengthProp=0u; // original size request: 60
+    std::uint32_t lengthTable=0u; // original size request: 20
+    std::uint32_t outerTable=0u; // original size request: 20
+    bool CanPublishRetailNetworking() const noexcept {return false;}
+};
+struct Walk final {
+    std::size_t tables=0u;
+    std::size_t properties=0u;
+    std::size_t nestedType5=0u;
+    std::size_t repeatedEdges=0u;
+    std::vector<std::uint32_t> registrationOrder;
+    bool CanPublishRetailNetworking() const noexcept {return false;}
+};
+
+inline std::string NumberName(std::uint32_t i) {
+    return std::string{
+        static_cast<char>('0'+i/100u),
+        static_cast<char>('0'+(i/10u)%10u),
+        static_cast<char>('0'+i%10u)
+    };
+}
+inline bool CheckedProp(std::uint32_t array,std::uint32_t index,
+                        std::uint32_t& result) noexcept {
+    const auto at=static_cast<std::uint64_t>(array)+
+        static_cast<std::uint64_t>(index)*kRecvPropBytes;
+    if(at>std::numeric_limits<std::uint32_t>::max())return false;
+    result=static_cast<std::uint32_t>(at);
+    return true;
+}
+
+template<class Arena>
+bool TryAudit(const Arena& arena,const Tokens& t) noexcept {
+    if(t.originalParentProp==0u || t.originalLayerTable==0u ||
+       t.generatedProps==0u || t.sharedAux==0u ||
+       t.lengthProp==0u || t.lengthTable==0u || t.outerTable==0u)
+        return false;
+    try {
+        if(arena.Read32(t.originalParentProp+kNativePropType)!=kType5 ||
+           arena.Read32(t.originalParentProp+kNativePropChild)!=t.outerTable ||
+           arena.Read32(t.originalParentProp+kNativePropMember)!=0u ||
+           arena.Read32(t.originalLayerTable+kNativeTableCount)!=5u ||
+           arena.Read32(t.lengthTable+kNativeTableProps)!=t.lengthProp ||
+           arena.Read32(t.lengthTable+kNativeTableCount)!=1u ||
+           arena.Read32(t.outerTable+kNativeTableProps)!=t.generatedProps ||
+           arena.Read32(t.outerTable+kNativeTableCount)!=kOuterProps ||
+           arena.ReadString(arena.Read32(t.lengthTable+kNativeTableName))!=
+               kHostLengthTableName ||
+           arena.ReadString(arena.Read32(t.outerTable+kNativeTableName))!=
+               kHostOuterTableName)
+            return false;
+        // Never leak source callback addresses into a host pointer slot.
+        for(std::uint32_t off=0u;off<16u;off+=4u)
+            if(arena.Read32(t.sharedAux+off)!=0u)return false;
+        if(arena.Read32(t.sharedAux+16u)!=kElementStride ||
+           arena.Read32(t.sharedAux+20u)!=kOverlayMemberOffset ||
+           arena.Read32(t.sharedAux+24u)!=kLayers)return false;
+        const auto layerProps=arena.Read32(t.originalLayerTable+kNativeTableProps);
+        constexpr std::array<std::uint32_t,5u> kOriginalLayerTypes{{0u,1u,1u,1u,0u}};
+        for(std::uint32_t j=0u;j<5u;++j) {
+            std::uint32_t p=0u;
+            if(!CheckedProp(layerProps,j,p) ||
+               arena.Read32(p+kNativePropType)!=kOriginalLayerTypes[j])
+                return false;
+        }
+        if(arena.Read32(t.lengthProp+kNativePropType)!=0u ||
+           arena.Read32(t.lengthProp+kNativePropHelper)!=t.sharedAux ||
+           arena.Read32(t.lengthProp+kNativePropChild)!=0u ||
+           arena.ReadString(arena.Read32(t.lengthProp+kNativePropName))!=
+               kHostLengthPropertyName)
+            return false;
+        const auto zeroth=t.generatedProps;
+        if(arena.Read32(zeroth+kNativePropType)!=kType5 ||
+           arena.Read32(zeroth+kNativePropHelper)!=t.sharedAux ||
+           arena.Read32(zeroth+kNativePropChild)!=t.lengthTable ||
+           arena.ReadString(arena.Read32(zeroth+kNativePropName))!="lengthproxy")
+            return false;
+        for(std::uint32_t j=0u;j<kOuterProps;++j) {
+            std::uint32_t p=0u;
+            if(!CheckedProp(t.generatedProps,j,p) ||
+               arena.Read32(p+kNativePropType)!=kType5 ||
+               arena.Read32(p+kNativePropHelper)!=t.sharedAux ||
+               arena.Read32(p+kNativePropVarCallback)!=0u ||
+               arena.Read32(p+kNativePropTableCallback)!=0u)
+                return false;
+            if(j==0u)continue;
+            if(arena.Read32(p+kNativePropChild)!=t.originalLayerTable ||
+               arena.Read32(p+kNativePropIndex)!=j-1u ||
+               arena.ReadString(arena.Read32(p+kNativePropName))!=NumberName(j-1u))
+                return false;
+        }
+        return arena.Read32(t.lengthProp+kNativePropVarCallback)==0u &&
+               arena.Read32(t.lengthProp+kNativePropTableCallback)==0u;
+    } catch(const std::exception&) {
+        return false;
+    }
+}
+
+// Staged transaction. Validates original source parent and real five-prop
+// static DT_Animationlayer before writing. Errors leave the source arena
+// untouched, including the original Phase1700 unresolved type-5 edge.
+template<class Arena>
+bool TryAttach(Arena& arena,std::uint32_t originalParentProperty,
+               std::uint32_t originalAnimationLayerTable,
+               Tokens& output) {
+    try {
+        if(originalParentProperty==0u || originalAnimationLayerTable==0u ||
+           arena.Read32(originalParentProperty+kNativePropType)!=kType5 ||
+           arena.Read32(originalParentProperty+kNativePropChild)!=0u ||
+           arena.Read32(originalParentProperty+kNativePropMember)!=0u ||
+           arena.Read32(originalAnimationLayerTable+kNativeTableCount)!=5u)
+            return false;
+        // Source type sequence, not a later SDK assumption.
+        const auto sourceLayerProps=arena.Read32(
+            originalAnimationLayerTable+kNativeTableProps);
+        constexpr std::array<std::uint32_t,5u> types{{0u,1u,1u,1u,0u}};
+        for(std::uint32_t j=0u;j<5u;++j) {
+            std::uint32_t p=0u;
+            if(!CheckedProp(sourceLayerProps,j,p) ||
+               arena.Read32(p+kNativePropType)!=types[j])return false;
+        }
+        Arena staged=arena;
+        Tokens candidate{};
+        candidate.originalParentProp=originalParentProperty;
+        candidate.originalLayerTable=originalAnimationLayerTable;
+        // Preserve the five original direct size requests, in order.
+        candidate.generatedProps=staged.Allocate(kOuterProps*kRecvPropBytes);
+        candidate.sharedAux=staged.Allocate(kAuxContextBytes);
+        candidate.lengthProp=staged.Allocate(kRecvPropBytes);
+        candidate.lengthTable=staged.Allocate(kRecvTableBytes);
+        candidate.outerTable=staged.Allocate(kRecvTableBytes);
+        if(candidate.generatedProps==0u || candidate.sharedAux==0u ||
+           candidate.lengthProp==0u || candidate.lengthTable==0u ||
+           candidate.outerTable==0u)return false;
+        // Only scalar fields copied. Executable callbacks +0,+4,+8,+12
+        // stay ZEROED inside the host, NOT claimed original values.
+        staged.Write32(candidate.sharedAux+16u,kElementStride);
+        staged.Write32(candidate.sharedAux+20u,kOverlayMemberOffset);
+        staged.Write32(candidate.sharedAux+24u,static_cast<std::uint32_t>(kLayers));
+
+        staged.Write32(candidate.lengthProp+kNativePropName,
+                       staged.StoreString(kHostLengthPropertyName));
+        staged.Write32(candidate.lengthProp+kNativePropType,0u);
+        staged.Write32(candidate.lengthProp+kNativePropHelper,candidate.sharedAux);
+        staged.Write32(candidate.lengthTable+kNativeTableProps,candidate.lengthProp);
+        staged.Write32(candidate.lengthTable+kNativeTableCount,1u);
+        staged.Write32(candidate.lengthTable+kNativeTableName,
+                       staged.StoreString(kHostLengthTableName));
+
+        staged.Write32(candidate.generatedProps+kNativePropName,
+                       staged.StoreString("lengthproxy"));
+        staged.Write32(candidate.generatedProps+kNativePropType,kType5);
+        staged.Write32(candidate.generatedProps+kNativePropHelper,candidate.sharedAux);
+        staged.Write32(candidate.generatedProps+kNativePropChild,candidate.lengthTable);
+        for(std::uint32_t i=0u;i<kLayers;++i) {
+            const auto p=candidate.generatedProps+(i+1u)*kRecvPropBytes;
+            staged.Write32(p+kNativePropName,staged.StoreString(NumberName(i)));
+            staged.Write32(p+kNativePropType,kType5);
+            staged.Write32(p+kNativePropHelper,candidate.sharedAux);
+            staged.Write32(p+kNativePropChild,candidate.originalLayerTable);
+            staged.Write32(p+kNativePropIndex,i);
+        }
+        staged.Write32(candidate.outerTable+kNativeTableProps,candidate.generatedProps);
+        staged.Write32(candidate.outerTable+kNativeTableCount,kOuterProps);
+        staged.Write32(candidate.outerTable+kNativeTableName,
+                       staged.StoreString(kHostOuterTableName));
+        staged.Write32(candidate.originalParentProp+kNativePropChild,
+                       candidate.outerTable);
+        if(!TryAudit(staged,candidate))return false;
+        arena=std::move(staged);
+        output=candidate;
+        return true;
+    } catch(const std::exception&) {
+        return false;
+    }
+}
+
+// Source-order depth-first traversal over *actual 32-bit pointer tokens*.
+// Caller's allowlist should contain all 211 source static tables, fourteen
+// pre-existing generic dynamic tables, and exactly two specialized tables.
+// Unlike Phase1700's original WalkRoots this does not assert a NULL parent
+// overlay edge; the parent must be audited by TryAudit above first.
+// Fail atomically on invalid/foreign pointer, type, count, or depth.
+template<class Arena>
+bool TryWalk(const Arena& arena,const std::vector<std::uint32_t>& roots,
+             const std::vector<std::uint32_t>& staticTables,
+             const std::vector<std::uint32_t>& genericTables,
+             const Tokens& special,Walk& output) {
+    if(roots.size()!=191u || staticTables.size()!=211u ||
+       genericTables.size()!=14u || !TryAudit(arena,special))
+        return false;
+    try {
+        std::unordered_set<std::uint32_t> allowed;
+        for(const auto token:staticTables) {
+            if(token==0u || !allowed.insert(token).second)return false;
+        }
+        for(const auto token:genericTables) {
+            if(token==0u || !allowed.insert(token).second)return false;
+        }
+        if(!allowed.insert(special.lengthTable).second ||
+           !allowed.insert(special.outerTable).second ||
+           allowed.size()!=227u ||
+           !allowed.count(special.originalLayerTable))
+            return false;
+        Walk staged{};
+        std::unordered_set<std::uint32_t> visited;
+        std::function<bool(std::uint32_t,std::size_t)> visit;
+        visit=[&](std::uint32_t table,std::size_t depth)->bool {
+            if(depth>1024u || !allowed.count(table))return false;
+            if(!visited.insert(table).second) {
+                ++staged.repeatedEdges;
+                return true;
+            }
+            const auto props=arena.Read32(table+kNativeTableProps);
+            const auto count=arena.Read32(table+kNativeTableCount);
+            if(count>256u || (count!=0u && props==0u))return false;
+            staged.registrationOrder.push_back(table);
+            ++staged.tables;
+            staged.properties+=count;
+            for(std::uint32_t j=0u;j<count;++j) {
+                std::uint32_t p=0u;
+                if(!CheckedProp(props,j,p))return false;
+                const auto type=arena.Read32(p+kNativePropType);
+                if(type>5u)return false;
+                if(type!=kType5)continue;
+                ++staged.nestedType5;
+                const auto child=arena.Read32(p+kNativePropChild);
+                if(child==0u || !visit(child,depth+1u))return false;
+            }
+            return true;
+        };
+        for(const auto root:roots)
+            if(!visit(root,0u))return false;
+        output=std::move(staged);
+        return true;
+    } catch(const std::exception&) {
+        return false;
+    }
+}
+inline constexpr bool CanPublishRetailNetworking() noexcept {return false;}
+static_assert(kAuxAliases==17u);
+static_assert(kOuterProps*kRecvPropBytes==960u);
+static_assert(!CanPublishRetailNetworking());
+} // namespace sin_compat::original_client_overlay_native32_image_phase1790
