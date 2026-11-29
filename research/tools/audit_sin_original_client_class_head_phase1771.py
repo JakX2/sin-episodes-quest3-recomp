@@ -85,7 +85,7 @@ def extract(image:PE32)->list[tuple[int,int,int,int,int,str]]:
         rawRecord=section_bytes(image,b".data",record,24)
         creator,eventCreator,nameVA,recvTable,nextField,classID=(
             struct.unpack("<6I",rawRecord))
-        need(nextField==0u and classID==0u,
+        need(nextField==0 and classID==0,
              "source static registration descriptor not zero initialized: "+
              hex(record))
         need(0x24001000<=creator<0x24276000,
