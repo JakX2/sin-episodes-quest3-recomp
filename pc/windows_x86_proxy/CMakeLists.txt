@@ -27,13 +27,31 @@ endfunction()
 
 # These proxies preserve the original game interfaces by forwarding to
 # owner-supplied, locally renamed original DLLs. They do NOT replace gameplay.
-add_library(sin_pc_server SHARED src/factory_proxy.c src/server.def)
+add_library(sin_pc_server SHARED
+  src/factory_proxy.c src/init_witness_phase1828.c src/server.def)
 target_compile_definitions(sin_pc_server PRIVATE SIN_PC_PROXY_SERVER=1)
+target_link_libraries(sin_pc_server PRIVATE bcrypt)
 sin_pc_configure(sin_pc_server server)
 
-add_library(sin_pc_client SHARED src/factory_proxy.c src/client.def)
+add_library(sin_pc_client SHARED
+  src/factory_proxy.c src/init_witness_phase1828.c src/client.def)
 target_compile_definitions(sin_pc_client PRIVATE SIN_PC_PROXY_CLIENT=1)
+target_link_libraries(sin_pc_client PRIVATE bcrypt)
 sin_pc_configure(sin_pc_client client)
+
+# Phase1828: test EXACT original Init thiscall ABI and vtable preservation
+# with executable-own synthetic x86 objects. Production SHA gate remains
+# mandatory: only the test EXE gets synthetic install entry point.
+add_executable(sin_phase1828_win32_init_witness_test
+  tests/test_native_init_witness_phase1828.c
+  src/init_witness_phase1828.c)
+target_compile_definitions(sin_phase1828_win32_init_witness_test PRIVATE
+  SIN_PHASE1828_TEST_HOST=1)
+target_link_libraries(sin_phase1828_win32_init_witness_test PRIVATE bcrypt)
+sin_pc_configure(sin_phase1828_win32_init_witness_test
+  sin_phase1828_win32_init_witness_test)
+add_test(NAME sin_phase1828_native_original_init_witness
+  COMMAND $<TARGET_FILE:sin_phase1828_win32_init_witness_test>)
 
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)
