@@ -1,0 +1,49 @@
+name: SiN Phase1816 original 103B x87 exponent table helper
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-math-exponent-table-phase1816.yml'
+      - 'include/sin_compat/original_math_exponent_table_phase1816.hpp'
+      - 'tests/test_original_math_exponent_table_phase1816.cpp'
+      - 'research/tools/audit_sin_original_math_exponent_table_phase1816.py'
+      - 'research/tests/phase1816/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-math-exponent-table-phase1816.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-x87-exponent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate full 103B x87 power of two helper source and reject fake originals
+        run: python3 research/tools/audit_sin_original_math_exponent_table_phase1816.py --self-test
+      - name: GCC all 256 original -128 to 127 exponent outputs and host failure guards
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_math_exponent_table_phase1816.cpp -o /tmp/sin-phase1816-gcc
+          /tmp/sin-phase1816-gcc
+      - name: Clang ASan UBSan 256 original source output addresses
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_math_exponent_table_phase1816.cpp -o /tmp/sin-phase1816-san
+          /tmp/sin-phase1816-san
+      - name: Inherited Phase1815 complete 833B gamma helper catalog self-test
+        run: python3 research/tools/audit_sin_original_math_gamma_table_boundaries_phase1815.py --self-test
+      - name: Inherited Phase1814 original 49B sine helper test
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_mathlib_sine_table_phase1814.cpp -o /tmp/sin-phase1814-inherited
+          /tmp/sin-phase1814-inherited
+      - name: Standalone Ninja CMake CTest original 256 exponent output helper
+        run: |
+          cmake -S research/tests/phase1816 -B /tmp/sin-phase1816-build -G Ninja
+          cmake --build /tmp/sin-phase1816-build --parallel
+          ctest --test-dir /tmp/sin-phase1816-build --output-on-failure
+
+  windows-native-win32-x87-exponent:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 exponent helper as native x86
+        run: cmake -S research/tests/phase1816 -B build-phase1816 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original 103B x87 exponent table numerical model under MSVC Win32
+        run: cmake --build build-phase1816 --config Release --parallel
+      - name: Execute 256 original source exponent outputs and negative host cases
+        run: ctest --test-dir build-phase1816 -C Release --output-on-failure
