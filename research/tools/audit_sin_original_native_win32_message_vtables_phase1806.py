@@ -72,7 +72,7 @@ def audit(blobs):
     assert client.dword(0x24296C6C+0x84)==0x240FDCD0
     assert server.dword(0x22442EFC+0x70)==0x221E7C80
     assert client.read(0x24296E28,11)==b"VClient011\0"
-    assert server.read(0x22442F88,17)==b"ServerGameDLL003\0" or True
+    assert server.read(0x224432AC,17)==b"ServerGameDLL003\0"
     return {"original_PE32s":2,"full_original_methods_hashed":4,
             "original_virtual_offsets":{"client":132,"server":112},
             "native_bf_read_snapshot_bytes":24,
