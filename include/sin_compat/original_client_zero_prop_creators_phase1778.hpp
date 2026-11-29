@@ -14,6 +14,9 @@ inline constexpr std::size_t kGameRulesAllocationBytes=0x480u;
 inline constexpr std::uint32_t kTempSourceCreatorVA=0x24053DC0u;
 inline constexpr std::uint32_t kGameRulesSourceCreatorVA=0x2413CFD0u;
 inline constexpr std::uint32_t kTempSourceListGlobalVA=0x24323108u;
+inline constexpr std::uint32_t kTempSecondaryListGlobalVA=0x2432310Cu;
+inline constexpr std::uint32_t kTempSourceVirtualMethodVA=0x24053B20u;
+inline constexpr std::uint32_t kRulesSourceVirtualMethodVA=0x240C8FE0u;
 inline constexpr std::uint32_t kGameRulesSourceSingletonVA=0x24361FB0u;
 inline constexpr std::uint32_t kTempSourceVCallByteOffset=0x30u;
 inline constexpr std::uint32_t kRulesSourceVCallByteOffset=0x94u;
@@ -78,6 +81,13 @@ public:
         // does not use this virtual method's return value.
         Emit(observer,Stage::DispatchVirtual,token,0u,kTempSourceVCallByteOffset,
              opaqueFirst,opaqueSecond);
+        // Phase1779: authenticated COMPLETE 19-byte vtable+0x30 body:
+        // it writes former secondary head to object+0x0C, makes this
+        // object the new secondary head, and returns AL=1 / RET 8.
+        // This is a second, separate Source list from the initial +8
+        // predecessor chain. It does NOT free or recycle either list.
+        words.trailing=tempSecondaryHead_;
+        tempSecondaryHead_=token;
         result=token+kTempSourceReturnSubobjectOffset;
         Emit(observer,Stage::ReturnSubobject,token,result,0u,
              opaqueFirst,opaqueSecond);
@@ -108,6 +118,11 @@ public:
         // Original source calls +0x94 on object vtable after publish.
         Emit(observer,Stage::DispatchVirtual,token,0u,kRulesSourceVCallByteOffset,
              opaqueFirst,opaqueSecond);
+        // Phase1779: complete original 75-byte method performs several
+        // UNPORTed engine calls before this final observable write.
+        // The source stores the FIRST stack argument at object+0x50.
+        // Do not mistake this field for successful service execution.
+        words[0x50u/4u]=opaqueFirst;
         result=token+kRulesSourceReturnSubobjectOffset;
         Emit(observer,Stage::ReturnSubobject,token,result,0u,
              opaqueFirst,opaqueSecond);
@@ -120,6 +135,9 @@ public:
         return i<rules_.size()?&rules_[i]:nullptr;
     }
     std::uint32_t TempHead() const noexcept {return tempHead_;}
+    std::uint32_t TempSecondaryHead() const noexcept {
+        return tempSecondaryHead_;
+    }
     std::uint32_t RulesSingleton() const noexcept {return rulesSingleton_;}
     std::size_t TempCount() const noexcept {return temp_.size();}
     std::size_t RulesCount() const noexcept {return rules_.size();}
@@ -132,6 +150,7 @@ private:
     std::vector<TempEntry> temp_;
     std::vector<RulesEntry> rules_;
     std::uint32_t tempHead_=0u;
+    std::uint32_t tempSecondaryHead_=0u;
     std::uint32_t rulesSingleton_=0u;
 };
 inline constexpr bool CanPublishRetailCreator() noexcept {return false;}
