@@ -112,8 +112,10 @@ int main(int argc,char** argv) {
                server[ordinal].sendTableName);
         assert(owner.arena.Read32(record+12u)==0u);
     }
-    assert(owner.arena.ReadString(owner.arena.Read32(
-        owner.classNodes[owner.serverToClientOrdinal[156u]]+12u)+12u)=="DT_World");
+    const auto worldNode=owner.classNodes[owner.serverToClientOrdinal[156u]];
+    const auto worldTable=owner.arena.Read32(worldNode+12u);
+    assert(owner.arena.ReadString(owner.arena.Read32(worldTable+12u))==
+           "DT_World");
     // Actual source server table uses DT_WORLD, engine folds ASCII.
     assert(server[156u].sendTableName=="DT_WORLD");
 
