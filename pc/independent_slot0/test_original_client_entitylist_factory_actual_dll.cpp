@@ -15,6 +15,9 @@
 #if defined(SIN_PHASE1755_TEST_METADATA)
 #include "native_original_client_world_recvtable_metadata_phase1755.h"
 #endif
+#if defined(SIN_PHASE1756_TEST_RECVPROPS)
+#include "native_original_client_world_recvprops_phase1756.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -198,6 +201,21 @@ bool invoke_two_void(void* owner,void* fn,void* entity,
     }
     return before==after;
 }
+bool invoke_cdecl_three(void* fn,const void* sourceData,
+                        void* entity,void* target) {
+    std::uintptr_t before=0u,after=0u;
+    __asm {
+        mov before,esp
+        push target
+        push entity
+        push sourceData
+        mov eax,fn
+        call eax
+        add esp,12
+        mov after,esp
+    }
+    return before==after;
+}
 bool invoke_two_return(void* owner,void* fn,std::uint32_t first,
                        std::uint32_t second,std::uint32_t expected) {
     std::uintptr_t before=0u,after=0u,result=0u;
@@ -336,7 +354,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-render-growth-phase1752")==0 ||
         std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0 ||
         std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0 ||
-        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0))
+        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0 ||
+        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -436,9 +455,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1756_TEST_RECVPROPS)
+    const bool phase1756Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0;
+#else
+    const bool phase1756Fixture=false;
+#endif
 #if defined(SIN_PHASE1755_TEST_METADATA)
-    const bool phase1755Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0;
+    const bool phase1755Fixture=phase1756Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0);
 #else
     const bool phase1755Fixture=false;
 #endif
@@ -723,6 +749,102 @@ int main(int argc,char** argv) {
                         }
                     }
 #endif
+#if defined(SIN_PHASE1756_TEST_RECVPROPS)
+                    if(phase1756Fixture) {
+                        namespace rx=sin_independent::
+                            native_original_client_world_recvprops_phase1756;
+                        namespace source=sin_compat::
+                            original_client_recvprop_layout_phase1756;
+                        using GetRx=const rx::NativeRecvTable*(__cdecl *)() noexcept;
+                        const auto found=GetProcAddress(
+                            module,"SiNTestGetNativeWorldRecvPropsPhase1756");
+                        if(!found || !owned(module,reinterpret_cast<const void*>(found)))
+                            return fail(92,"native 60B world RecvProp builder export missing");
+                        const auto get=reinterpret_cast<GetRx>(found);
+                        const auto* const native=get();
+                        if(!native || get()!=native ||
+                           !owned(module,native) ||
+                           !native->props || !owned(module,native->props) ||
+                           !native->tableName || !owned(module,native->tableName) ||
+                           std::strcmp(native->tableName,"DT_World")!=0 ||
+                           native->count!=9 ||
+                           native->decoder!=nullptr ||
+                           native->initialized!=0u ||
+                           native->inMainList!=0u ||
+                           sizeof(rx::NativeRecvProp)!=60u ||
+                           sizeof(rx::NativeRecvTable)!=20u ||
+                           record->recvTable!=nullptr)
+                            return fail(93,"real native 60B property and 20B table geometry");
+                        for(std::size_t k=0u;k<source::kWorldFields.size();++k) {
+                            const auto& original=source::kWorldFields[k];
+                            const auto& p=native->props[k];
+                            if(!p.name || !owned(module,p.name) ||
+                               std::strcmp(p.name,original.name)!=0 ||
+                               static_cast<std::uint32_t>(p.type)!=
+                                 static_cast<std::uint32_t>(original.type) ||
+                               p.flags!=0u || p.stringBufferSize!=0u ||
+                               p.insideArray!=0u || p.extraData!=nullptr ||
+                               p.arrayProp!=nullptr || p.arrayLength!=nullptr ||
+                               p.tableProxy!=nullptr || p.dataTable!=nullptr ||
+                               p.fieldOffset!=(k==0u?0:
+                                    static_cast<std::int32_t>(original.offset)) ||
+                               p.elementStride!=-1 || p.elements!=1 ||
+                               p.parentArrayName!=nullptr ||
+                               (k==0u && p.valueProxy!=nullptr) ||
+                               (k!=0u && (!p.valueProxy ||
+                                !owned(module,
+                                    reinterpret_cast<const void*>(p.valueProxy)))))
+                                return fail(94,"original RecvProp type/field/proxy source layout");
+                        }
+                        // Execute ORIGINAL-SHAPED CDECL float, Vec3 and
+                        // int8 receive proxies from the actual loaded DLL,
+                        // writing exactly the source-owned CWorld fields.
+                        auto* const world=
+                            static_cast<std::uint8_t*>(fixtureEntity);
+                        rx::NativeProxyData input{};
+                        for(std::size_t k=1u;k<9u;++k) {
+                            const auto& p=native->props[k];
+                            const auto& src=source::kWorldFields[k];
+                            input.prop=&p;
+                            auto* const out=world+src.offset;
+                            if(src.type==source::Type::Float) {
+                                const std::uint32_t bits=
+                                    0x3E800000u+static_cast<std::uint32_t>(k);
+                                input.value.integer=bits;
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(p.valueProxy),
+                                     &input,fixtureEntity,out) ||
+                                   read32(fixtureEntity,src.offset)!=bits)
+                                    return fail(95,"source 14B FloatToFloat CDECL bits/stack");
+                            } else if(src.type==source::Type::Vector) {
+                                const std::uint32_t bits[3]{
+                                    0x3F800000u,0xC0000000u,
+                                    0x41000000u+static_cast<std::uint32_t>(k)};
+                                std::memcpy(&input.value,bits,sizeof(bits));
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(p.valueProxy),
+                                     &input,fixtureEntity,out))
+                                    return fail(96,"source 26B VectorToVector CDECL cleanup");
+                                for(unsigned j=0u;j<3u;++j)
+                                    if(read32(fixtureEntity,src.offset+4u*j)!=bits[j])
+                                        return fail(97,"source native Vec3 exact 12B copy");
+                            } else if(src.type==source::Type::Int) {
+                                const std::uint32_t sentinel=0xA1B2C3D4u;
+                                std::memcpy(out,&sentinel,sizeof(sentinel));
+                                input.value.integer=0xFEEDBA42u;
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(p.valueProxy),
+                                     &input,fixtureEntity,out) ||
+                                   read32(fixtureEntity,src.offset)!=0xA1B2C342u)
+                                    return fail(98,"source 14B Int32ToInt8 one-BYTE copy");
+                            } else return fail(99,"unexpected baseclass proxy exposed");
+                        }
+                        if(native->props[0u].dataTable!=nullptr ||
+                           native->props[0u].tableProxy!=nullptr ||
+                           record->recvTable!=nullptr)
+                            return fail(100,"retail baseclass decoder incorrectly published");
+                    }
+#endif
                     selectedCreateWorld=record->create;
                 }
 #endif
@@ -913,7 +1035,15 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1755Fixture?
+            std::puts(phase1756Fixture?
+                      "PASS Phase1756 real native PE32 client.dll: nine "
+                      "actual 60B typed RecvProp structures and 20B "
+                      "RecvTable source ABI, original type/offset/stride "
+                      "and eight local CDECL float, vector, int8 proxy "
+                      "callbacks writing original CWorld fields with "
+                      "native stack cleanup; baseclass and engine "
+                      "decoder remain BLOCKED" :
+                      phase1755Fixture?
                       "PASS Phase1755 loaded PE32 client.dll: original "
                       "DT_World 9 x 60-byte RecvProp source metadata, "
                       "baseclass plus eight declared source property names "
@@ -1135,7 +1265,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestSetHostClientClassGatePhase1753") ||
        GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753") ||
        GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754") ||
-       GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755"))
+       GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755") ||
+       GetProcAddress(module,"SiNTestGetNativeWorldRecvPropsPhase1756"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");

@@ -26,6 +26,9 @@
 #if defined(SIN_SOURCE_WORLD_RECVTABLE_METADATA_PHASE1755)
 #include "native_original_client_world_recvtable_metadata_phase1755.h"
 #endif
+#if defined(SIN_SOURCE_WORLD_RECVPROP_CONSTRUCTORS_PHASE1756)
+#include "native_original_client_world_recvprops_phase1756.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2565,6 +2568,26 @@ const sin_independent::native_original_client_world_recvtable_metadata_phase1755
        !SiNTestGetClientClassDescriptorPhase1754())return nullptr;
     static meta::InertTableMetadata record=meta::SourceMetadata();
     return &record;
+}
+#endif
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_WORLD_RECVPROP_CONSTRUCTORS_PHASE1756)
+// Complete original source 60B field ABI and 20B RecvTable header
+// are modeled in a PRIVATE static instance owned by this test DLL.
+// Typed float, Vec3 and int8 CDECL proxies are executable from test.
+// The baseclass subtable and decoder are NOT implemented. Critically,
+// the real ClientClass.recvTable stays NULL: no game registration.
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetNativeWorldRecvPropsPhase1756() noexcept {
+    namespace props=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady() ||
+       !SiNTestGetClientClassDescriptorPhase1754() ||
+       !SiNTestGetWorldRecvTableMetadataPhase1755())return nullptr;
+    static props::HostWorldReceiveProperties host{};
+    host.Build();
+    return &host.table;
 }
 #endif
 
