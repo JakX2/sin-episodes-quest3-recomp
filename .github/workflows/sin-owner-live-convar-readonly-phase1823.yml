@@ -1,0 +1,63 @@
+name: SiN Phase1823 owner-only live original 2006 PE32 ConVar read-only snapshot
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-owner-live-convar-readonly-phase1823.yml'
+      - 'research/tools/sin_win32_factory_probe_phase657.cpp'
+      - 'research/tools/audit_sin_owner_live_convar_phase1823.py'
+      - 'research/phases/2026-11-29-owner-live-convar-readonly-phase1823.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-live-source-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate owner-only original disk SHA before process read, seven source RVAs, read-only rights
+        run: python3 research/tools/audit_sin_owner_live_convar_phase1823.py --self-test
+      - name: Inherited Phase1822 original-free ConVar snapshot and fake-retail gate
+        run: python3 research/tools/audit_sin_owner_convar_snapshot_phase1822.py --self-test
+      - name: Inherited Phase1821 original 36B/35B ConVar registration source tests
+        run: python3 research/tools/audit_sin_original_server_cvar_register_phase1821.py --self-test
+      - name: Inherited Phase1820 original 54B sv_cheats required lookup
+        run: python3 research/tools/audit_sin_original_server_events_svcheats_phase1820.py --self-test
+
+  windows-native-win32-live-process-probe-build-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure existing original source SHA256-gated Win32 owner factory probe
+        run: cmake -S pc/windows_x86_proxy -B build-phase1823 -G "Visual Studio 17 2022" -A Win32
+      - name: Build ONLY the owner original factory diagnostic with new read-only ToolHelp snapshot
+        run: cmake --build build-phase1823 --config Release --target sin_pc_original_factory_abi_probe_phase657 --parallel
+      - name: Execute ONLY original-free self-test (no target process, no game DLLs)
+        shell: pwsh
+        run: |
+          $path = "build-phase1823/bin/Release/sin_pc_original_factory_abi_probe_phase657.exe"
+          if (!(Test-Path $path)) { throw "Missing SHA-gated native owner tool" }
+          & $path --phase1823-self-test
+          if ($LASTEXITCODE -ne 0) { throw "Phase1823 original-free self-test failed" }
+      - name: Confirm produced tool is native Win32 PE32 i386, not x64
+        shell: pwsh
+        run: |
+          $env:SIN_OWNER_LIVE_PROBE = "build-phase1823/bin/Release/sin_pc_original_factory_abi_probe_phase657.exe"
+          $check = @'
+          import os,pathlib,struct
+          b=pathlib.Path(os.environ["SIN_OWNER_LIVE_PROBE"]).read_bytes()
+          assert b[:2]==b"MZ"
+          pe,=struct.unpack_from("<I",b,0x3c)
+          assert b[pe:pe+4]==b"PE\x00\x00"
+          machine,=struct.unpack_from("<H",b,pe+4)
+          magic,=struct.unpack_from("<H",b,pe+24)
+          assert (machine,magic)==(0x014c,0x010b)
+          print("PASS Phase1823 native Win32 x86 SHA-gated original-owner read-only runtime observer, no retail game loaded")
+          '@
+          $check | python -
+          if ($LASTEXITCODE -ne 0) { throw "Win32 x86 PE header check failed" }
+      - name: Upload ONLY source-built host diagnostic EXE; NO owner files/process snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1823-owner-live-convar-readonly-win32-original-free
+          path: build-phase1823/bin/Release/sin_pc_original_factory_abi_probe_phase657.exe
+          retention-days: 7
+          if-no-files-found: error
