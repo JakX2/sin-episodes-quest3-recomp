@@ -21,6 +21,9 @@
 #if defined(SIN_PHASE1758_TEST_BASEENTITY)
 #include "native_original_client_baseentity_recvtable_phase1758.h"
 #endif
+#if defined(SIN_PHASE1759_TEST_NESTED)
+#include "native_original_client_baseentity_nested_tables_phase1759.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -359,7 +362,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0 ||
         std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0 ||
         std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0 ||
-        std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0))
+        std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0 ||
+        std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -459,9 +463,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1759_TEST_NESTED)
+    const bool phase1759Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0;
+#else
+    const bool phase1759Fixture=false;
+#endif
 #if defined(SIN_PHASE1758_TEST_BASEENTITY)
-    const bool phase1758Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0;
+    const bool phase1758Fixture=phase1759Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0);
 #else
     const bool phase1758Fixture=false;
 #endif
@@ -863,8 +874,10 @@ int main(int argc,char** argv) {
                         namespace rx=sin_independent::
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
-                        const auto proc=GetProcAddress(
-                            module,"SiNTestGetWorldBaseEntityLinkPhase1758");
+                        const auto proc=GetProcAddress(module,
+                            phase1759Fixture?
+                            "SiNTestGetWorldNestedBaseEntityLinkPhase1759":
+                            "SiNTestGetWorldBaseEntityLinkPhase1758");
                         if(!proc || !owned(module,reinterpret_cast<const void*>(proc)))
                             return fail(101,"source BaseEntity native test-only link absent");
                         const auto get=reinterpret_cast<Getter>(proc);
@@ -896,7 +909,12 @@ int main(int argc,char** argv) {
                                   0:static_cast<std::int32_t>(meta.objectOffset)) ||
                                p.flags!=0u || p.stringBufferSize!=0u ||
                                p.elementStride!=-1 || p.elements!=1 ||
-                               p.dataTable!=nullptr || p.tableProxy!=nullptr ||
+                               ((k==0u || k==19u || k==21u) &&
+                                phase1759Fixture?
+                                (p.dataTable==nullptr ||
+                                 !owned(module,p.dataTable)):
+                                p.dataTable!=nullptr) ||
+                               p.tableProxy!=nullptr ||
                                p.arrayProp!=nullptr || p.arrayLength!=nullptr)
                                 return fail(104,"source 24 BaseEntity field types/offsets/custom guards");
                             const bool safe=
@@ -942,12 +960,59 @@ int main(int argc,char** argv) {
                                     return fail(108,"source BaseEntity native float/ESP drift");
                             }
                         }
+#if defined(SIN_PHASE1759_TEST_NESTED)
+                        if(phase1759Fixture) {
+                            namespace nx=sin_compat::
+                                original_client_baseentity_nested_tables_phase1759;
+                            const nx::Field* arrays[3]{
+                                nx::kAnimFields.data(),
+                                nx::kPredictionFields.data(),
+                                nx::kCollisionFields.data()
+                            };
+                            for(std::size_t t=0u;t<3u;++t) {
+                                const auto& meta=nx::kTables[t];
+                                const auto* const child=
+                                    base->props[meta.baseSlot].dataTable;
+                                if(!nx::Valid(meta) || !child ||
+                                   !owned(module,child) ||
+                                   !child->props || !owned(module,child->props) ||
+                                   !child->tableName ||
+                                   !owned(module,child->tableName) ||
+                                   std::strcmp(child->tableName,meta.name)!=0 ||
+                                   child->count!=static_cast<int>(meta.count) ||
+                                   child->decoder!=nullptr ||
+                                   child->initialized!=0u ||
+                                   child->inMainList!=0u)
+                                    return fail(110,"source three nested tables native geometry");
+                                for(std::size_t k=0u;k<meta.count;++k) {
+                                    const auto& src=arrays[t][k];
+                                    const auto& item=child->props[k];
+                                    if(!nx::Valid(src) || !item.name ||
+                                       !owned(module,item.name) ||
+                                       std::strcmp(item.name,src.name)!=0 ||
+                                       static_cast<std::uint32_t>(item.type)!=
+                                         static_cast<std::uint32_t>(src.kind) ||
+                                       item.fieldOffset!=(src.offset==nx::kUnmapped?
+                                          0:static_cast<std::int32_t>(src.offset)) ||
+                                       item.elementStride!=-1 ||
+                                       item.elements!=1 ||
+                                       item.valueProxy!=nullptr ||
+                                       item.tableProxy!=nullptr ||
+                                       item.dataTable!=nullptr)
+                                        return fail(111,"source nested 1+2+8 game callbacks not guarded");
+                                }
+                            }
+                            if(record->recvTable!=nullptr)
+                                return fail(112,"incomplete Source nested RecvTables leaked to game");
+                        }
+#endif
                         // The original CWorld class' networkable +8
                         // interface is STILL not actually published.
                         if(record->recvTable!=nullptr ||
-                           base->props[0].dataTable!=nullptr ||
-                           base->props[19u].dataTable!=nullptr ||
-                           base->props[21u].dataTable!=nullptr)
+                           (!phase1759Fixture &&
+                            (base->props[0].dataTable!=nullptr ||
+                             base->props[19u].dataTable!=nullptr ||
+                             base->props[21u].dataTable!=nullptr)))
                             return fail(109,"unported nested baseclass sent to engine");
                     }
 #endif
@@ -1141,7 +1206,15 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1758Fixture?
+            std::puts(phase1759Fixture?
+                      "PASS Phase1759 real loaded PE32 client.dll: "
+                      "DT_World->24x60B DT_BaseEntity plus original "
+                      "DT_AnimTimeMustBeFirst 1, DT_PredictableId 2 "
+                      "and DT_CollisionProperty 8 nested 60B RecvProps "
+                      "with verified source table/name/field offsets; "
+                      "native pointer graph and disabled custom setters "
+                      "preserved, engine ClientClass.recvTable NULL" :
+                      phase1758Fixture?
                       "PASS Phase1758 loaded PE32 client.dll: "
                       "actual DT_World baseclass to host DT_BaseEntity "
                       "24x60B parent table link, source field names "
@@ -1381,7 +1454,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754") ||
        GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755") ||
        GetProcAddress(module,"SiNTestGetNativeWorldRecvPropsPhase1756") ||
-       GetProcAddress(module,"SiNTestGetWorldBaseEntityLinkPhase1758"))
+       GetProcAddress(module,"SiNTestGetWorldBaseEntityLinkPhase1758") ||
+       GetProcAddress(module,"SiNTestGetWorldNestedBaseEntityLinkPhase1759"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
