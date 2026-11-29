@@ -45,7 +45,6 @@ FakeGame g_original_fake{};
 void* g_vtable[kBootSlotCount]{};
 bool g_constructed=false;
 bool g_seen_names=false;
-std::uint32_t g_ignored_unsupported_count=0u;
 
 unsigned __fastcall FakeOriginalOtherSlot1(void* self,void* unusedEDX) {
     (void)unusedEDX;
