@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <fstream>
 #include <string>
 #include <unordered_set>
@@ -77,6 +78,20 @@ int main(int argc,char** argv) {
     assert(generic==691u && aliases[0u]==14u &&
            aliases[255u]==1u);
 
+    // The original incomplete 224-table Phase1700 walker must refuse
+    // a byte-identical privately cloned digit name too. Both spelling
+    // and identity within the 256-token static name table matter.
+    {
+        auto wrong=image;
+        const auto fake=wrong.arena.StoreString("000");
+        wrong.arena.Write32(wrong.dynamicPropArrayTokens[0u],fake);
+        assert(wrong.arena.ReadString(
+            wrong.arena.Read32(wrong.dynamicPropArrayTokens[0u]))=="000");
+        bool rejected=false;
+        try {(void)wrong.WalkFromClientClassRoots();}
+        catch(const std::exception&) {rejected=true;}
+        assert(rejected);
+    }
     // In the original 621B specialized source builder, numeric names
     // start from 000 for descriptor index 1 and continue through 014,
     // reusing the original SAME .data 256-entry pointer table.
