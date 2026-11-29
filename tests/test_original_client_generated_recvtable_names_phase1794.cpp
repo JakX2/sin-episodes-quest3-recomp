@@ -58,9 +58,13 @@ int main(int argc,char** argv) {
         assert(nativeName>=native::kArenaBaseVA &&
                nativeName<0x24300000u && // host token, not original DLL VA
                image.arena.ReadString(nativeName)==originalName);
+        // This assertion executes AFTER WalkFromClientClassRoots().
+        // Original engine traversal sets RecvTable+0x11 to 1 for
+        // every visited generic table. The original constructor only
+        // initializes that flag to zero BEFORE traversal.
         assert(image.arena.Read32(table+8u)==0u &&
                image.arena.Read8(table+16u)==0u &&
-               image.arena.Read8(table+17u)==0u);
+               image.arena.Read8(table+17u)==1u);
         const auto parent=image.staticPropArrayTokens[route.parentTableOrdinal]+
             static_cast<std::uint32_t>(route.parentSlot*60u);
         assert(image.arena.Read32(parent+4u)==5u &&
