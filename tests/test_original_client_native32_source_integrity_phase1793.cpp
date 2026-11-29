@@ -21,12 +21,17 @@ namespace graph=sin_compat::original_client_overlay_native32_image_phase1790;
 namespace src=sin_compat::original_client_native32_recvtable_manifest;
 
 int main(int argc,char** argv) {
-    assert(argc==2);
+    assert(argc==3);
     std::ifstream input(argv[1]);
     assert(input.good());
     classes::Catalog source;
     assert(source.Load(input)&&source.Size()==191u);
     auto image=native::Image::Build(source);
+    std::ifstream originalProps(argv[2]);
+    assert(originalProps.good());
+    image.AttachStaticSourceNames(originalProps);
+    assert(image.StaticSourceNamesAttached() &&
+           image.originalStaticNames.size()==1110u);
     const auto old=image.WalkFromClientClassRoots();
     assert(old.visitedTables==224u&&old.visitedProperties==1796u &&
            old.blockedUnimplementedNativeType5==1u);
@@ -42,9 +47,9 @@ int main(int argc,char** argv) {
         staticTables.begin(),staticTables.begin()+191u);
     graph::Walk result{};
     assert(graph::TryValidateAllSourceTables(
-        image.arena,roots,staticTables,genericTables,special));
+        image.arena,roots,staticTables,genericTables,special,&image.originalStaticNames));
     assert(graph::TryWalk(image.arena,roots,staticTables,genericTables,
-                          special,result));
+                          special,result,&image.originalStaticNames));
     assert(result.tables==227u && result.properties==1818u &&
            result.nestedType5==223u);
     const auto baseline=result.registrationOrder;
@@ -55,10 +60,10 @@ int main(int argc,char** argv) {
     const auto rejects=[&](const native::Arena& modified) {
         graph::Walk sentinel=result;
         assert(!graph::TryValidateAllSourceTables(
-            modified,roots,staticTables,genericTables,special) ||
+            modified,roots,staticTables,genericTables,special,&image.originalStaticNames) ||
             !graph::TryAudit(modified,special));
         assert(!graph::TryWalk(modified,roots,staticTables,genericTables,
-                               special,sentinel));
+                               special,sentinel,&image.originalStaticNames));
         assert(sentinel.tables==227u && sentinel.properties==1818u &&
                sentinel.nestedType5==223u &&
                sentinel.registrationOrder==baseline);
@@ -69,6 +74,18 @@ int main(int argc,char** argv) {
         const auto other=staticTables[1u];
         // Wrong-but-valid original native table network name.
         wrong.Write32(first+12u,wrong.Read32(other+12u));
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto originalProp=wrong.Read32(staticTables[0u]+0u);
+        const auto otherProps=wrong.Read32(staticTables[9u]+0u);
+        const auto otherOwnedName=wrong.Read32(otherProps+60u);
+        assert(wrong.ReadString(wrong.Read32(originalProp))=="baseclass" &&
+               wrong.ReadString(otherOwnedName)=="m_vecTargetPos");
+        // Both pointer tokens are genuine owned original source names,
+        // but the first static property must not become m_vecTargetPos.
+        wrong.Write32(originalProp,otherOwnedName);
         rejects(wrong);
     }
     {
@@ -163,40 +180,40 @@ int main(int argc,char** argv) {
         auto changedRoots=roots;
         std::swap(changedRoots[0u],changedRoots[1u]);
         assert(!graph::TryValidateAllSourceTables(
-            image.arena,changedRoots,staticTables,genericTables,special));
+            image.arena,changedRoots,staticTables,genericTables,special,&image.originalStaticNames));
         graph::Walk sentinel=result;
         assert(!graph::TryWalk(image.arena,changedRoots,staticTables,
-                               genericTables,special,sentinel));
+                               genericTables,special,sentinel,&image.originalStaticNames));
         assert(sentinel.registrationOrder==baseline);
     }
     {
         auto changedGeneric=genericTables;
         std::swap(changedGeneric[0u],changedGeneric[1u]);
         assert(!graph::TryValidateAllSourceTables(
-            image.arena,roots,staticTables,changedGeneric,special));
+            image.arena,roots,staticTables,changedGeneric,special,&image.originalStaticNames));
         graph::Walk sentinel=result;
         assert(!graph::TryWalk(image.arena,roots,staticTables,
-                               changedGeneric,special,sentinel));
+                               changedGeneric,special,sentinel,&image.originalStaticNames));
         assert(sentinel.registrationOrder==baseline);
     }
     {
         auto changedStatic=staticTables;
         changedStatic[0u]=staticTables[1u];
         assert(!graph::TryValidateAllSourceTables(
-            image.arena,roots,changedStatic,genericTables,special));
+            image.arena,roots,changedStatic,genericTables,special,&image.originalStaticNames));
         graph::Walk sentinel=result;
         assert(!graph::TryWalk(image.arena,roots,changedStatic,
-                               genericTables,special,sentinel));
+                               genericTables,special,sentinel,&image.originalStaticNames));
         assert(sentinel.registrationOrder==baseline);
     }
     // Validate the same result still passes after independent
     // corrupted copies. No successful traversal should mutate arena
     // or install callback or live source engine pointer.
     assert(graph::TryWalk(image.arena,roots,staticTables,genericTables,
-                          special,result));
+                          special,result,&image.originalStaticNames));
     assert(result.registrationOrder==baseline);
     assert(!graph::CanPublishRetailNetworking() &&
            !special.CanPublishRetailNetworking() &&
            !image.CanExposeToRetailEngine());
-    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 16 negative cases; retail OFF");
+    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 17 negative cases; retail OFF");
 }
