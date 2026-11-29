@@ -3669,6 +3669,17 @@ target_include_directories(sin_original_client_zero_prop_creators_phase1778_test
 add_test(NAME independent_client_zero_prop_creators_phase1778_native
   COMMAND sin_original_client_zero_prop_creators_phase1778_test)
 
+# Phase1779: source-verified 19B CBaseTempEntity second list and
+# 75B GameRulesProxy +0x50 effect. No original vtable callback is invoked.
+add_executable(sin_original_client_zero_prop_virtuals_phase1779_test
+  ../../tests/test_original_client_zero_prop_virtuals_phase1779.cpp)
+target_compile_features(sin_original_client_zero_prop_virtuals_phase1779_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_zero_prop_virtuals_phase1779_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_zero_prop_virtuals_phase1779_native
+  COMMAND sin_original_client_zero_prop_virtuals_phase1779_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
