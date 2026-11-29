@@ -1,0 +1,44 @@
+name: SiN Phase1806 native Win32 x86 CreateInterface message vtable smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-native-win32-message-vtables-phase1806.yml'
+      - 'include/sin_compat/original_native_win32_message_vtables_phase1806.hpp'
+      - 'research/tests/phase1806/**'
+      - 'tests/test_original_native_win32_message_vtables_phase1806.cpp'
+      - 'research/tools/audit_sin_original_native_win32_message_vtables_phase1806.py'
+      - 'research/phases/2026-11-29-original-native-win32-message-vtables-phase1806.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-source-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate authentic PE32 slot layout and reject fake original DLLs
+        run: python3 research/tools/audit_sin_original_native_win32_message_vtables_phase1806.py --self-test
+      - name: Inherited Phase1805 source engine size guard tests
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_size_phase1805.cpp -o /tmp/sin-phase1805-inherited
+          /tmp/sin-phase1805-inherited
+
+  windows-native-win32-real-loadlibrary:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native x86 Windows synthetic-only DLL and loader probe
+        run: cmake -S research/tests/phase1806 -B build-phase1806 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile real Win32 DLLs with undecorated CreateInterface exports
+        run: cmake --build build-phase1806 --config Release --parallel
+      - name: Call both native 2006-shape CreateInterface factories and vtable slots
+        run: ctest --test-dir build-phase1806 -C Release --output-on-failure
+      - name: Upload ONLY synthetic native32 smoke binaries, never retail game DLLs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1806-synthetic-native-win32-vtables
+          path: |
+            build-phase1806/Release/sin_phase1806_stub_client.dll
+            build-phase1806/Release/sin_phase1806_stub_server.dll
+            build-phase1806/Release/sin_phase1806_native_loader_test.exe
+          retention-days: 7
+          if-no-files-found: error
