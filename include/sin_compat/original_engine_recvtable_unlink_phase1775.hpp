@@ -40,7 +40,7 @@ public:
         --activeCount_;
         return CheckLinks();
     }
-    bool CheckLinks() const noexcept {
+    bool CheckLinks() const {
         if(!initialized_ || active_.size()!=slots_.size())return false;
         if(activeCount_==0u) {
             if(head_!=previous::kInvalid || tail_!=previous::kInvalid)return false;
