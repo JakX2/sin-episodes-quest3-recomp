@@ -145,14 +145,16 @@ int main() {
            lighter.Get(0x22582CA8u+768u*4u,4u));
 
     // Invalid host inputs do not write anything, including sine LUT.
-    for(const gamma::Inputs bad:{
-        {0.0f,2.2f,0.0f,2},
-        {-1.0f,2.2f,0.0f,2},
-        {2.2f,0.0f,0.0f,2},
-        {2.2f,2.2f,-1.0f,2},
-        {std::numeric_limits<float>::quiet_NaN(),2.2f,0.0f,2},
-        {2.2f,std::numeric_limits<float>::infinity(),0.0f,2},
-        {11.0f,2.2f,0.0f,2}}) {
+    const std::array<gamma::Inputs,7u> invalidCases{{
+        gamma::Inputs{0.0f,2.2f,0.0f,2},
+        gamma::Inputs{-1.0f,2.2f,0.0f,2},
+        gamma::Inputs{2.2f,0.0f,0.0f,2},
+        gamma::Inputs{2.2f,2.2f,-1.0f,2},
+        gamma::Inputs{std::numeric_limits<float>::quiet_NaN(),2.2f,0.0f,2},
+        gamma::Inputs{2.2f,std::numeric_limits<float>::infinity(),0.0f,2},
+        gamma::Inputs{11.0f,2.2f,0.0f,2}
+    }};
+    for(const auto& bad:invalidCases) {
         Writer invalid{};
         const auto result=gamma::Build(invalid,bad,true);
         assert(result.status==gamma::Status::InvalidInput &&
