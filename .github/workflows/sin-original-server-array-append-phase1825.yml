@@ -46,3 +46,9 @@ jobs:
         run: cmake --build build-phase1825 --config Release --parallel
       - name: Test 257 source six-object registration batches, retained argument flow and host failure guards
         run: ctest --test-dir build-phase1825 -C Release --output-on-failure
+      - name: Configure inherited Phase1824 native x86 startup composition with Phase1825 six calls
+        run: cmake -S research/tests/phase1824 -B build-phase1824-integrated -G "Visual Studio 17 2022" -A Win32
+      - name: Build full source-order startup composition linking original Phase658 and Phase660
+        run: cmake --build build-phase1824-integrated --config Release --parallel
+      - name: Execute combined six source append callbacks plus seven Phase660 system initializers
+        run: ctest --test-dir build-phase1824-integrated -C Release --output-on-failure
