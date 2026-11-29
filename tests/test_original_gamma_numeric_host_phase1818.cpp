@@ -12,9 +12,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
-namespace gamma=sin_compat::original_gamma_numeric_host_phase1818;
+namespace gamma_model=sin_compat::original_gamma_numeric_host_phase1818;
 namespace layout=sin_compat::original_math_lut_layout_phase1817;
-struct Writer final:gamma::HostWrite {
+struct Writer final:gamma_model::HostWrite {
     layout::HostImage image{};
     std::array<std::uint8_t,layout::kTotalByteCount> touched{};
     std::size_t count=0u;
@@ -44,13 +44,13 @@ struct Writer final:gamma::HostWrite {
     }
 };
 static float AsFloat(std::uint32_t bits) {
-    return gamma::exponent::FloatFromBits(bits);
+    return gamma_model::exponent::FloatFromBits(bits);
 }
-static void TestComplete(const gamma::Inputs parameters) {
+static void TestComplete(const gamma_model::Inputs parameters) {
     Writer host{};
-    const auto report=gamma::Build(host,parameters,true);
-    assert(report.status==gamma::Status::Complete &&
-           report.stage==gamma::Stage::Completed &&
+    const auto report=gamma_model::Build(host,parameters,true);
+    assert(report.status==gamma_model::Status::Complete &&
+           report.stage==gamma_model::Stage::Completed &&
            report.writes==layout::kExpectedWriteCount &&
            report.failedSourceVA==0u);
     assert(host.count==layout::kExpectedWriteCount &&
@@ -59,7 +59,7 @@ static void TestComplete(const gamma::Inputs parameters) {
     for(const auto hit:host.touched)assert(hit==1u);
     assert(report.approximatePortablePow &&
            !report.originalX87BitEquivalenceProven &&
-           !gamma::kOriginalFullMathlibInitialized);
+           !gamma_model::kOriginalFullMathlibInitialized);
 
     // Every one of eight gamma arrays, plus sine/exponent, is
     // populated inside the exact source 34,048B global image.
@@ -79,7 +79,7 @@ static void TestComplete(const gamma::Inputs parameters) {
     assert(host.Get(0x225804A8u,1u)==0u); // gamma byte4096 index0
     assert(host.Get(0x225818A8u,4u)==0u); // sine index0
     assert(host.Get(0x22583CA8u+128u*4u,4u)==
-           gamma::exponent::kOriginalScaleFloatBits); // 2^0/255
+           gamma_model::exponent::kOriginalScaleFloatBits); // 2^0/255
 
     // Source 1024-one-based DWORD table is clamped/truncated
     // to [0,255] over a positive gamma input domain.
@@ -108,8 +108,8 @@ static void TestComplete(const gamma::Inputs parameters) {
     assert(host.Get(0x225804A8u+4095u,1u)<=255u);
 }
 int main() {
-    assert(!gamma::CanPublishRetailModules());
-    static_assert(gamma::kOriginalPowCallsiteCount==7u);
+    assert(!gamma_model::CanPublishRetailModules());
+    static_assert(gamma_model::kOriginalPowCallsiteCount==7u);
     static_assert(layout::kGammaTableCount==8u &&
                   layout::kMathTableCount==10u);
     TestComplete({2.2f,2.2f,0.0f,2});
@@ -122,10 +122,10 @@ int main() {
     // Source gamma cap is 3.0 for the early byte LUT, but
     // fifth-loop exponent comes from ORIGINAL (uncapped) gamma.
     Writer cap3{},cap4{};
-    auto r3=gamma::Build(cap3,{3.0f,2.2f,0.5f,2},false);
-    auto r4=gamma::Build(cap4,{4.0f,2.2f,0.5f,2},false);
-    assert(r3.status==gamma::Status::Complete &&
-           r4.status==gamma::Status::Complete &&
+    auto r3=gamma_model::Build(cap3,{3.0f,2.2f,0.5f,2},false);
+    auto r4=gamma_model::Build(cap4,{4.0f,2.2f,0.5f,2},false);
+    assert(r3.status==gamma_model::Status::Complete &&
+           r4.status==gamma_model::Status::Complete &&
            r3.writes==11264u && r4.writes==11264u);
     for(std::uint32_t i=0u;i<256u;++i)
         assert(cap3.Get(0x225884A8u+i,1u)==
@@ -135,30 +135,30 @@ int main() {
     // Brightness only changes the second 1024-DWORD table;
     // it does not change the first 256-byte gamma curve.
     Writer dark{},lighter{};
-    auto rd=gamma::Build(dark,{2.2f,2.2f,0.0f,2},false);
-    auto rl=gamma::Build(lighter,{2.2f,2.2f,0.5f,2},false);
-    assert(rd.status==gamma::Status::Complete &&
-           rl.status==gamma::Status::Complete);
+    auto rd=gamma_model::Build(dark,{2.2f,2.2f,0.0f,2},false);
+    auto rl=gamma_model::Build(lighter,{2.2f,2.2f,0.5f,2},false);
+    assert(rd.status==gamma_model::Status::Complete &&
+           rl.status==gamma_model::Status::Complete);
     assert(dark.Get(0x225884A8u+120u,1u)==
            lighter.Get(0x225884A8u+120u,1u));
     assert(dark.Get(0x22582CA8u+768u*4u,4u)!=
            lighter.Get(0x22582CA8u+768u*4u,4u));
 
     // Invalid host inputs do not write anything, including sine LUT.
-    const std::array<gamma::Inputs,7u> invalidCases{{
-        gamma::Inputs{0.0f,2.2f,0.0f,2},
-        gamma::Inputs{-1.0f,2.2f,0.0f,2},
-        gamma::Inputs{2.2f,0.0f,0.0f,2},
-        gamma::Inputs{2.2f,2.2f,-1.0f,2},
-        gamma::Inputs{std::numeric_limits<float>::quiet_NaN(),2.2f,0.0f,2},
-        gamma::Inputs{2.2f,std::numeric_limits<float>::infinity(),0.0f,2},
-        gamma::Inputs{11.0f,2.2f,0.0f,2}
+    const std::array<gamma_model::Inputs,7u> invalidCases{{
+        gamma_model::Inputs{0.0f,2.2f,0.0f,2},
+        gamma_model::Inputs{-1.0f,2.2f,0.0f,2},
+        gamma_model::Inputs{2.2f,0.0f,0.0f,2},
+        gamma_model::Inputs{2.2f,2.2f,-1.0f,2},
+        gamma_model::Inputs{std::numeric_limits<float>::quiet_NaN(),2.2f,0.0f,2},
+        gamma_model::Inputs{2.2f,std::numeric_limits<float>::infinity(),0.0f,2},
+        gamma_model::Inputs{11.0f,2.2f,0.0f,2}
     }};
     for(const auto& bad:invalidCases) {
         Writer invalid{};
-        const auto result=gamma::Build(invalid,bad,true);
-        assert(result.status==gamma::Status::InvalidInput &&
-               result.stage==gamma::Stage::RejectedInput &&
+        const auto result=gamma_model::Build(invalid,bad,true);
+        assert(result.status==gamma_model::Status::InvalidInput &&
+               result.stage==gamma_model::Stage::RejectedInput &&
                result.writes==0u && invalid.count==0u);
     }
 
@@ -167,8 +167,8 @@ int main() {
     for(const std::size_t failIndex:{0u,255u,256u,1500u,4096u,8000u,11775u}) {
         Writer fail{};
         fail.failAt=failIndex;
-        const auto result=gamma::Build(fail,{2.2f,2.2f,0.0f,2},true);
-        assert(result.status==gamma::Status::HostWriteFailed &&
+        const auto result=gamma_model::Build(fail,{2.2f,2.2f,0.0f,2},true);
+        assert(result.status==gamma_model::Status::HostWriteFailed &&
                result.writes==failIndex &&
                fail.count==failIndex &&
                result.failedSourceVA==fail.blockedVA);
