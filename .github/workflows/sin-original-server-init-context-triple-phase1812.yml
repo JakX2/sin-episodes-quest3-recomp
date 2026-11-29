@@ -1,0 +1,45 @@
+name: SiN Phase1812 original server Init context triple decompilation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-init-context-triple-phase1812.yml'
+      - 'include/sin_compat/original_server_init_context_triple_phase1812.hpp'
+      - 'tests/test_original_server_init_context_triple_phase1812.cpp'
+      - 'research/tools/audit_sin_original_server_init_context_triple_phase1812.py'
+      - 'research/tests/phase1812/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-server-init-context-triple-phase1812.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-server-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original server 30B 31B full function exact audit counterfeit rejection
+        run: python3 research/tools/audit_sin_original_server_init_context_triple_phase1812.py --self-test
+      - name: GCC original x86 three pointer token helper 10000 reversible cases
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_init_context_triple_phase1812.cpp -o /tmp/sin-phase1812-gcc
+          /tmp/sin-phase1812-gcc
+      - name: Clang ASan UBSan 10000 context store and retrieve trials
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_init_context_triple_phase1812.cpp -o /tmp/sin-phase1812-san
+          /tmp/sin-phase1812-san
+      - name: Inherited Phase1811 selective server tail original-free source audit
+        run: python3 research/tools/audit_sin_original_server_init_tail_phase1811.py --self-test
+      - name: Standalone Ninja CMake CTest original three-global context helper
+        run: |
+          cmake -S research/tests/phase1812 -B /tmp/sin-phase1812-cmake -G Ninja
+          cmake --build /tmp/sin-phase1812-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1812-cmake --output-on-failure
+
+  windows-native-win32-server-context:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original x86 server global context source model
+        run: cmake -S research/tests/phase1812 -B build-phase1812 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 MSVC original helper reconstruction
+        run: cmake --build build-phase1812 --config Release --parallel
+      - name: Test 10000 native x86 three-pointer context helper roundtrips
+        run: ctest --test-dir build-phase1812 -C Release --output-on-failure
