@@ -688,10 +688,15 @@ private:
                 classArrays::kOriginalShapes[k].elementNativeType:
                 auxArrays::kSourceShapes[
                     k-classArrays::kSourceArrayShapeCount].originalElementType;
+            const auto sourceTableName=classSource?
+                classArrays::kOriginalShapes[k].networkProperty:
+                auxArrays::kSourceShapes[
+                    k-classArrays::kSourceArrayShapeCount].networkProperty;
             const auto props=dynamicPropArrayTokens[k];
             if(arena.Read32(table+kNativeRecvTablePropsOffset)!=props ||
-               arena.Read32(table+kNativeRecvTablePropCountOffset)!=count)
-                throw std::logic_error("generated RecvTable source header drift");
+               arena.Read32(table+kNativeRecvTablePropCountOffset)!=count ||
+               arena.ReadString(arena.Read32(table+12u))!=sourceTableName)
+                throw std::logic_error("generated RecvTable source header/name drift");
             for(std::uint32_t j=0u;j<count;++j) {
                 const auto p=props+j*src::kOriginalRecvPropStride;
                 const std::string sourceIndexName={
