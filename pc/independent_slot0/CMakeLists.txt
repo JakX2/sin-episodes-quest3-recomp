@@ -3858,7 +3858,8 @@ target_include_directories(sin_original_client_native32_source_integrity_phase17
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
 add_test(NAME independent_client_native32_source_integrity_phase1793_native
   COMMAND sin_original_client_native32_source_integrity_phase1793_test
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_static_recvprops_phase1704.csv")
 
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
