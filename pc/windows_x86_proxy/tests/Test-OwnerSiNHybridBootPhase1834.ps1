@@ -97,9 +97,10 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
 "GameInfo"
 {
-  SteamAppId 1300
+  game "SiN Episodes"
   FileSystem
   {
+    SteamAppId 1300  // Original GameInfo includes an inline app mount comment
     SearchPaths
     {
       Game |gameinfo_path|.
@@ -137,7 +138,10 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   Assert-True ($record.GameArguments -ceq ('-game "{0}"' -f (Split-Path -Parent $gameBin))) 'Quoted GameInfo generated incorrect -game argument'
 
   # Invalid app ID MUST fail before the stager can modify any files.
-  Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value 'SteamAppId 1301' 
+  Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
+SteamAppId 1301 // Comment containing 1300 cannot authorize another app
+Game SE1
+'@
   Reset-Events $eventFile $launchFile
   Expect-Error {
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -UseGameInfoFromGameBin -DisposableTestCopyConfirmed
