@@ -1,0 +1,56 @@
+name: SiN Phase1802 original engine-to-client usermessage receive ABI
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-usermessage-receive-phase1802.yml'
+      - 'include/sin_compat/original_engine_usermessage_receive_phase1802.hpp'
+      - 'tests/test_original_engine_usermessage_receive_phase1802.cpp'
+      - 'tests/test_original_engine_usermessage_dd_bridge_phase1802.cpp'
+      - 'research/tools/audit_sin_original_engine_usermessage_receive_phase1802.py'
+      - 'research/tests/phase1802/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-engine-usermessage-receive-phase1802.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original engine/client PE32 receive ABI counterfeit rejection
+        run: python3 research/tools/audit_sin_original_engine_usermessage_receive_phase1802.py --self-test
+      - name: GCC original receive registry and 2500 mixed messages
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_receive_phase1802.cpp -o /tmp/sin-phase1802-gcc
+          /tmp/sin-phase1802-gcc
+      - name: Clang sanitizer original client registry and bounded read
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_usermessage_receive_phase1802.cpp -o /tmp/sin-phase1802-san
+          /tmp/sin-phase1802-san
+      - name: Original-full-history sender to frame to receive callback 1000 cycles
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_dd_bridge_phase1802.cpp -o /tmp/sin-phase1802-integration
+          /tmp/sin-phase1802-integration
+      - name: Original full-history client integration under Clang ASan UBSan
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_usermessage_dd_bridge_phase1802.cpp -o /tmp/sin-phase1802-integration-san
+          /tmp/sin-phase1802-integration-san
+      - name: Inherited Phase1801 original engine frame
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_frame_phase1801.cpp -o /tmp/sin-phase1801-inherited
+          /tmp/sin-phase1801-inherited
+      - name: Original engine-to-client Ninja CMake CTest
+        run: |
+          cmake -S research/tests/phase1802 -B /tmp/sin-phase1802-cmake -G Ninja
+          cmake --build /tmp/sin-phase1802-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1802-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original x86 receive callback registry and full-history test
+        run: cmake -S research/tests/phase1802 -B build-phase1802 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 engine receive path model
+        run: cmake --build build-phase1802 --config Release --parallel
+      - name: Test native Win32 bitreader callback clones and 1000 histories
+        run: ctest --test-dir build-phase1802 -C Release --output-on-failure
