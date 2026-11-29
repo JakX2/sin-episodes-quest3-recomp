@@ -3783,6 +3783,17 @@ target_include_directories(sin_original_client_overlay_prepare_array_phase1787_t
 add_test(NAME independent_client_overlay_prepare_array_phase1787_native
   COMMAND sin_original_client_overlay_prepare_array_phase1787_test)
 
+# Phase1788: source 353B AnimOverlay count-change handler call order,
+# 111B detacher, 149B companion removal, 32B/68B vectors. No gameplay.
+add_executable(sin_original_client_overlay_length_transition_phase1788_test
+  ../../tests/test_original_client_overlay_length_transition_phase1788.cpp)
+target_compile_features(sin_original_client_overlay_length_transition_phase1788_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_overlay_length_transition_phase1788_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_overlay_length_transition_phase1788_native
+  COMMAND sin_original_client_overlay_length_transition_phase1788_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
