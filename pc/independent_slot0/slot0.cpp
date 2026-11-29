@@ -23,6 +23,9 @@
 #if defined(SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754)
 #include "native_original_client_class_descriptor_phase1754.h"
 #endif
+#if defined(SIN_SOURCE_WORLD_RECVTABLE_METADATA_PHASE1755)
+#include "native_original_client_world_recvtable_metadata_phase1755.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2545,6 +2548,23 @@ const sin_independent::native_original_client_class_descriptor_phase1754::
     if(!world || !world->SourceShapeVerified())return nullptr;
     NativeWorld::SetTestClassDescriptor(&sourceShapedHostDescriptor);
     return &sourceShapedHostDescriptor;
+}
+#endif
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_WORLD_RECVTABLE_METADATA_PHASE1755)
+// Original CWorld DT_World static RecvTable has exactly nine 60B
+// RecvProps. This test exports only source-authenticated field NAMES
+// and DECLARED OFFSETS; it does not allocate/construct RecvProp proxies
+// or publish a usable engine RecvTable in ClientClass.
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvtable_metadata_phase1755::
+    InertTableMetadata* __cdecl SiNTestGetWorldRecvTableMetadataPhase1755() noexcept {
+    namespace meta=sin_independent::
+        native_original_client_world_recvtable_metadata_phase1755;
+    if(!Phase1753OwnerReady() ||
+       !SiNTestGetClientClassDescriptorPhase1754())return nullptr;
+    static meta::InertTableMetadata record=meta::SourceMetadata();
+    return &record;
 }
 #endif
 
