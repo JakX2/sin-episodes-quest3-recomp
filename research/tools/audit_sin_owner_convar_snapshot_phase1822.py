@@ -65,12 +65,12 @@ def probe_check():
         raise ValueError("owner server snapshot must be invoked once only")
     if 'std::strcmp(spec.side,"server")==0 &&' not in source:
         raise ValueError("snapshot not restricted to owner server module")
-    if "if(!retail_sha256(path,spec.sha256))" not in source:
+    if "if(!retail_sha256(absolute.data(),spec.sha256))" not in source:
         raise ValueError("existing owner SHA256 load gate missing")
-    if "LoadLibraryExA(path,nullptr,LOAD_WITH_ALTERED_SEARCH_PATH)" not in source:
+    if "LoadLibraryExA(absolute.data(),nullptr,LOAD_WITH_ALTERED_SEARCH_PATH)" not in source:
         raise ValueError("existing owner original Windows load path changed")
-    if source.index("if(!retail_sha256(path,spec.sha256))") > source.index(
-        "LoadLibraryExA(path,nullptr,LOAD_WITH_ALTERED_SEARCH_PATH)"):
+    if source.index("if(!retail_sha256(absolute.data(),spec.sha256))") > source.index(
+        "LoadLibraryExA(absolute.data(),nullptr,LOAD_WITH_ALTERED_SEARCH_PATH)"):
         raise ValueError("owner original DLL loaded before SHA gate")
     return True
 def audit(data):
