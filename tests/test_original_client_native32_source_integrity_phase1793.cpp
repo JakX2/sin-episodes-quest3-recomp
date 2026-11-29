@@ -94,6 +94,32 @@ int main(int argc,char** argv) {
     }
     {
         auto wrong=image.arena;
+        const auto first=wrong.Read32(staticTables[0u]+0u);
+        // Original member offset +44 must match 1,082 source immediates.
+        assert(wrong.Read32(first+44u)==0u);
+        wrong.Write32(first+44u,4u);
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto props=wrong.Read32(staticTables[40u]+0u);
+        const auto sourceProp=props+2u*60u;
+        assert(wrong.Read32(sourceProp+4u)==3u &&
+               wrong.Read32(sourceProp+12u)==32u);
+        wrong.Write32(sourceProp+12u,31u);
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
+        const auto props=wrong.Read32(staticTables[181u]+0u);
+        const auto type4=props+2u*60u;
+        assert(wrong.Read32(type4+4u)==4u &&
+               wrong.Read32(type4+52u)==3u);
+        wrong.Write32(type4+52u,4u);
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
         const auto firstGenerated=wrong.Read32(genericTables[0u]+0u);
         assert(wrong.Read32(firstGenerated+4u)==0u);
         wrong.Write32(firstGenerated+4u,1u); // valid type, wrong source
@@ -163,5 +189,5 @@ int main(int argc,char** argv) {
     assert(!graph::CanPublishRetailNetworking() &&
            !special.CanPublishRetailNetworking() &&
            !image.CanExposeToRetailEngine());
-    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 12 negative cases; retail OFF");
+    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 15 negative cases; retail OFF");
 }
