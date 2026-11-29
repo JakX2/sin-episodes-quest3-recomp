@@ -1,0 +1,47 @@
+name: SiN Phase1783 original 164 ServerClass SendTable/RecvTable pairs
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-client-sendrecv-pairs-phase1783.yml'
+      - 'research/manifests/original_server_sendtable_names_phase1783.csv'
+      - 'research/tools/audit_sin_original_server_client_send_recv_pairs_phase1783.py'
+      - 'research/phases/2026-11-29-original-164-sendrecv-class-table-pairs-phase1783.md'
+      - 'tests/test_original_server_client_send_recv_pairs_phase1783.cpp'
+      - 'include/sin_compat/original_engine_client_class_ids_phase1781.hpp'
+      - 'research/manifests/original_server_source_class_ids_phase1782.csv'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original SendTable/RecvTable matching and image SHA refusal
+        run: python3 research/tools/audit_sin_original_server_client_send_recv_pairs_phase1783.py --self-test
+      - name: SHA-256 lock every genuine server SendTable name and source property count
+        run: |
+          echo "e2cb1c68ee61a61c9ad896e211553fa6446b005cd86abcef1cab8a8ccb18d0f5  research/manifests/original_server_sendtable_names_phase1783.csv" | sha256sum --check
+      - name: GCC 164 actual server SendTable names and 191 client RecvTables
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-gcc
+          /tmp/sin-phase1783-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+      - name: Clang all 164 actual server/client native table-name pairs
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-clang
+          /tmp/sin-phase1783-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+      - name: GCC ASan UBSan casefold, count asymmetries and wrong table refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-san
+          /tmp/sin-phase1783-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1783 -G "Visual Studio 17 2022" -A Win32
+      - name: Build authentic SendTable/RecvTable pairing and inherited class ID test
+        run: cmake --build build-phase1783 --config Release --target sin_original_server_client_send_recv_pairs_phase1783_test sin_original_server_client_class_id_join_phase1782_test --parallel
+      - name: Run source-backed server/client class and table pairing tests
+        run: ctest --test-dir build-phase1783 -C Release --output-on-failure -R "^independent_original_server_client_(send_recv_pairs_phase1783|class_id_join_phase1782)_native$"
