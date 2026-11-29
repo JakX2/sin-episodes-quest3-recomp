@@ -1,0 +1,38 @@
+name: SiN Phase1771 original VClient011 class head and 66 static registrars
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-class-head-phase1771.yml'
+      - 'include/sin_compat/original_client_class_head_phase1771.hpp'
+      - 'tests/test_original_client_class_head_phase1771.cpp'
+      - 'research/tools/audit_sin_original_client_class_head_phase1771.py'
+      - 'research/phases/2026-11-29-original-client-class-head-phase1771.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original 6B GetAllClasses getter, 46B ctor, 21B static registrar refusal
+        run: python3 research/tools/audit_sin_original_client_class_head_phase1771.py --self-test
+      - name: GCC and Clang 24B descriptor and 66 synthetic prepend records
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_class_head_phase1771.cpp -o /tmp/sin-phase1771-gcc
+          /tmp/sin-phase1771-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_class_head_phase1771.cpp -o /tmp/sin-phase1771-clang
+          /tmp/sin-phase1771-clang
+      - name: GCC AddressSanitizer UndefinedBehaviorSanitizer invalid-list refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_class_head_phase1771.cpp -o /tmp/sin-phase1771-san
+          /tmp/sin-phase1771-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1771 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source-shaped 24B ClientClass Win32 test, no game DLL
+        run: cmake --build build-phase1771 --config Release --target sin_original_client_class_head_phase1771_test --parallel
+      - name: Run original 66-class source-shaped host registry test
+        run: ctest --test-dir build-phase1771 -C Release --output-on-failure -R "^independent_client_class_head_phase1771_native$"

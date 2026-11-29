@@ -3577,6 +3577,18 @@ target_include_directories(sin_original_client_baseentity_handle_receive_phase17
 add_test(NAME independent_client_baseentity_handles_phase1770_native
   COMMAND sin_original_client_baseentity_handle_receive_phase1770_test)
 
+# Phase1771: source-authenticated VClient011 slot5 class-head enumeration
+# and 66 static 21B linked-list registrars, PORTABLE/Win32 test-only.
+# This does NOT register any ClientClass with a game engine.
+add_executable(sin_original_client_class_head_phase1771_test
+  ../../tests/test_original_client_class_head_phase1771.cpp)
+target_compile_features(sin_original_client_class_head_phase1771_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_class_head_phase1771_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_class_head_phase1771_native
+  COMMAND sin_original_client_class_head_phase1771_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
