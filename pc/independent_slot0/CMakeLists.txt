@@ -2617,6 +2617,61 @@ add_test(NAME independent_client_world_recvprops_phase1756_actual_dll_native
 set_tests_properties(independent_client_world_recvprops_phase1756_actual_dll_native
   PROPERTIES TIMEOUT 90)
 
+# Phase1758: real original 748B DT_BaseEntity 24x60B source
+# table inherited by CWorld only in a SEPARATE host diagnostic DLL.
+# Nested datatables, custom EHANDLE/PVS setters and the real client
+# ClientClass.recvTable remain disabled; no retail game registration.
+add_library(sin_slot0_client_phase1758_baseentity_fixture SHARED
+  slot0.cpp original_ammo_definitions.cpp weapon_network_contract.cpp
+  native_weapon_datatables.cpp
+  native_client_overlay_watchers.cpp native_client_overlay_history.cpp
+  native_client_overlay_interpolate.cpp native_client_overlay_pool.cpp
+  native_client_overlay_events.cpp native_client_vgui_button.cpp)
+target_compile_features(sin_slot0_client_phase1758_baseentity_fixture
+  PRIVATE cxx_std_17)
+target_compile_definitions(sin_slot0_client_phase1758_baseentity_fixture PRIVATE
+  SIN_ROLE_client=1 SIN_SYNTHETIC_CLIENT_ENTITYLIST_LIVE=1
+  SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747=1
+  SIN_SOURCE_WORLD_HANDLE_VIRTUALS_PHASE1748=1
+  SIN_SOURCE_WORLD_ENTITY_GETTERS_PHASE1749=1
+  SIN_SOURCE_MANAGER_CALLBACKS_PHASE1750=1
+  SIN_SOURCE_RENDER_LIST_PHASE1751=1
+  SIN_SOURCE_RENDER_GROWTH_PHASE1752=1
+  SIN_SOURCE_CLIENT_CLASS_CREATOR_PHASE1753=1
+  SIN_SOURCE_CLIENT_CLASS_DESCRIPTOR_PHASE1754=1
+  SIN_SOURCE_WORLD_RECVTABLE_METADATA_PHASE1755=1
+  SIN_SOURCE_WORLD_RECVPROP_CONSTRUCTORS_PHASE1756=1
+  SIN_SOURCE_BASEENTITY_RECVTABLE_PHASE1758=1)
+target_include_directories(sin_slot0_client_phase1758_baseentity_fixture
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+set_target_properties(sin_slot0_client_phase1758_baseentity_fixture PROPERTIES
+  OUTPUT_NAME "client_baseentity_recvtable_fixture_phase1758"
+  PREFIX ""
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fixture-only")
+
+add_executable(sin_original_client_baseentity_phase1758_test
+  test_original_client_entitylist_factory_actual_dll.cpp)
+target_compile_features(sin_original_client_baseentity_phase1758_test
+  PRIVATE cxx_std_17)
+target_compile_definitions(sin_original_client_baseentity_phase1758_test
+  PRIVATE SIN_PHASE1747_TEST_SPATIAL=1 SIN_PHASE1748_TEST_HANDLE=1
+          SIN_PHASE1749_TEST_WORLD_GETTERS=1
+          SIN_PHASE1750_TEST_MANAGER=1 SIN_PHASE1751_TEST_RENDER=1
+          SIN_PHASE1752_TEST_GROWTH=1 SIN_PHASE1753_TEST_CREATOR=1
+          SIN_PHASE1754_TEST_DESCRIPTOR=1 SIN_PHASE1755_TEST_METADATA=1
+          SIN_PHASE1756_TEST_RECVPROPS=1
+          SIN_PHASE1758_TEST_BASEENTITY=1)
+target_include_directories(sin_original_client_baseentity_phase1758_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_dependencies(sin_original_client_baseentity_phase1758_test
+  sin_slot0_client_phase1758_baseentity_fixture)
+add_test(NAME independent_client_baseentity_phase1758_actual_dll_native
+  COMMAND sin_original_client_baseentity_phase1758_test
+    "$<TARGET_FILE:sin_slot0_client_phase1758_baseentity_fixture>"
+    --fixture-baseentity-phase1758)
+set_tests_properties(independent_client_baseentity_phase1758_actual_dll_native
+  PROPERTIES TIMEOUT 90)
+
 # Phase1689 original-source gate is separate from the loaded
 # replacement DLL regression: public CI uses ONLY invented
 # sparse opcode windows and mutation tests. The owner-only
