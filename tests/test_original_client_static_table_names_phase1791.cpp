@@ -37,11 +37,13 @@ int main(int argc,char** argv) {
     std::ifstream manifest(argv[2]);
     assert(manifest.good());
     std::string line;
-    assert(std::getline(manifest,line) &&
-           line=="table_ordinal,original_recvtable_va,original_recvtable_name,"
+    assert(std::getline(manifest,line));
+    if(!line.empty() && line.back()=='\r')line.pop_back();
+    assert(line=="table_ordinal,original_recvtable_va,original_recvtable_name,"
                  "source_property_count,original_props_va");
     std::size_t n=0u,declared=0u;
     while(std::getline(manifest,line)) {
+        if(!line.empty() && line.back()=='\r')line.pop_back();
         if(line.empty())continue;
         std::vector<std::string> cols;
         std::size_t start=0u;
