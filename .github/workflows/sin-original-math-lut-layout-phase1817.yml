@@ -1,0 +1,52 @@
+name: SiN Phase1817 corrected eight gamma tables, contiguous original math LUT image
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-math-lut-layout-phase1817.yml'
+      - 'include/sin_compat/original_math_lut_layout_phase1817.hpp'
+      - 'research/catalog/original_math_gamma_table_boundaries_phase1815.json'
+      - 'research/tools/audit_sin_original_math_gamma_table_boundaries_phase1815.py'
+      - 'research/tools/audit_sin_original_math_lut_layout_phase1817.py'
+      - 'research/phases/2026-11-29-original-math-gamma-loop-audit-phase1815.md'
+      - 'research/phases/2026-11-29-original-math-lut-layout-phase1817.md'
+      - 'tests/test_original_math_lut_layout_phase1817.cpp'
+      - 'research/tests/phase1817/**'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-math-global-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Corrected Phase1815 original 833B gamma loop manifest self-test
+        run: python3 research/tools/audit_sin_original_math_gamma_table_boundaries_phase1815.py --self-test
+      - name: Phase1817 original 10 contiguous arrays, eight gamma outputs, fake-source rejection
+        run: python3 research/tools/audit_sin_original_math_lut_layout_phase1817.py --self-test
+      - name: GCC verify 11,776 original source element write positions and bounded 34,048B image
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_math_lut_layout_phase1817.cpp -o /tmp/sin-phase1817-gcc
+          /tmp/sin-phase1817-gcc
+      - name: Clang ASan UBSan 10 contiguous math lookup arrays with mixed 1/4-byte store widths
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_math_lut_layout_phase1817.cpp -o /tmp/sin-phase1817-san
+          /tmp/sin-phase1817-san
+      - name: Inherited Phase1814 sine and Phase1816 exponent exact source-only validations
+        run: |
+          python3 research/tools/audit_sin_original_mathlib_sine_table_phase1814.py --self-test
+          python3 research/tools/audit_sin_original_math_exponent_table_phase1816.py --self-test
+      - name: Standalone Ninja CMake CTest original source math LUT image
+        run: |
+          cmake -S research/tests/phase1817 -B /tmp/sin-phase1817-build -G Ninja
+          cmake --build /tmp/sin-phase1817-build --parallel
+          ctest --test-dir /tmp/sin-phase1817-build --output-on-failure
+
+  windows-native-win32-original-math-global-image:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 34,048B math global image model
+        run: cmake -S research/tests/phase1817 -B build-phase1817 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile strict native MSVC x86 math global address mapper
+        run: cmake --build build-phase1817 --config Release --parallel
+      - name: Test every one of 11,776 source arithmetic LUT writes with checked boundaries
+        run: ctest --test-dir build-phase1817 -C Release --output-on-failure

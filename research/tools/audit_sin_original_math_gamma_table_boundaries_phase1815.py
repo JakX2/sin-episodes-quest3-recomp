@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Read-only original 2006 PE32 833B gamma helper loop-boundary audit.
 
+Phase1817 correction: the fifth loop writes BOTH 4096 float32 and
+4096 uint8 entries. The corrected original source has EIGHT tables.
+
 Original server.dll entire SHA256 and complete 833B function hash are
 required before interpreting source loop table VAs, sizes, original
 x87 store opcodes and 7 downstream rel32 calls. No proprietary
@@ -34,8 +37,8 @@ def load_manifest():
             raise ValueError("original gamma loop count mismatch")
         if "stores" in loop:
             stores=loop["stores"]
-            if i!=2 or len(stores)!=3:
-                raise ValueError("expected only 3 related original float tables")
+            if not ((i==2 and len(stores)==3) or (i==4 and len(stores)==2)):
+                raise ValueError("expected three 256-float or two 4096 float/byte tables")
         else:
             stores=[loop]
         for table in stores:
@@ -54,8 +57,8 @@ def load_manifest():
     for previous,next_one in zip(intervals,intervals[1:]):
         if previous[1]>next_one[0]:
             raise ValueError("original research table intervals unexpectedly overlap")
-    if len(intervals)!=7:
-        raise ValueError("expected 7 distinct original source gamma tables")
+    if len(intervals)!=8:
+        raise ValueError("expected 8 distinct original source gamma tables")
     if data["loops"][3]["first_index"]!=1 or data["loops"][3]["last_index"]!=1024:
         raise ValueError("source 1-based DWORD gamma table indexing lost")
     return data
@@ -65,6 +68,8 @@ def expected_store_opcode(table):
     width=table["width_bytes"]
     if width==1:
         return bytes.fromhex("8886")+struct.pack("<I",address)
+    if table["store_va"]=="0x2226D07D":
+        return bytes.fromhex("d914b5")+struct.pack("<I",address)
     if table["store_va"] in ("0x2226CF77","0x2226CF8D","0x2226CFA3"):
         return bytes.fromhex("d91cb5")+struct.pack("<I",address)
     return bytes.fromhex("8904b5")+struct.pack("<I",address)
@@ -98,6 +103,12 @@ def audit(raw):
             assert pe.read(callsite,len(op))==op,(
                 "original x87 gamma table store instruction mismatch: "+
                 hex(callsite))
+    # Phase1817: this FIRST gamma float FST has a subsequent source
+    # clamp overwrite when the calculated intensity exceeds 1.0.
+    # The second output of the SAME loop is a 4096-byte color LUT.
+    assert pe.read(0x2226D07D,7)==bytes.fromhex("d914b5a8445822")
+    assert pe.read(0x2226D08B,11)==bytes.fromhex("c704b5a84458220000803f")
+    assert pe.read(0x2226D0C7,6)==bytes.fromhex("8886a8045822")
     # One original gamma DWORD table increments the pointer INDEX
     # before the output store, as in Phase1814's sine x87 loop.
     assert pe.read(0x2226CFED,3)==bytes.fromhex("83c601")
@@ -124,9 +135,11 @@ def audit(raw):
         "whole_original_server_sha256":True,
         "complete_original_gamma_helper_bytes":n,
         "exact_original_loops":5,
-        "distinct_original_lookup_tables":7,
+        "distinct_original_lookup_tables":8,
         "source_table_lengths":[x["bound"] for x in data["loops"]],
         "one_based_1024_dword_table":True,
+        "phase1817_final_loop_has_two_outputs":True,
+        "final_4096_float_source_range":"0x225844A8..0x225884A7",
         "original_pow_like_edges":6,
         "original_additional_gamma_helper_edges":1,
         "numerically_reconstructed":False,
@@ -143,7 +156,7 @@ def self_test():
         assert "SHA-256 mismatch" in str(exc)
     else:
         raise AssertionError("counterfeit accepted")
-    print("PASS Phase1815 original-free 833B gamma helper 5 loop/7 table source-map and fake-original rejection")
+    print("PASS Phase1817 corrected 833B gamma helper 5 loops/8 tables and fake-original rejection")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
