@@ -1,0 +1,50 @@
+name: SiN Phase1827 original dictionary provider vector insertion native source model
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dictionary-vector-phase1827.yml'
+      - 'include/sin_compat/original_dictionary_vector_phase1827.hpp'
+      - 'tests/test_original_dictionary_vector_phase1827.cpp'
+      - 'tests/test_original_dictionary_vector_native_phase1827.cpp'
+      - 'research/tools/audit_sin_original_dictionary_vector_phase1827.py'
+      - 'research/tests/phase1827/**'
+      - 'research/phases/2026-11-29-original-dictionary-vector-phase1827.md'
+  workflow_dispatch:
+jobs:
+  linux-original-free-dictionary-vector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit original five 16B/46B/53B/46B/110B dictionary native methods and counterfeit rejection
+        run: python3 research/tools/audit_sin_original_dictionary_vector_phase1827.py --self-test
+      - name: Inherited eleven original 6B static object getter source audit
+        run: python3 research/tools/audit_sin_original_server_static_getters_phase1826.py --self-test
+      - name: GCC bounded original 5-entry dictionary vectors, capacity grows 8,16,32,64
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dictionary_vector_phase1827.cpp -o /tmp/sin-phase1827-gcc
+          /tmp/sin-phase1827-gcc
+      - name: Clang ASan UBSan original dictionary source count/allocator virtual safety
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dictionary_vector_phase1827.cpp -o /tmp/sin-phase1827-san
+          /tmp/sin-phase1827-san
+      - name: Standalone Ninja CMake CTest original 5 dictionary entries and growth
+        run: |
+          cmake -S research/tests/phase1827 -B /tmp/sin-phase1827 -G Ninja
+          cmake --build /tmp/sin-phase1827 --parallel
+          ctest --test-dir /tmp/sin-phase1827 --output-on-failure
+  windows-native-win32-dictionary-provider-vtable:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 dictionary real THISCALL slot9 + 5 static getters + 6 AutoGameSystems
+        run: cmake -S research/tests/phase1827 -B build-phase1827 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original bounded dictionary vector source and native slot9 provider
+        run: cmake --build build-phase1827 --config Release --parallel
+      - name: Test 128 native Win32 five dictionary insertions, six source AutoGameSystem array appends, 7 system virtual init callbacks
+        run: ctest --test-dir build-phase1827 -C Release --output-on-failure
+      - name: Rebuild inherited full Phase1824 Win32 Init source composition including all original 11 getters
+        run: cmake -S research/tests/phase1824 -B build-phase1824-phase1827 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile inherited original selected server startup source order
+        run: cmake --build build-phase1824-phase1827 --config Release --parallel
+      - name: Verify inherited native ServerGameDLL003 Init still fail closed at original unsolved gates
+        run: ctest --test-dir build-phase1824-phase1827 -C Release --output-on-failure
