@@ -77,8 +77,6 @@ def audit(blobs):
     assert rel32(0x221E7CA5,server.read(0x221E7CA5,5))==0x220224C0
     assert rel32(0x221E7CC0,server.read(0x221E7CC0,5))==0x22022760
     assert server.read(0x221E7CC9,2)==bytes.fromhex("8902")
-    # 6-byte x86 ReadFromBuffer source is carried forward by Phase1801.
-    assert engine.read(0x200FB986,2)==bytes.fromhex("6a08")
     return {
         "original_DLLs":2, "pinned_original_regions":len(FUNCTIONS["engine"])+len(FUNCTIONS["server"]),
         "interface":"ServerGameDLL003","message_info_vtable_byte_offset":0x70,
