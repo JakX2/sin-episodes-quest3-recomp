@@ -24,6 +24,7 @@
 #include "sin_compat/original_server_array_append_phase1825.hpp"
 #include "sin_compat/original_server_static_getters_phase1826.hpp"
 #include "sin_compat/original_server_dual_cache_gates_phase1829.hpp"
+#include "sin_compat/original_server_init_final_tail_phase1830.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +40,7 @@ namespace systems=original_server_autogamesystem_phase660;
 namespace append=original_server_array_append_phase1825;
 namespace static_getters=original_server_static_getters_phase1826;
 namespace cache=original_server_dual_cache_gates_phase1829;
+namespace final_tail=original_server_init_final_tail_phase1830;
 
 // COMPLETE original source 875-byte ServerGameDLL003::Init:
 //   VA 0x221E7640, returns x86 RET 0x10.
@@ -71,7 +73,9 @@ enum class Code : std::uint8_t {
     AutoGameSystemsFailed,
     UnimplementedBooleanGates,
     CacheGateHostUnavailable, CacheGateRequiresUnimplementedParser,
-    UnimplementedPostCacheTail
+    UnimplementedPostCacheTail,
+    FinalTailHostUnavailable, FinalTailHostCallbackFailed,
+    OriginalSelectedTailReconstructedNotRetailBoot
 };
 enum class Stage : std::uint8_t {
     None, RequiredInterfacesAndSoundEmitter,
@@ -80,7 +84,8 @@ enum class Stage : std::uint8_t {
     ConvarRegisterAndDeveloper, RequiredSvCheats,
     RegistrationObjectsUnimplemented, SourceSixArrayAppends,
     StaticObjectRegistrations, SecondGameEvent, AutoGameSystems, TwoMoreRequiredBooleanGates,
-    SourceDualCacheGates, PostCacheOriginalTail
+    SourceDualCacheGates, PostCacheOriginalTail,
+    OriginalSourceFinalTail
 };
 struct Dependencies final {
     interface_prefix::IHost& engineHost;
@@ -118,6 +123,9 @@ struct Dependencies final {
     void* syntheticDictionaryProvider=nullptr;
     bool exerciseOriginalNoCacheFastPathsSyntheticOnly=false;
     cache::IHost* syntheticCacheFileProbe=nullptr;
+    bool exerciseOriginalFinalTailSyntheticOnly=false;
+    final_tail::IHost* syntheticFinalTailHost=nullptr;
+    std::uint32_t sourceGameStatsInterfaceToken=0u;
 };
 struct Result final {
     Code code=Code::InvalidSyntheticInput;
@@ -132,6 +140,8 @@ struct Result final {
     append::Result sixSourceArrayAppends{};
     static_getters::Result staticObjectRegistrations{};
     cache::DualResult sourceCacheInitialization{};
+    final_tail::Result sourceFinalTail{};
+    bool syntheticSourceSelectivelyReachedOriginalTrueExit=false;
     std::uint32_t originalBlockedSiteVA=0u;
     std::size_t gameEventCalls=0u;
     bool gameEventFirstReturned=false;
