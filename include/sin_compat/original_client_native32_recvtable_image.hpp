@@ -726,10 +726,19 @@ private:
                     static_cast<char>('0'+(j/10u)%10u),
                     static_cast<char>('0'+j%10u)
                 };
-                if(arena.Read32(p+kNativeRecvPropTypeOffset)!=nativeType ||
+                // Original generic array builder loads the same
+                // global 256-entry .data numeric-name pointer table for
+                // EVERY generated descriptor. Checking only the name
+                // text is insufficient: an independently allocated
+                // byte-identical string is not a correct alias.
+                const auto poolToken=arena.Read32(
+                    numericIndexNamePointerTable+j*4u);
+                if(poolToken!=numericIndexNameTokens[j] ||
+                   arena.Read32(p+kNativeRecvPropTypeOffset)!=nativeType ||
                    arena.Read32(p+kNativeRecvPropMemberOffset)!=j*stride ||
-                   arena.ReadString(arena.Read32(p))!=sourceIndexName)
-                    throw std::logic_error("source generated child descriptor drift");
+                   arena.Read32(p)!=poolToken ||
+                   arena.ReadString(poolToken)!=sourceIndexName)
+                    throw std::logic_error("source generated child descriptor/name alias drift");
             }
             return;
         }
