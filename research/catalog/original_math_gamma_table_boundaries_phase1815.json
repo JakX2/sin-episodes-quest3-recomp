@@ -99,7 +99,7 @@
           "width_bytes": 4,
           "base_va": "0x225844A8",
           "first_written_va": "0x225844A8",
-          "last_written_va": "0x225884A7",
+          "last_written_va": "0x225884A4",
           "note": "source x87 FST float writes unclamped calculated gamma intensity, except a post-comparison overwrite clamps values greater than 1.0; store at +0x2226D07D and override at +0x2226D08B"
         },
         {
