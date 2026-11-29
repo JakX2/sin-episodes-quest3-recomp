@@ -3832,6 +3832,21 @@ add_test(NAME independent_client_static_table_names_phase1791_native
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_static_recvtable_names_phase1791.csv")
 
+# Phase1792: opt-in 191 original ClientClass 24B native32 records
+# with source server ClassInfo 16B order and class ID field +0x14.
+# No actual VClient011.slot5, networking, class creators or x86 callbacks.
+add_executable(sin_original_client_classinfo_native32_phase1792_test
+  ../../tests/test_original_client_classinfo_native32_phase1792.cpp)
+target_compile_features(sin_original_client_classinfo_native32_phase1792_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_classinfo_native32_phase1792_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_classinfo_native32_phase1792_native
+  COMMAND sin_original_client_classinfo_native32_phase1792_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_source_class_ids_phase1782.csv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_sendtable_names_phase1783.csv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
