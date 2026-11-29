@@ -65,6 +65,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_MOVE_PHASE1769)
 #include "native_original_client_baseentity_move_phase1769.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_HANDLE_PROXIES_PHASE1770)
+#include "native_original_client_baseentity_handle_receive_phase1770.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -3224,6 +3227,63 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     mc.valueProxy=&move::SourceMoveCollideToHost;
     hostWorld=world;
     // Game-facing ClientClass.recvTable and networking remain disabled.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_HANDLE_PROXIES_PHASE1770)
+// Last three test-only source BaseEntity custom receive fields: owner handle,
+// effect handle and moveparent. Original 49-byte CDECLs ONLY translate
+// input DWORD -> output handle. No entity lookup/engine virtual is invoked.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostHandlesPhase1770(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace h=sin_independent::
+        native_original_client_baseentity_handle_receive_phase1770;
+    return h::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldHandlesPhase1770() noexcept {
+    namespace h=sin_independent::
+        native_original_client_baseentity_handle_receive_phase1770;
+    namespace src=sin_compat::
+        original_client_baseentity_handle_receive_phase1770;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldMovePhase1769());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0u].dataTable)return nullptr;
+    auto* base=world->props[0u].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable ||
+       base->props[19u].dataTable->count!=8 ||
+       !base->props[17u].valueProxy ||
+       !base->props[18u].valueProxy)return nullptr;
+    for(const auto& item:src::kFields) {
+        const auto& prop=base->props[item.baseSlot];
+        if(prop.type!=rx::RecvType::Int ||
+           prop.fieldOffset!=static_cast<std::int32_t>(item.offset))
+            return nullptr;
+        const auto callback=item.kind==src::Kind::MoveParent ?
+            &h::SourceMoveParentHandleToHost :
+            &h::SourceOwnerEffectHandleToHost;
+        if(prop.valueProxy && prop.valueProxy!=callback)return nullptr;
+    }
+    for(const auto& item:src::kFields) {
+        auto& prop=base->props[item.baseSlot];
+        prop.valueProxy=item.kind==src::Kind::MoveParent ?
+            &h::SourceMoveParentHandleToHost :
+            &h::SourceOwnerEffectHandleToHost;
+    }
+    hostWorld=world;
+    // All 24 BaseEntity source slots now have host-owned diagnostic proxies.
+    // Retail ClientClass.recvTable and original decoder stay NULL/disabled.
     return world;
 }
 #endif

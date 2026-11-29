@@ -55,6 +55,9 @@
 #if defined(SIN_PHASE1769_TEST_MOVE)
 #include "native_original_client_baseentity_move_phase1769.h"
 #endif
+#if defined(SIN_PHASE1770_TEST_HANDLES)
+#include "native_original_client_baseentity_handle_receive_phase1770.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -404,7 +407,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-simtime-phase1766")==0 ||
         std::strcmp(argv[2],"--fixture-effects-phase1767")==0 ||
         std::strcmp(argv[2],"--fixture-everytick-phase1768")==0 ||
-        std::strcmp(argv[2],"--fixture-move-phase1769")==0))
+        std::strcmp(argv[2],"--fixture-move-phase1769")==0 ||
+        std::strcmp(argv[2],"--fixture-handles-phase1770")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -504,9 +508,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1770_TEST_HANDLES)
+    const bool phase1770Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-handles-phase1770")==0;
+#else
+    const bool phase1770Fixture=false;
+#endif
 #if defined(SIN_PHASE1769_TEST_MOVE)
-    const bool phase1769Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-move-phase1769")==0;
+    const bool phase1769Fixture=phase1770Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-move-phase1769")==0);
 #else
     const bool phase1769Fixture=false;
 #endif
@@ -986,6 +997,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1770Fixture?
+                            "SiNTestGetWorldHandlesPhase1770":
                             phase1769Fixture?
                             "SiNTestGetWorldMovePhase1769":
                             phase1768Fixture?
@@ -1072,6 +1085,11 @@ int main(int argc,char** argv) {
 #endif
 #if defined(SIN_PHASE1769_TEST_MOVE)
                             if(phase1769Fixture && (k==17u || k==18u))
+                                safe=true;
+#endif
+#if defined(SIN_PHASE1770_TEST_HANDLES)
+                            if(phase1770Fixture &&
+                               (k==13u || k==14u || k==15u))
                                 safe=true;
 #endif
                             if((!safe && p.valueProxy!=nullptr) ||
@@ -1865,6 +1883,92 @@ int main(int argc,char** argv) {
                                     return fail(186,"move DWORD owner isolation and retail decoder");
                             }
 #endif
+
+#if defined(SIN_PHASE1770_TEST_HANDLES)
+                            if(phase1770Fixture) {
+                                namespace handles=sin_compat::
+                                    original_client_baseentity_handle_receive_phase1770;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostHandlesPhase1770");
+                                if(!pi ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)))
+                                    return fail(187,"source three EHANDLE fixture installer absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u))
+                                    return fail(188,"EHANDLE receiver synthetic owner refusal");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                const auto* const slots=base->props;
+                                if(slots[13u].valueProxy==nullptr ||
+                                   slots[14u].valueProxy==nullptr ||
+                                   slots[15u].valueProxy==nullptr ||
+                                   slots[13u].valueProxy!=slots[14u].valueProxy ||
+                                   slots[15u].valueProxy==slots[13u].valueProxy)
+                                    return fail(189,"original identical 49B owner/effect handle callbacks");
+                                rx::NativeProxyData input{};
+                                auto invoke=[&](unsigned slot,std::uint32_t val)->bool {
+                                    input.prop=&slots[slot];
+                                    input.value.integer=val;
+                                    return invoke_cdecl_three(
+                                        reinterpret_cast<void*>(
+                                            slots[slot].valueProxy),
+                                        &input,fixtureEntity,
+                                        owner+slots[slot].fieldOffset);
+                                };
+                                const std::uint32_t samples[]{
+                                    0u,1u,0x7ffu,0x800u,0x1ffffeu,0x1fffffu,
+                                    0x7fffffffu,0x80000000u,0xffffffffu
+                                };
+                                for(const auto& item:handles::kFields) {
+                                    const auto& prop=slots[item.baseSlot];
+                                    if(prop.type!=rx::RecvType::Int ||
+                                       prop.fieldOffset!=static_cast<std::int32_t>(
+                                             item.offset) ||
+                                       !owned(module,reinterpret_cast<const void*>(
+                                             prop.valueProxy)))
+                                        return fail(190,"source EHANDLE original exact native slot geometry");
+                                    const auto before=owner[item.offset-1u];
+                                    const auto after=owner[item.offset+4u];
+                                    for(const auto val:samples) {
+                                        if(!invoke(item.baseSlot,val))
+                                            return fail(191,"source handle CDECL caller ESP balance");
+                                        const auto actual=handles::DecodeNetworkHandle(val);
+                                        std::uint32_t loaded=0u;
+                                        std::memcpy(&loaded,owner+item.offset,4u);
+                                        if(loaded!=actual ||
+                                           owner[item.offset-1u]!=before ||
+                                           owner[item.offset+4u]!=after)
+                                            return fail(192,"source 11-bit index / 12-bit serial and sentinel");
+                                    }
+                                }
+                                const auto* const collision=base->props[19u].dataTable;
+                                // All 24 original BaseEntity metadata slots are
+                                // represented with source-shaped test proxies,
+                                // including three nested tables with child leaves.
+                                if(!collision || collision->count!=8 ||
+                                   !collision->props ||
+                                   record->recvTable!=nullptr)
+                                    return fail(193,"complete fixture must not publish retail datatable");
+                                for(unsigned j=0u;j<24u;++j) {
+                                    const auto& prop=slots[j];
+                                    if(j==0u || j==19u || j==21u) {
+                                        if(!prop.dataTable || !prop.dataTable->props)
+                                            return fail(194,"missing source nested receive subtree");
+                                    } else if(!prop.valueProxy ||
+                                       !owned(module,reinterpret_cast<const void*>(
+                                           prop.valueProxy))) {
+                                        return fail(195,"source BaseEntity 24-slot fixture leaf incomplete");
+                                    }
+                                }
+                                for(unsigned j=0u;j<8u;++j)
+                                    if(!collision->props[j].valueProxy ||
+                                       !owned(module,reinterpret_cast<const void*>(
+                                           collision->props[j].valueProxy)))
+                                        return fail(196,"source collision child proxy incomplete");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -2069,7 +2173,13 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1769Fixture?
+            std::puts(phase1770Fixture?
+                      "PASS Phase1770 loaded PE32 client.dll: source-identical "
+                      "49B owner/effect/moveparent handle conversion, all "
+                      "24 BaseEntity source slots and all 8 collision child "
+                      "test-only proxies, x86 ESP balanced, production "
+                      "engine networking BLOCKED" :
+                      phase1769Fixture?
                       "PASS Phase1769 loaded PE32 client.dll: original 28B "
                       "movetype and 18B movecollide CDECL; unconditional "
                       "owner+0x144/+0x148 reset, ordered updates and x86 "
@@ -2399,7 +2509,9 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestReadHostEveryTickEventsPhase1768") ||
        GetProcAddress(module,"SiNTestGetWorldEveryTickPhase1768") ||
        GetProcAddress(module,"SiNTestInstallHostMovePhase1769") ||
-       GetProcAddress(module,"SiNTestGetWorldMovePhase1769"))
+       GetProcAddress(module,"SiNTestGetWorldMovePhase1769") ||
+       GetProcAddress(module,"SiNTestInstallHostHandlesPhase1770") ||
+       GetProcAddress(module,"SiNTestGetWorldHandlesPhase1770"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
