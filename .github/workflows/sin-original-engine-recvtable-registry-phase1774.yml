@@ -1,0 +1,39 @@
+name: SiN Phase1774 original engine RecvTable indexed registry append
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-recvtable-registry-phase1774.yml'
+      - 'include/sin_compat/original_engine_recvtable_registry_phase1774.hpp'
+      - 'include/sin_compat/original_engine_class_collector_phase1773.hpp'
+      - 'tests/test_original_engine_recvtable_registry_phase1774.cpp'
+      - 'research/tools/audit_sin_original_engine_recvtable_registry_phase1774.py'
+      - 'research/phases/2026-11-29-original-engine-recvtable-registry-phase1774.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original x86 CALL and wrong owner image refusal
+        run: python3 research/tools/audit_sin_original_engine_recvtable_registry_phase1774.py --self-test
+      - name: GCC and Clang 8-byte/16-bit indexed RecvTable list
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_recvtable_registry_phase1774.cpp -o /tmp/sin-phase1774-gcc
+          /tmp/sin-phase1774-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_recvtable_registry_phase1774.cpp -o /tmp/sin-phase1774-clang
+          /tmp/sin-phase1774-clang
+      - name: GCC ASan UBSan 16-bit list limits and nested-cycle tests
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_recvtable_registry_phase1774.cpp -o /tmp/sin-phase1774-san
+          /tmp/sin-phase1774-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1774 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source-only indexed registry and prior source engine collector
+        run: cmake --build build-phase1774 --config Release --target sin_original_engine_recvtable_registry_phase1774_test sin_original_engine_class_collector_phase1773_test --parallel
+      - name: Run 16-bit slot linked-list and source collector tests
+        run: ctest --test-dir build-phase1774 -C Release --output-on-failure -R "^independent_client_class_(engine_collector_phase1773|engine_recvtable_registry_phase1774)_native$"
