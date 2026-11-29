@@ -5,6 +5,7 @@ on:
       - '.github/workflows/sin-original-engine-usermessage-frame-phase1801.yml'
       - 'include/sin_compat/original_engine_usermessage_frame_phase1801.hpp'
       - 'tests/test_original_engine_usermessage_frame_phase1801.cpp'
+      - 'tests/test_original_engine_usermessage_dd_bridge_phase1801.cpp'
       - 'research/tools/audit_sin_original_engine_usermessage_phase1801.py'
       - 'research/tests/phase1801/CMakeLists.txt'
       - 'research/phases/2026-11-29-original-engine-usermessage-frame-phase1801.md'
@@ -33,6 +34,10 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_wire_bits_phase1799.cpp -o /tmp/sin-phase1799-inherited
           /tmp/sin-phase1799-inherited
+      - name: Bridge original DDDecisionMade full history through engine framing to client
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_dd_bridge_phase1801.cpp -o /tmp/sin-phase1801-bridge
+          /tmp/sin-phase1801-bridge
       - name: Isolated Ninja CMake CTest original SVC frame
         run: |
           cmake -S research/tests/phase1801 -B /tmp/sin-phase1801-cmake -G Ninja
