@@ -1,0 +1,52 @@
+name: SiN Phase1786 source-authenticated overlay helper ABI and dispatches
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-overlay-helper-dispatch-phase1786.yml'
+      - 'include/sin_compat/original_client_overlay_original_helper_phase1786.hpp'
+      - 'include/sin_compat/original_client_overlay_proxy_offset.hpp'
+      - 'tests/test_original_client_overlay_original_helper_phase1786.cpp'
+      - 'tests/test_original_client_special_overlay_graph_phase1784.cpp'
+      - 'research/tools/audit_sin_original_overlay_helper_abi_phase1786.py'
+      - 'research/phases/2026-11-29-original-overlay-helper-dispatch-phase1786.md'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic source instruction audit and SHA refusal
+        run: python3 research/tools/audit_sin_original_overlay_helper_abi_phase1786.py --self-test
+      - name: GCC six source-written helper words, four callback frames
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_original_helper_phase1786.cpp -o /tmp/sin-phase1786-gcc
+          /tmp/sin-phase1786-gcc
+      - name: Clang six source-written helper words and negative paths
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_original_helper_phase1786.cpp -o /tmp/sin-phase1786-clang
+          /tmp/sin-phase1786-clang
+      - name: Clang AddressSanitizer UndefinedBehaviorSanitizer helper paths
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_overlay_original_helper_phase1786.cpp -o /tmp/sin-phase1786-san
+          /tmp/sin-phase1786-san
+      - name: Real 191 source classes 227-table graph with old and new proxy models
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-phase1786-graph
+          /tmp/sin-phase1786-graph research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Inherited bounded Phase1785 28B helper regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_overlay_aux_context_phase1785.cpp -o /tmp/sin-phase1785
+          /tmp/sin-phase1785
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Visual Studio 2022 native PE32
+        run: cmake -S pc/independent_slot0 -B build-phase1786 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original helper, Phase1785, and source class integration
+        run: cmake --build build-phase1786 --config Release --target sin_original_client_overlay_original_helper_phase1786_test sin_original_client_overlay_aux_context_phase1785_test sin_original_client_special_overlay_graph_phase1784_test --parallel
+      - name: Execute host-only native Win32 dispatch and graph tests
+        run: ctest --test-dir build-phase1786 -C Release --output-on-failure -R "^independent_client_(overlay_original_helper_phase1786|overlay_aux_context_phase1785|special_overlay_graph_phase1784)_native$"
