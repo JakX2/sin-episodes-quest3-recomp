@@ -41,6 +41,22 @@ Comparing the genuine original server SendTable and client RecvTable **top-level
 | `CTEImpact` | 4 | 5 |
 | `CWaterLODControl` | 2 | 3 |
 
+Each of the seven extra client properties is now also authenticated by the original native **PUSH name; PUSH 60-byte RecvProp destination** x86 instruction sequence, matched against the complete original 76-byte server SendProp name sequence:
+
+| Class | Actual additional client RecvProp | Client slot index |
+| --- | --- | ---: |
+| `CEnvWind` | `baseclass` | 0 |
+| `CFuncOccluder` | `baseclass` | 0 |
+| `CPhysBox` | `m_mass` | 1 |
+| `CPlasma` | `m_flStartScale` | 1 |
+| `CShadowControl` | `baseclass` | 0 |
+| `CTEImpact` | `m_ucFlags` | 4 |
+| `CWaterLODControl` | `baseclass` | 0 |
+
+For every asymmetric class, removing that single additional client property produces **the identical ordered sequence** of original source property names on both sides, not merely the same names as an unordered set. Four extras are client-side `baseclass` links; three are concrete client-only fields.
+
+The committed evidence `research/manifests/original_server_client_extra_recvprops_phase1783.csv` (SHA-256 `aee473af69499b2a84ac235278792ee4f0dbd6d0ca03859a6845787f189212cf`) and private original auditor pin the exact seven class/slot/name/count tuples. Original-free CI validates the manifest hash and source-specific expected names, but cannot independently execute the vendor's constructor bytes.
+
 All seven contain **one extra top-level client RecvProp**. They are **not automatically network incompatibilities**. SendTables/RecvTables can have different sets of local receive definitions. A real network decoder must establish which server fields are sent, how nested properties are flattened, and which local receive callbacks apply. Never compare the counts alone as an equality requirement or invent a missing server property.
 
 The source-audit tests pin those exact seven class names and per-class differences rather than silently forcing equal counts.
@@ -49,7 +65,8 @@ The source-audit tests pin those exact seven class names and per-class differenc
 
 1. **Exact original source SendTable names/counts**: `research/manifests/original_server_sendtable_names_phase1783.csv` with all 164 source server class IDs, actual SendTable names, actual declared SendProp counts, SHA-256 `e2cb1c68ee61a61c9ad896e211553fa6446b005cd86abcef1cab8a8ccb18d0f5`.
 2. **Read-only original-only source auditor**: `research/tools/audit_sin_original_server_client_send_recv_pairs_phase1783.py`. It independently verifies original whole-DLL identities, all 164 server registrar identities, 184 server SendTable constructor paths, client 191 registration records and 211 RecvTable constructors. It authenticates exact original name load opcodes, class-to-table pointer linkage, counts, both full canonical source-pair fingerprints and the casefold-compatible comparison. Public CI uses only its invented `--self-test`, not the original DLLs.
-3. **Executable host-only cross-DLL regression**: `tests/test_original_server_client_send_recv_pairs_phase1783.cpp`. Loads the genuine class-ID catalog and native32 client graph, plus all **actual server table names**. Checks precisely 164 class-ID assignments, 163 exact and one case-insensitive table match, 27 client-only records, seven count deltas, no nonmatching table names, and a wrong-table-name refusal. The source catalog is read-only and original executable pointers are inert.
+3. **Seven exact original client-only RecvProps**: `research/manifests/original_server_client_extra_recvprops_phase1783.csv`, read-only source name/slot audit and source-only host regression.
+4. **Executable host-only cross-DLL regression**: `tests/test_original_server_client_send_recv_pairs_phase1783.cpp`. Loads the genuine class-ID catalog and native32 client graph, plus all **actual server table names**. Checks precisely 164 class-ID assignments, 163 exact and one case-insensitive table match, 27 client-only records, seven count deltas, no nonmatching table names, and a wrong-table-name refusal. The source catalog is read-only and original executable pointers are inert.
 
 ## Why this matters
 
@@ -66,12 +83,12 @@ Public original-free:
 sha256sum research/manifests/original_server_sendtable_names_phase1783.csv
 python3 research/tools/audit_sin_original_server_client_send_recv_pairs_phase1783.py --self-test
 g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783
-/tmp/sin-phase1783 research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+/tmp/sin-phase1783 research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv research/manifests/original_server_client_extra_recvprops_phase1783.csv
 ```
 
 Private owner read-only:
 ```sh
 python3 research/tools/audit_sin_original_server_client_send_recv_pairs_phase1783.py \
   --server /private/server.dll --client /private/client.dll \
-  --catalog research/manifests/original_server_sendtable_names_phase1783.csv
+  --catalog research/manifests/original_server_sendtable_names_phase1783.csv --extra-catalog research/manifests/original_server_client_extra_recvprops_phase1783.csv
 ```
