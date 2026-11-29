@@ -1,0 +1,40 @@
+name: SiN Phase1815 original server 833B gamma lookup loop source audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-math-gamma-loop-audit-phase1815.yml'
+      - 'research/catalog/original_math_gamma_table_boundaries_phase1815.json'
+      - 'research/tools/audit_sin_original_math_gamma_table_boundaries_phase1815.py'
+      - 'research/phases/2026-11-29-original-math-gamma-loop-audit-phase1815.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-gamma-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate 833B gamma helper five loops and source seven table boundaries without retail executable
+        run: python3 research/tools/audit_sin_original_math_gamma_table_boundaries_phase1815.py --self-test
+      - name: Inherited Phase1814 source x87 sine initializer self-test
+        run: python3 research/tools/audit_sin_original_mathlib_sine_table_phase1814.py --self-test
+      - name: Inherited Phase1813 original math CPU dispatch source self-test
+        run: python3 research/tools/audit_sin_original_mathlib_cpu_dispatch_phase1813.py --self-test
+      - name: Inherited GCC Phase1814 256 sine table entries
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_mathlib_sine_table_phase1814.cpp -o /tmp/sin-phase1814-inherited
+          /tmp/sin-phase1814-inherited
+      - name: Inherited GCC Phase1813 256 exhaustive CPU dispatch combinations
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_mathlib_cpu_dispatch_phase1813.cpp -o /tmp/sin-phase1813-inherited
+          /tmp/sin-phase1813-inherited
+
+  windows-native-win32-inherited-math:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure inherited native x86 original 49-byte FSIN source model
+        run: cmake -S research/tests/phase1814 -B build-phase1815-inherited -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 MSVC original x87 sine indexing model
+        run: cmake --build build-phase1815-inherited --config Release --parallel
+      - name: Run inherited original 256 sine table CTest
+        run: ctest --test-dir build-phase1815-inherited -C Release --output-on-failure
