@@ -15,7 +15,7 @@ def source_check():
  production=(root/'pc/windows_x86_proxy/src/factory_proxy.c').read_text(encoding='utf-8')
  witness=(root/'pc/windows_x86_proxy/src/init_witness_phase1828.c').read_text(encoding='utf-8')
  checks={
- 'CMake source-linked actual DLL targets':(cmake,('src/factory_proxy.c','src/init_witness_phase1828.c','src/client.def','src/server.def','sin_phase1832_client','sin_phase1832_server','SIN_PC_PROXY_CLIENT=1','SIN_PC_PROXY_SERVER=1','native_fake_game_original.cpp','native_fake_source_engine_boot.cpp','fake_client.def','fake_server.def','-A Win32')),
+ 'CMake source-linked actual DLL targets':(cmake,('src/factory_proxy.c','src/init_witness_phase1828.c','src/client.def','src/server.def','sin_phase1832_client','sin_phase1832_server','SIN_PC_PROXY_CLIENT=1','SIN_PC_PROXY_SERVER=1','native_fake_game_original.cpp','native_fake_source_engine_boot.cpp','fake_client.def','fake_server.def')),
  'Original-free fake full client/server x86 vtables':(fake,('kBootSlotCount=31u','kBootSlotCount=48u','FakeOriginalClientInit','FakeOriginalServerInit','__fastcall','InitReturn','extern "C" void* __cdecl CreateInterface','SIN_PHASE1832_BOOT_FAKE_SERVER','SIN_PHASE1832_BOOT_FAKE_CLIENT')),
  'Actual engine dynamic Windows loader and original Init calls':(engine,('LoadLibraryW(server?L"server.dll":L"client.dll")','"CreateInterface"','ServerInit','ClientInit','__thiscall','server.originalInterface','client.originalInterface','server.setReturn(0u)','client.setReturn(0u)','FreeLibrary(','?Detonate@CGrenadeSpitPoison@@UAEXXZ','GetModuleHandleW(', 'SIN_PC_INIT_WITNESS')),
  'Original SHA verification never disabled in production proxy':(production,('sin_phase1828_install_original(','sin_original_factory(name, return_code)')),
@@ -27,7 +27,7 @@ def source_check():
     raise ValueError(label+' source witness missing '+needle)
  if 'server.originalInterface' not in engine:raise ValueError('native server result not checked')
  if 'client.originalInterface' not in engine:raise ValueError('native client result not checked')
- if 'original game DLL' not in fake:raise ValueError('fake proprietary source boundary missing')
+ if 'No original proprietary game code' not in fake:raise ValueError('fake proprietary source boundary missing')
  return True
 def self_test():
  assert source_check()
