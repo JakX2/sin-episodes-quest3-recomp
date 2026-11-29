@@ -1,0 +1,41 @@
+name: SiN Phase1796 original DDDecisionMade 32B record and two-slot lifetime
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dddecisionmade-record-lifetime-phase1796.yml'
+      - 'include/sin_compat/original_dd_decisionmade_record_lifetime_phase1796.hpp'
+      - 'tests/test_original_dd_decisionmade_record_lifetime_phase1796.cpp'
+      - 'research/tools/audit_sin_original_dd_decisionmade_lifetime_phase1796.py'
+      - 'research/phases/2026-11-29-original-dddecisionmade-record-lifetime-phase1796.md'
+  workflow_dispatch:
+
+jobs:
+  original-free-source-and-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original-free full-function SHA gates and forged PE32 refusal
+        run: python3 research/tools/audit_sin_original_dd_decisionmade_lifetime_phase1796.py --self-test
+      - name: GCC original 208-bit typed reader, 32B record and 5000 mixed events
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_record_lifetime_phase1796.cpp -o /tmp/sin-phase1796-gcc
+          /tmp/sin-phase1796-gcc
+      - name: Clang source-verified typed receiver and two-slot ownership
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_record_lifetime_phase1796.cpp -o /tmp/sin-phase1796-clang
+          /tmp/sin-phase1796-clang
+      - name: Clang ASan UBSan partial packet, stale alias, capacity and NaN refusal
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dd_decisionmade_record_lifetime_phase1796.cpp -o /tmp/sin-phase1796-sanitized
+          /tmp/sin-phase1796-sanitized
+
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: MSVC Win32 x86 compile and run source-derived 32B record lifetime
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /Iinclude tests\test_original_dd_decisionmade_record_lifetime_phase1796.cpp /Fe:phase1796.exe || exit /b 1
+          phase1796.exe
