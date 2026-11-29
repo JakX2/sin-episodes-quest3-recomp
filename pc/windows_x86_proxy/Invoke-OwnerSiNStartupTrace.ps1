@@ -13,7 +13,9 @@ param(
   [switch]$DisposableTestCopyConfirmed,
   [switch]$GruntBridgeProbe,
   [switch]$GruntNativeHostProbe,
-  [switch]$InitWitness
+  [switch]$InitWitness,
+  [switch]$ObserveEngineModules,
+  [ValidateRange(1,120)][int]$BootObservationSeconds=15
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -166,8 +168,46 @@ try {
     $options['ArgumentList'] = $GameArguments
   }
   Write-Output "Launching owner test copy with factory tracing enabled; no DLL files modified by this launcher."
+  if ($ObserveEngineModules) { $options['Wait'] = $false }
   $game = Start-Process @options
   Write-Output ("OWNER_START_PID: {0}" -f $game.Id)
+  if ($ObserveEngineModules) {
+    # Query loaded MODULE NAMES of the exact newly started PID while
+    # the process is still alive. This is a read-only host process
+    # inventory, not injection and not a test of original gameplay.
+    # Require BOTH named staged DLLs plus engine.dll in ONE PID.
+    $sawAll = $false
+    $sawEngine = $false
+    $sawClient = $false
+    $sawServer = $false
+    $rounds = [Math]::Max(1, ($BootObservationSeconds * 4))
+    for ($tick = 0; $tick -lt $rounds; ++$tick) {
+      if ($game.HasExited) { break }
+      try {
+        $modules = @($game.Modules | ForEach-Object { $_.ModuleName.ToLowerInvariant() })
+        $sawEngine = $sawEngine -or ($modules -contains 'engine.dll')
+        $sawClient = $sawClient -or ($modules -contains 'client.dll')
+        $sawServer = $sawServer -or ($modules -contains 'server.dll')
+        if ($sawEngine -and $sawClient -and $sawServer) {
+          $sawAll = $true
+          break
+        }
+      } catch {
+        # Different bitness/permission or early process exit may
+        # prevent read-only module enumeration, not evidence of boot.
+      }
+      Start-Sleep -Milliseconds 250
+    }
+    if ($sawAll) {
+      Write-Output ("ORIGINAL_ENGINE_MODULES_OBSERVED: pid={0} engine.dll=1 client.dll=1 server.dll=1; this is MODULE LOAD, not level spawn or reconstructed Init success" -f $game.Id)
+    } else {
+      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} client.dll={2} server.dll={3}. A game launcher may spawn a child process; do not infer boot success" -f $game.Id,$sawEngine,$sawClient,$sawServer)
+    }
+    # Keep the owner process alive and observable after the bounded
+    # module check. Script does not kill, suspend, or attach a debugger.
+    $game.WaitForExit()
+    $game.Refresh()
+  }
   Write-Output ("Game launcher exit code: {0}" -f $game.ExitCode)
 } finally {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', $previous, 'Process')
