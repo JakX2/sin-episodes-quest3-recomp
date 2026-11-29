@@ -1,6 +1,6 @@
 {
-  "title": "Original 2006 PE32 SiN Episodes server math gamma/brightness lookup-table initialization",
-  "scope": "Source-authenticated select loop bounds, original VAs, write ranges, and downstream helper call edges, not a numerically faithful gamma reconstruction",
+  "title": "Original 2006 PE32 SiN Episodes server math gamma/brightness lookup-table initialization, eight original tables",
+  "scope": "Original-source authenticated five loop bounds, EIGHT independent original global arrays, exact store instructions and dependency call edges; numerical rounding not yet proven",
   "provenance": {
     "server_sha256": "568a0086fde607345adf31d7cfb2a5bf4e4efe9a86f416faa97076ddf9d97650",
     "image_base": "0x22000000",
@@ -87,18 +87,31 @@
       "note": "original increments ESI before DWORD write; base slot zero is unchanged"
     },
     {
-      "name": "final_4096_byte_gamma_table",
+      "name": "final_4096_float_and_4096_byte_gamma_tables",
       "loop_start_va": "0x2226D060",
       "compare_va": "0x2226D0D0",
       "bound": 4096,
-      "store_va": "0x2226D0C7",
-      "width_bytes": 1,
-      "base_va": "0x225804A8",
       "first_index": 0,
       "last_index": 4095,
-      "first_written_va": "0x225804A8",
-      "last_written_va": "0x225814A7",
-      "note": "source saturates 32-bit conversion to 0..255 then writes bytes"
+      "stores": [
+        {
+          "store_va": "0x2226D07D",
+          "width_bytes": 4,
+          "base_va": "0x225844A8",
+          "first_written_va": "0x225844A8",
+          "last_written_va": "0x225884A7",
+          "note": "source x87 FST float writes unclamped calculated gamma intensity, except a post-comparison overwrite clamps values greater than 1.0; store at +0x2226D07D and override at +0x2226D08B"
+        },
+        {
+          "store_va": "0x2226D0C7",
+          "width_bytes": 1,
+          "base_va": "0x225804A8",
+          "first_written_va": "0x225804A8",
+          "last_written_va": "0x225814A7",
+          "note": "source saturates 32-bit conversion to 0..255 then writes bytes"
+        }
+      ],
+      "note": "ONE 4096-iteration source loop writes two distinct tables: 4096 float32 values then 4096 saturated uint8 values. Source final float table was missing from Phase1815 first catalog and is corrected by Phase1817."
     }
   ],
   "dependencies": [
@@ -128,6 +141,7 @@
     "original_ret_va": "0x2226D0E0",
     "following_int3_va": "0x2226D0E1",
     "sine_table_from_phase1814": "0x225818A4 plus indexes 1..256",
-    "math_bootstrap_source_dispatch_from_phase1813": "0x2251B1C4 through 0x2251B1E0"
+    "math_bootstrap_source_dispatch_from_phase1813": "0x2251B1C4 through 0x2251B1E0",
+    "phase1817_correction": "Original fifth loop source FST at 0x2226D07D writes 4096 float32 values 0x225844A8..0x225884A7; original CLAMP overwrite at 0x2226D08B; the loop also writes 4096 bytes at 0x2226D0C7. Eight distinct original tables, not seven."
   }
 }
