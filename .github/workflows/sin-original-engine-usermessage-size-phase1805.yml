@@ -1,0 +1,51 @@
+name: SiN Phase1805 engine ServerGameDLL user-message size contract
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-usermessage-size-phase1805.yml'
+      - 'include/sin_compat/original_engine_usermessage_size_phase1805.hpp'
+      - 'tests/test_original_engine_usermessage_size_phase1805.cpp'
+      - 'research/tools/audit_sin_original_engine_usermessage_size_phase1805.py'
+      - 'research/tests/phase1805/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-engine-usermessage-size-phase1805.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original server-interface and engine size ABI fake-original refusal
+        run: python3 research/tools/audit_sin_original_engine_usermessage_size_phase1805.py --self-test
+      - name: GCC 39 original size declarations fixed and variable
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_size_phase1805.cpp -o /tmp/sin-phase1805-gcc
+          /tmp/sin-phase1805-gcc
+      - name: Clang ASan UBSan 7506 source-shaped frames and boundary cases
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_usermessage_size_phase1805.cpp -o /tmp/sin-phase1805-san
+          /tmp/sin-phase1805-san
+      - name: Inherited Phase1804 full original 39-name declaration bridge
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_paired_usermessage_manifest_phase1804.cpp -o /tmp/sin-phase1804-inherited
+          /tmp/sin-phase1804-inherited
+      - name: Inherited Phase1803 original server/client DD size contract
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_paired_registration_phase1803.cpp -o /tmp/sin-phase1803-inherited
+          /tmp/sin-phase1803-inherited
+      - name: Isolated Ninja CMake CTest original engine source contract
+        run: |
+          cmake -S research/tests/phase1805 -B /tmp/sin-phase1805-cmake -G Ninja
+          cmake --build /tmp/sin-phase1805-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1805-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 engine user-message size test
+        run: cmake -S research/tests/phase1805 -B build-phase1805 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 fixed and variable source engine contract
+        run: cmake --build build-phase1805 --config Release --parallel
+      - name: Test declared size rounding 255B cap and dynamic message IDs
+        run: ctest --test-dir build-phase1805 -C Release --output-on-failure
