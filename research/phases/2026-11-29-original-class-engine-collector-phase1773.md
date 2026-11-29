@@ -53,10 +53,31 @@ state, earlier initialized tables, malformed references, excessively deep
 recursion and no side effects on failed operations. GCC, Clang, sanitizers,
 and Windows MSVC Win32 tests are run by the dedicated workflow.
 
+## Owner-original binary verification performed 2026-11-29
+
+The actual user-provided 2006 PE32 client.dll and engine.dll were read
+locally, without publishing or modifying either executable. Both SHA-256
+values match the pinned identities above. A **separate independent binary
+scanner**, using original CRT entries and a direct .text global-head-store
+scan, reproduced **both full manifest SHA-256 fingerprints** from
+Phase1696 and Phase1772 and reconciled all 191 rows, the 66/125 registrar
+families, 149/42 creator split, and CWeaponMelee/CBaseTempEntity head/tail.
+The three engine consumer functions also matched their complete original
+method hashes and instruction offset witnesses.
+
+This original verification is distinct from GitHub Actions' fabricated-data
+tests. It is not a successful owner Windows replacement-DLL runtime test.
+
+A further read-only disassembly identifies the 102-byte 0x20086930 helper
+(SHA-256 `8e87f3939f7b13cc218bc3ae6d0f8ab43689519fcb58276e359794221a05645e`)
+as a linked-list insertion path with 8-byte indexed entries and 16-bit
+predecessor/successor links. Its allocator helpers and production lifecycle
+are **not** reconstructed here; this is a candidate for a separate phase.
+
 ## Unimplemented, unchanged production boundary
 
-The engine's additional RecvTable metadata helper at `0x20086930` is **not**
-reconstructed here. Native RecvProp field flags and proxies, live table
+The engine's 0x20086930 linked-list insertion path, its allocator and
+its production lifecycle are **not** reconstructed here. Native RecvProp field flags and proxies, live table
 allocation and ownership, network bitstream decoding, engine-assigned class
 IDs, entity/event creators and class-registration lifetime remain unsolved.
 The 191 direct registrars are not proof that indirect/dynamic additions are
