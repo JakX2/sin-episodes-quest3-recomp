@@ -12,6 +12,7 @@ debug attach, memory dumps and unpinned original game DLL usage.
 """
 import argparse
 import hashlib
+import re
 from pathlib import Path
 from audit_sin_original_engine_usermessage_phase1801 import PE
 
@@ -64,6 +65,9 @@ def source_check():
     if block.index("retail_sha256(module.szExePath,kModules[1].sha256)") > block.index(
         "OpenProcess("):
         raise ValueError("remote process was opened BEFORE original server module SHA")
+    # Scan only executable source, not comments that describe forbidden
+    # permissions we intentionally REFUSE to request.
+    source_code=re.sub(r'//[^\\n]*', '', block)
     for prohibited in (
         "WriteProcessMemory", "VirtualAllocEx", "VirtualProtectEx",
         "CreateRemoteThread", "DebugActiveProcess", "PROCESS_VM_WRITE",
@@ -71,7 +75,7 @@ def source_check():
         "GetProcAddress(", "LoadLibraryExA(", "TerminateProcess(",
         "SetThreadContext(", "SuspendThread(",
     ):
-        if prohibited in block:
+        if prohibited in source_code:
             raise ValueError("Phase1823 violates strict remote-read-only contract: "+
                              prohibited)
     if 'std::strcmp(argv[1],"--observe-live-pid")' not in text:
