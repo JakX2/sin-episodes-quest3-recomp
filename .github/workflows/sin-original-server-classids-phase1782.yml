@@ -1,0 +1,46 @@
+name: SiN Phase1782 original 164 ServerClass IDs
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-classids-phase1782.yml'
+      - 'research/manifests/original_server_source_class_ids_phase1782.csv'
+      - 'research/tools/audit_sin_original_server_class_ids_phase1782.py'
+      - 'research/phases/2026-11-29-original-server-classids-phase1782.md'
+      - 'tests/test_original_server_client_class_id_join_phase1782.cpp'
+      - 'include/sin_compat/original_engine_client_class_ids_phase1781.hpp'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original SHA refusal and sorted-class identity
+        run: python3 research/tools/audit_sin_original_server_class_ids_phase1782.py --self-test
+      - name: Match original 164 entry reference SHA-256 without original binaries
+        run: |
+          echo "c8157a64bbf613d7b150ab5398f6585a9d6ef18db0d082e0a6032e4b14343503  research/manifests/original_server_source_class_ids_phase1782.csv" | sha256sum --check
+      - name: GCC original 164-server/191-client class-ID match
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_class_id_join_phase1782.cpp -o /tmp/sin-phase1782-gcc
+          /tmp/sin-phase1782-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv
+      - name: Clang original 164-server/191-client class-ID match
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_class_id_join_phase1782.cpp -o /tmp/sin-phase1782-clang
+          /tmp/sin-phase1782-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv
+      - name: GCC ASan UBSan 164 matched and 27 client-only sources
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_client_class_id_join_phase1782.cpp -o /tmp/sin-phase1782-san
+          /tmp/sin-phase1782-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1782 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source server IDs, earlier 191-client mapping and 224-table integration
+        run: cmake --build build-phase1782 --config Release --target sin_original_server_client_class_id_join_phase1782_test sin_original_engine_client_class_ids_phase1781_test sin_original_client_engine_224_table_lifecycle_phase1780_test --parallel
+      - name: Execute host-owned original server/client ClassID and lifecycle tests
+        run: ctest --test-dir build-phase1782 -C Release --output-on-failure -R "^independent_(original_server_client_class_id_join_phase1782|engine_client_class_ids_phase1781|client_engine_224_table_lifecycle_phase1780)_native$"

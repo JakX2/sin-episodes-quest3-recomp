@@ -3706,6 +3706,20 @@ add_test(NAME independent_engine_client_class_ids_phase1781_native
   COMMAND sin_original_engine_client_class_ids_phase1781_test
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv")
 
+# Phase1782: the original 149B ServerClass ctor sorts 164 static
+# classes case-insensitively; original engine 111B AssignClassIds enumerates
+# that sorted head. Compare with all 191 genuine client class names.
+add_executable(sin_original_server_client_class_id_join_phase1782_test
+  ../../tests/test_original_server_client_class_id_join_phase1782.cpp)
+target_compile_features(sin_original_server_client_class_id_join_phase1782_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_server_client_class_id_join_phase1782_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_original_server_client_class_id_join_phase1782_native
+  COMMAND sin_original_server_client_class_id_join_phase1782_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_source_class_ids_phase1782.csv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
