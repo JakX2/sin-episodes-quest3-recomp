@@ -14,6 +14,7 @@ on:
       - 'tests/test_original_client_overlay_native32_image_phase1790.cpp'
       - 'tests/test_original_client_classinfo_native32_phase1792.cpp'
       - 'research/phases/2026-11-29-original-native32-source-integrity-phase1793.md'
+      - 'research/tools/audit_sin_original_full_227_graph_phase1793.py'
       - 'pc/independent_slot0/CMakeLists.txt'
   workflow_dispatch:
 
@@ -22,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Independent Python source-only original 224-versus-227 table closure
+        run: python3 research/tools/audit_sin_original_full_227_graph_phase1793.py
       - name: GCC original 211 table names, 207 paths, 14 arrays, 1082 offsets, 12 strings and 13 type4 descriptors
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-phase1793-gcc
