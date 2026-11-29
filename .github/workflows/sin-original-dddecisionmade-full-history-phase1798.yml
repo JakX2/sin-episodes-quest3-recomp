@@ -1,0 +1,50 @@
+name: SiN Phase1798 source-authenticated DDDecisionMade full history replay
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dddecisionmade-full-history-phase1798.yml'
+      - 'include/sin_compat/original_dd_decisionmade_full_history_phase1798.hpp'
+      - 'tests/test_original_dd_decisionmade_full_history_phase1798.cpp'
+      - 'research/tools/audit_sin_original_dd_decisionmade_full_history_phase1798.py'
+      - 'research/tests/phase1798/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-dddecisionmade-full-history-phase1798.md'
+      - 'include/sin_compat/original_dd_decisionmade_record_lifetime_phase1796.hpp'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Source 371B history, 157B quick sender, 301B receiver fake-original SHA rejection
+        run: |
+          python3 research/tools/audit_sin_original_dd_decisionmade_full_history_phase1798.py --self-test
+          python3 research/tools/audit_sin_original_dd_decisionmade_server_replay_phase1797.py --self-test
+      - name: GCC original -2 older -1 reverse active source order to client
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_full_history_phase1798.cpp -o /tmp/sin-phase1798-gcc
+          /tmp/sin-phase1798-gcc
+      - name: Clang same full-history gated source 2500-case replay
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_full_history_phase1798.cpp -o /tmp/sin-phase1798-clang
+          /tmp/sin-phase1798-clang
+      - name: Clang ASan UBSan original record ownership reset and descending two-slot resend
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dd_decisionmade_full_history_phase1798.cpp -o /tmp/sin-phase1798-san
+          /tmp/sin-phase1798-san
+      - name: Inherited Phase1796 original client record ownership and Phase1797 quick sender replay
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_record_lifetime_phase1796.cpp -o /tmp/sin-phase1796-gcc
+          /tmp/sin-phase1796-gcc
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dd_decisionmade_server_replay_phase1797.cpp -o /tmp/sin-phase1797-gcc
+          /tmp/sin-phase1797-gcc
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated native Win32 x86 sender full-history test
+        run: cmake -S research/tests/phase1798 -B build-phase1798 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile source full-history and client typed record lifetime
+        run: cmake --build build-phase1798 --config Release --parallel
+      - name: Execute host Win32 original 371B history sequence model
+        run: ctest --test-dir build-phase1798 -C Release --output-on-failure
