@@ -61,6 +61,24 @@ The resulting host-only projection is:
 
 Linux GCC, Clang, sanitizer and Windows MSVC Win32 tests are added. **Do not report exact-commit CI as green until GitHub completes it.** The SHA and 19 instruction windows were directly verified locally against the unchanged private binary.
 
+## Original one-time constructor guard (source/host distinction)
+
+The unchanged source parent `0x240C3670` checks original global
+`0x24337460` bit 0 at `0x240C3673`, skips the expensive builder on
+a subsequent call (`0x240C367C`), and **sets bit 0 before** invoking
+the 621B special builder (`0x240C367E` precedes `0x240C36E1`).
+Those four original instruction windows were directly verified against
+the owner-provided PE32 and are now pinned by the Phase1790 auditor.
+
+A native failure can therefore leave the source one-time guard set; the
+original function does **not** retry merely because a later allocation
+failed. Phase1790's `TryAttach`, by contrast, *intentionally* stages a
+host-owned copy and leaves its arena unchanged when validation fails.
+That is a defensive **host semantic difference**, not a claim to have
+reproduced the exact original Windows static-initializer failure path.
+There is no original 28B helper cleanup proof. The public model must
+not infer that the one-time guard is also a destruction/liveness flag.
+
 ## Runtime boundary unchanged
 
 This is *not* an actual engine-recognized native RecvTable, an installed callback, a 2006 DLL heap allocation, a live network decoder, or a reconstructed native lifetime/destructor. All pointer values in the host arena are owned **tokens**, including source class nodes and dynamic tables. Original allocator ownership, 353B animation gameplay effects, real class-ID registration, runtime `VClient011.slot5` and actual Windows map startup remain blocked.
