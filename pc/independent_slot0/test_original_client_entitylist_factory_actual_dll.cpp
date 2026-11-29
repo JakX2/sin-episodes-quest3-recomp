@@ -1022,7 +1022,7 @@ int main(int argc,char** argv) {
                                           0:static_cast<std::int32_t>(src.offset)) ||
                                        item.elementStride!=-1 ||
                                        item.elements!=1 ||
-                                       ((phase1760Fixture &&
+                                       (((phase1760Fixture &&
                                          ((t==0u && k==0u) ||
                                           (t==1u && k<2u))) ||
                                          (phase1761Fixture && t==2u && k>=4u)) ?
