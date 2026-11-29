@@ -156,7 +156,7 @@ def source_property_names(pe:PEImage,array_va:int,count:int,stride:int)->list[st
         descriptor=array_va+slot*stride
         need(pe.section_of(descriptor)==".data",
              "original property descriptor outside source .data")
-        pattern=b"\\x68"+struct.pack("<I",descriptor)
+        pattern=b"\x68"+struct.pack("<I",descriptor)
         names=set()
         search=0
         while True:
@@ -254,14 +254,14 @@ def verify(client:bytes,server:bytes,
              names_c[:extraSlot]+names_c[extraSlot+1:]==names_s,
              "source x86 actual unmatched property names/order "+cname)
     extraText=("network_class,client_extra_slot,original_client_only_recvprop,"
-               "server_declared_count,client_declared_count\\n"+
-               "".join(f"{name},{slot},{prop},{s_count},{c_count}\\n"
+               "server_declared_count,client_declared_count\n"+
+               "".join(f"{name},{slot},{prop},{s_count},{c_count}\n"
                        for name,slot,prop,s_count,c_count
                        in EXTRA_CLIENT_RECVPROPS)).encode("ascii")
     need(hashlib.sha256(extraText).hexdigest()==EXTRA_CLIENT_RECVPROP_SHA,
          "full original client-only property source manifest fingerprint changed")
     if extra_catalog is not None:
-        need(extra_catalog.replace(b"\\r\\n",b"\\n")==extraText,
+        need(extra_catalog.replace(b"\r\n",b"\n")==extraText,
              "committed original extra-property source catalog drift")
     public=("source_server_id,original_sendtable_name,source_property_count\n"+
             "".join(f'{r["source_server_id"]},'
