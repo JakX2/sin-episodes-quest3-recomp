@@ -1,0 +1,44 @@
+name: SiN Phase1826 original eleven 6B static server getter functions and dictionary registration
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-static-getters-phase1826.yml'
+      - 'include/sin_compat/original_server_static_getters_phase1826.hpp'
+      - 'tests/test_original_server_static_getters_phase1826.cpp'
+      - 'research/tools/audit_sin_original_server_static_getters_phase1826.py'
+      - 'research/tests/phase1826/**'
+      - 'research/phases/2026-11-29-original-server-static-getters-phase1826.md'
+      - 'include/sin_compat/original_server_init_composition_phase1824.hpp'
+      - 'tests/test_original_server_init_composition_phase1824.cpp'
+  workflow_dispatch:
+jobs:
+  linux-original-free-eleven-getter-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate full 11 x 6B original static object getters, five dictionary calls, six array appends with fake-source rejection
+        run: python3 research/tools/audit_sin_original_server_static_getters_phase1826.py --self-test
+      - name: Validate inherited Phase1825 original 23B six-array append original-free source audit
+        run: python3 research/tools/audit_sin_original_server_array_append_phase1825.py --self-test
+      - name: Verify inherited Phase1824 exact original full 875B Init source-order boundaries
+        run: python3 research/tools/audit_sin_original_server_init_composition_phase1824.py --self-test
+      - name: GCC native-free Phase1825 actual AutoGameSystem six-array wrappers
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_array_append_phase1825.cpp src/original_server_autogamesystem_phase660.cpp -o /tmp/sin-phase1825-gcc
+          /tmp/sin-phase1825-gcc
+  windows-native-win32-all-eleven-original-getters:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 11 small getters and native C++ dictionary slot9 ABI
+        run: cmake -S research/tests/phase1826 -B build-phase1826 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original static getter/dictionary and Phase660 callback integration
+        run: cmake --build build-phase1826 --config Release --parallel
+      - name: Execute 256 synthetic complete original-static getter/5 native dictionary+6 array+7 initializer batches and fail-stops
+        run: ctest --test-dir build-phase1826 -C Release --output-on-failure
+      - name: Configure inherited full Phase1824 server startup native x86 composition with new eleven getters
+        run: cmake -S research/tests/phase1824 -B build-phase1824-static -G "Visual Studio 17 2022" -A Win32
+      - name: Build original server full startup source-order composition with Phase1826 native dictionary virtuals
+        run: cmake --build build-phase1824-static --config Release --parallel
+      - name: Test full fail-closed synthetic server Init with authenticated static-address return tokens
+        run: ctest --test-dir build-phase1824-static -C Release --output-on-failure
