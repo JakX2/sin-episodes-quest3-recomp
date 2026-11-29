@@ -2729,7 +2729,14 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
         native_original_client_collision_change_phase1761;
     namespace rx=sin_independent::
         native_original_client_world_recvprops_phase1756;
-    auto* world=const_cast<rx::NativeRecvTable*>(
+    // Phase1760 deliberately rejects ANY installed collision callbacks.
+    // Enter it only once while its collision children are still empty,
+    // then reuse the already verified module-owned table for this fixture.
+    // Do not bypass the ordinary cold/shutdown owner gate.
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
         SiNTestGetWorldNestedLeafProxiesPhase1760());
     if(!world || world->count!=9 || !world->props ||
        !world->props[0].dataTable)return nullptr;
@@ -2761,6 +2768,7 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     collision->props[6u].valueProxy=&cx::SourceSpecifiedVectorToHost;
     collision->props[7u].valueProxy=&cx::SourceSpecifiedVectorToHost;
     // Do NOT write ClientClass.recvTable or invoke 0x2411AE30 / engine.
+    hostWorld=world;
     return world;
 }
 #endif
