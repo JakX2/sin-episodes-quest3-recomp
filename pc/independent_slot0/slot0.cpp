@@ -29,6 +29,9 @@
 #if defined(SIN_SOURCE_WORLD_RECVPROP_CONSTRUCTORS_PHASE1756)
 #include "native_original_client_world_recvprops_phase1756.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_RECVTABLE_PHASE1758)
+#include "native_original_client_baseentity_recvtable_phase1758.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2588,6 +2591,36 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     static props::HostWorldReceiveProperties host{};
     host.Build();
     return &host.table;
+}
+#endif
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_RECVTABLE_PHASE1758)
+// The original 2006 PE32 CWorld DT_World 9x60B receive table's
+// "baseclass" property links to the original 24x60B DT_BaseEntity.
+// This host-only fixture reconstructs that pointer graph, WITHOUT
+// implementing nested CBaseEntity datatables/side-effect proxies.
+// The game-facing ClientClass.recvTable is deliberately still NULL.
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldBaseEntityLinkPhase1758() noexcept {
+    namespace base=sin_independent::
+        native_original_client_baseentity_recvtable_phase1758;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady() ||
+       !SiNTestGetClientClassDescriptorPhase1754())return nullptr;
+    auto* world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetNativeWorldRecvPropsPhase1756());
+    if(!world || world->count!=9 || !world->props ||
+       world->props[0].type!=rx::RecvType::DataTable ||
+       !world->props[0].name ||
+       std::strcmp(world->props[0].name,"baseclass")!=0)return nullptr;
+    static base::HostBaseEntityReceiveProperties inherited{};
+    inherited.Build();
+    world->props[0].dataTable=&inherited.table;
+    // Do NOT set ClientClass.recvTable to world: incomplete original
+    // "AnimTimeMustBeFirst", collision and predictable subtable proxies.
+    return world;
 }
 #endif
 
