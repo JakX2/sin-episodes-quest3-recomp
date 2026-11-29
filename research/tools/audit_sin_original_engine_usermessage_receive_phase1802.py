@@ -63,6 +63,24 @@ def audit(originals):
     assert c.read(0x241FACF9,16)==bytes.fromhex("8b0da81030246860ac1f2468acdf2a24")
     assert call_target(c,0x241FAD09)==0x241CFF70
     assert call_target(c,0x241FAC6A)==0x241FAB10
+    # Close the loader-to-receive path: the ORIGINAL engine requests
+    # VClient011 through the client's original CreateInterface factory.
+    # Its client-global at 0x203E4010 is the SAME pointer later used
+    # by the source user-message handler at 0x20123FA0.
+    assert e.read(0x202A0E68,11)==b"VClient011\0"
+    assert c.read(0x24296E28,11)==b"VClient011\0"
+    assert e.read(0x20023C8D,19)==bytes.fromhex(
+        "6a0068680e2a20ffd083c40885c0a310403e20")
+    assert e.read(0x20123FA0,6)==bytes.fromhex("8b0d10403e20")
+    # Original client static InterfaceReg initializer for VClient011
+    # binds 0x240FD840; its thunk returns singleton 0x242FA4B8,
+    # whose original vptr is 0x24296C6C and slot +0x84 is the
+    # authenticated 0x240FDCD0 message dispatcher.
+    assert c.read(0x24268300,15)==bytes.fromhex(
+        "68286e29246840d80f24b9f0f73324")
+    assert c.read(0x240FD840,6)==bytes.fromhex("b8b8a42f24c3")
+    assert c.dword(0x242FA4B8)==0x24296C6C
+    assert c.dword(0x24296C6C+0x84)==0x240FDCD0
     # Actual source retains a 6-DWORD bf_read snapshot, then advances
     # the enclosing reader by the payload BIT count.
     assert e.read(0x200FB9D0,3)==bytes.fromhex("83c718")
