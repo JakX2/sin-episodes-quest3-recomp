@@ -1,0 +1,40 @@
+name: SiN Phase1820 original server sv_cheats registry and GameEvent source ABI
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-events-svcheats-phase1820.yml'
+      - 'include/sin_compat/original_server_events_svcheats_phase1820.hpp'
+      - 'tests/test_original_server_events_svcheats_phase1820.cpp'
+      - 'research/tools/audit_sin_original_server_events_svcheats_phase1820.py'
+      - 'research/tests/phase1820/**'
+      - 'research/phases/2026-11-29-original-server-events-svcheats-phase1820.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-server-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate full 54B original sv_cheats lookup metadata and refuse fake DLLs
+        run: python3 research/tools/audit_sin_original_server_events_svcheats_phase1820.py --self-test
+      - name: Inherited Phase1811 original server Init source tail audit without retail bytes
+        run: python3 research/tools/audit_sin_original_server_init_tail_phase1811.py --self-test
+      - name: Inherited Phase1812 actual 30B context helpers 10k source triples
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_init_context_triple_phase1812.cpp -o /tmp/sin-phase1812-inherited
+          /tmp/sin-phase1812-inherited
+      - name: Phase1818 gamma original numeric source inherited regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_gamma_numeric_host_phase1818.cpp -o /tmp/sin-phase1818-inherited
+          /tmp/sin-phase1818-inherited
+
+  windows-native-win32-server-interface-calls:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 54B ConVar registry and event manager interface
+        run: cmake -S research/tests/phase1820 -B build-phase1820 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 synthetic Source registry and GameEvent provider objects
+        run: cmake --build build-phase1820 --config Release --parallel
+      - name: Call native ConVar GetName virtual+0x10 and game event virtual+0x04, required sv_cheats failure
+        run: ctest --test-dir build-phase1820 -C Release --output-on-failure
