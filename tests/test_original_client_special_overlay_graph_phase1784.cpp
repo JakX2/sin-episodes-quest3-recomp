@@ -1,6 +1,7 @@
 #include "sin_compat/original_client_class_catalog.hpp"
 #include "sin_compat/original_client_overlay_aux_context_phase1785.hpp"
 #include "sin_compat/original_client_overlay_original_helper_phase1786.hpp"
+#include "sin_compat/original_client_overlay_prepare_array_phase1787.hpp"
 #include "sin_compat/original_client_native32_recvtable_image.hpp"
 #include "sin_compat/original_client_native32_recvtable_manifest.hpp"
 #include "sin_compat/original_engine_class_collector_phase1773.hpp"
@@ -176,6 +177,20 @@ int main(int argc,char** argv) {
     assert(source::TryPlanArrayPrepare(originalHelper,0xC222u,originalPrep));
     assert(originalPrep.call.targetSourceVA==source::kSourceArrayPrepareHandlerVA &&
            originalPrep.call.third==15u && !originalPrep.call.CanInvokeRetail());
+    // Phase1787: execute a bounded HOST implementation of the original
+    // 65B helper+12 array-prep callback. Preparing 15 source layers
+    // reserves/zeroes 15*32 bytes but DOES NOT change logical item count.
+    namespace prepare=sin_compat::original_client_overlay_prepare_array_phase1787;
+    prepare::HostOverlayArray hostArray{};
+    prepare::PrepareResult hostArrayPrepared{};
+    assert(originalPrep.call.targetSourceVA==prepare::kSourceGrowZeroVA);
+    assert(prepare::TryPrepare(hostArray,originalPrep.call.third,
+                               hostArrayPrepared));
+    assert(hostArray.capacity==kSourceLayerCount && hostArray.liveCount==0u &&
+           hostArray.data.size()==kSourceLayerCount*32u &&
+           hostArrayPrepared.zeroedBytes==kSourceLayerCount*32u);
+    for(const auto byte:hostArray.data)assert(byte==0u);
+
     for(std::uint32_t i=0u;i<kSourceLayerCount;++i) {
         source::LayerProxyPlan originalLayer{};
         assert(source::TryPlanLayer(
@@ -243,6 +258,8 @@ int main(int argc,char** argv) {
     assert(cleared.newlyCleared.size()==kProjectedRegisteredTables);
     for(std::size_t i=0u;i<tables.size();++i)
         assert(!tables[i].initialized && runtime[i]==0u);
+    hostArray={};
+    assert(prepare::Valid(hostArray) && hostArray.data.empty());
     hostProxy.Reset();
     aux::HostPlan stalePlan{};
     assert(!hostProxy.TryPlan(0u,hostParent,1024u,stalePlan));
@@ -255,6 +272,10 @@ int main(int argc,char** argv) {
         assert(registry.TryAppend(key+1u,out));
         assert(registry.LastAllocationReusedSlot());
     }
+    assert(prepare::TryPrepare(hostArray,originalPrep.call.third,
+                               hostArrayPrepared));
+    assert(hostArray.capacity==kSourceLayerCount && hostArray.liveCount==0u &&
+           hostArrayPrepared.zeroedBytes==kSourceLayerCount*32u);
     aux::OwnedHostContext freshProxy;
     std::vector<aux::HostPlan> rebuiltProxyPlans;
     assert(freshProxy.TryPlanAll(
