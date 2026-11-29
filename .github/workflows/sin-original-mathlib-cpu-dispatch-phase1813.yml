@@ -1,0 +1,49 @@
+name: SiN Phase1813 original server mathlib CPU dispatch source prefix
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-mathlib-cpu-dispatch-phase1813.yml'
+      - 'include/sin_compat/original_mathlib_cpu_dispatch_phase1813.hpp'
+      - 'tests/test_original_mathlib_cpu_dispatch_phase1813.cpp'
+      - 'research/tools/audit_sin_original_mathlib_cpu_dispatch_phase1813.py'
+      - 'research/tests/phase1813/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-mathlib-cpu-dispatch-phase1813.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-math-bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original full 391B math-style Init source counterfeit rejection and ABI self-test
+        run: python3 research/tools/audit_sin_original_mathlib_cpu_dispatch_phase1813.py --self-test
+      - name: GCC 256 exhaustive CPU/allow mask combinations plus 4096 deterministic trials
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_mathlib_cpu_dispatch_phase1813.cpp -o /tmp/sin-phase1813-gcc
+          /tmp/sin-phase1813-gcc
+      - name: Clang ASan UBSan 8 original source dispatch slots
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_mathlib_cpu_dispatch_phase1813.cpp -o /tmp/sin-phase1813-san
+          /tmp/sin-phase1813-san
+      - name: Inherited Phase1812 actual 30B and 31B server context helpers
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_init_context_triple_phase1812.cpp -o /tmp/sin-phase1812-inherited
+          /tmp/sin-phase1812-inherited
+      - name: Inherited original Phase1811 server startup tail source audit
+        run: python3 research/tools/audit_sin_original_server_init_tail_phase1811.py --self-test
+      - name: Isolated Ninja CMake CTest original CPU dispatch source-prefix model
+        run: |
+          cmake -S research/tests/phase1813 -B /tmp/sin-phase1813-build -G Ninja
+          cmake --build /tmp/sin-phase1813-build --parallel
+          ctest --test-dir /tmp/sin-phase1813-build --output-on-failure
+
+  windows-native-win32-math-bootstrap:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 2006 PE32 math CPU dispatch source model as native Win32
+        run: cmake -S research/tests/phase1813 -B build-phase1813 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile strict native MSVC x86 host-only original pointer token selector
+        run: cmake --build build-phase1813 --config Release --parallel
+      - name: Run 256 exhaustive original feature combinations plus 4096 selected masks
+        run: ctest --test-dir build-phase1813 -C Release --output-on-failure
