@@ -43,3 +43,15 @@ The private original PE32 auditor at research/tools/audit_sin_owner_windows_boot
 An owner Windows boot through this mechanism still depends on the legally held original client.dll/server.dll implementations, renamed locally as sibling DLLs. It is an executable hybrid loader diagnostic, not yet original-free game recompilation.
 
 The original-free reconstructed server source path has reached selected original source Init returns in Phase1830 with synthetic providers, but actual native engine interface stubs, original static constructor state, resource parsing and the entire independent client gameplay lifecycle remain unimplemented/unproven. No Quest 3, Android, native VR, map initialization or player spawn has been demonstrated here.
+
+## GameInfo-aware native Windows boot command (from the user's Drive source)
+
+The original owner-supplied Drive file SE1/GameInfo.txt explicitly identifies SteamAppId 1300, ToolsAppId 1318, and SearchPaths Game |gameinfo_path|. plus Game SE1. Source adds GameBin paths from the Game search paths, and its own comments say search paths are relative to the engine directory where hl2.exe is found. This supports an optional source-grounded GameInfo launch mode instead of guessing the actual game EXE name or DLL directory.
+
+Use -UseGameInfoFromGameBin when the given -GameBin is EXACTLY the real game's SE1/bin (so GameInfo.txt exists directly above that bin folder), for example:
+
+   .\pc\windows_x86_proxy\Invoke-OwnerSiNHybridBootPhase1831.ps1 -GameBin "C:\SiNCopy\SE1\bin" -GameExecutable "C:\SiNCopy\ACTUAL_ORIGINAL_GAME_EXE.exe" -ProxyBin "C:\Build\bin\Release" -InitWitness -ObserveEngineModules -UseGameInfoFromGameBin -DisposableTestCopyConfirmed
+
+The flag validates that the local parent GameInfo.txt declares SteamAppId 1300 and a Game SE1 search path BEFORE any file staging, then prepends -game "C:\SiNCopy\SE1" to the supplied game arguments. This may be unnecessary if an existing SiN launcher already passes the right -game option. In that case omit -UseGameInfoFromGameBin and provide the launcher's correct normal command line. The user's Drive folder does not contain a complete original Windows game EXE; the owner must provide a real executable in the disposable local game installation. No executable path is assumed from the GameInfo comments.
+
+Neither gameinfo validation nor engine module residency proves a successful original GameDLL Init or independent recompilation. Only original runtime logs from the owner game test can establish that later stage.
