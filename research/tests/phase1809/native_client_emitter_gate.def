@@ -1,0 +1,4 @@
+LIBRARY "sin_phase1809_stub_client"
+EXPORTS
+    CreateInterface
+    SinPhase1809ReadTrace
