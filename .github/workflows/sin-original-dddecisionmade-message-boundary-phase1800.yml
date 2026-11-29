@@ -1,0 +1,48 @@
+name: SiN Phase1800 original DDDecisionMade named message Begin End source ABI
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dddecisionmade-message-boundary-phase1800.yml'
+      - 'include/sin_compat/original_dddecisionmade_message_boundary_phase1800.hpp'
+      - 'include/sin_compat/original_dddecisionmade_wire_bits_phase1799.hpp'
+      - 'tests/test_original_dddecisionmade_message_boundary_phase1800.cpp'
+      - 'research/tools/audit_sin_original_message_boundary_phase1800.py'
+      - 'research/tests/phase1800/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-dddecisionmade-message-boundary-phase1800.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original PE32 named begin/end and client dispatch ABI with fake-original rejection
+        run: python3 research/tools/audit_sin_original_message_boundary_phase1800.py --self-test
+      - name: GCC original name lookup engine+0xAC begin writer +0xB0 end 2500 frames
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_message_boundary_phase1800.cpp -o /tmp/sin-phase1800-gcc
+          /tmp/sin-phase1800-gcc
+      - name: Clang ASan UBSan 2500 original named payloads and refusal gates
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dddecisionmade_message_boundary_phase1800.cpp -o /tmp/sin-phase1800-san
+          /tmp/sin-phase1800-san
+      - name: Inherited Phase1799 golden source 26B payload and 10000 mixed records
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_wire_bits_phase1799.cpp -o /tmp/sin-phase1799-inherited
+          /tmp/sin-phase1799-inherited
+      - name: Isolated Ninja/CMake CTest original-message boundary
+        run: |
+          cmake -S research/tests/phase1800 -B /tmp/sin-phase1800-cmake -G Ninja
+          cmake --build /tmp/sin-phase1800-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1800-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated native 32-bit original source-message wrapper test
+        run: cmake -S research/tests/phase1800 -B build-phase1800 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 original message Begin and End host test
+        run: cmake --build build-phase1800 --config Release --parallel
+      - name: Run 2500 original source-shaped named frame sequences under MSVC Win32
+        run: ctest --test-dir build-phase1800 -C Release --output-on-failure
