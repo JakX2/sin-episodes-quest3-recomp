@@ -7,6 +7,7 @@ on:
       - 'pc/windows_x86_proxy/tests/test_native_init_witness_phase1828.c'
       - 'pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1'
       - 'pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1'
+      - 'pc/windows_x86_proxy/tests/Test-OwnerSiNHybridBootPhase1834.ps1'
       - 'research/tools/audit_sin_owner_windows_boot_state_phase1831.py'
       - 'research/phases/2026-11-29-owner-windows-boot-state-phase1831.md'
   workflow_dispatch:
@@ -47,6 +48,10 @@ jobs:
             if($errors.Count -ne 0 -or !$ast) { throw ("Owner Windows boot PowerShell AST rejected "+$file+':'+($errors|Out-String)) }
           }
           Write-Host "PASS Phase1831 original-free owner Windows 2006 PE32 reversible boot launcher syntax"
+      - name: Verify GameInfo launch argument propagation and fail-closed staging with synthetic Windows stubs only
+        shell: pwsh
+        run: |
+          & ./pc/windows_x86_proxy/tests/Test-OwnerSiNHybridBootPhase1834.ps1
       - name: Verify native Win32 PE32 i386 original-free client and server hybrid game DLLs
         shell: pwsh
         run: |
