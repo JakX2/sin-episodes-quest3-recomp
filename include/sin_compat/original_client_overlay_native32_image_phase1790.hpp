@@ -5,8 +5,8 @@
 // permission to answer VClient011.slot5. The original source builder uses
 // ONE 28B helper referenced by 16 outer RecvProps and a separate length
 // RecvProp: 17 NON-OWNING references, NOT 17 allocations.
-// Original callback VAs are NEVER written into the host arena. Synthetic
-// dynamic table names are explicitly not original 2006 string identities.
+// original input m_AnimOverlay, and count 15 (runtime string lifetime
+// dynamic table names are derived from original 2006 source format strings,
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -41,8 +41,8 @@ inline constexpr std::uint32_t kNativeTableCount=4u;
 inline constexpr std::uint32_t kNativeTableName=12u;
 inline constexpr std::uint32_t kOriginalLayerStaticOrdinal=196u;
 inline constexpr std::uint32_t kOriginalOverlayParentOrdinal=197u;
-inline constexpr const char* kHostLengthTableName="HOST_LPT_Overlay_15";
-inline constexpr const char* kHostOuterTableName="HOST_ST_Overlay_15";
+inline constexpr const char* kHostLengthTableName="_LPT_m_AnimOverlay_15";
+inline constexpr const char* kHostOuterTableName="_ST_m_AnimOverlay_15";
 inline constexpr const char* kHostLengthPropertyName="lengthprop15";
 
 struct Tokens final {
