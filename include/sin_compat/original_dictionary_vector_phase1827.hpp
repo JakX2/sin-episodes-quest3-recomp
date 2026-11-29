@@ -91,9 +91,9 @@ inline bool SourceGrowth(std::uint32_t oldCapacity,
                          std::int32_t growPolicy,
                          std::uint32_t need,
                          std::uint32_t& newCapacity) noexcept {
-    if(growPolicy<0)return false;
     newCapacity=oldCapacity;
     if(need<=newCapacity)return true;
+    if(growPolicy<0)return false;
     while(newCapacity<need) {
         const auto candidate=newCapacity==0u?kInitialOriginalGrowCapacity:
             growPolicy>0?
