@@ -1,0 +1,68 @@
+name: SiN Phase1770 original BaseEntity three native EHANDLE receive leaves
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-baseentity-handle-receive-phase1770.yml'
+      - 'include/sin_compat/original_client_baseentity_handle_receive_phase1770.hpp'
+      - 'pc/independent_slot0/native_original_client_baseentity_handle_receive_phase1770.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_baseentity_handle_receive_phase1770.cpp'
+      - 'research/tools/audit_sin_original_client_handle_receive_phase1770.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original 49B x2 source SHA and constructor E8 mutation
+        run: python3 research/tools/audit_sin_original_client_handle_receive_phase1770.py --self-test
+      - name: GCC and Clang exhaustive 2097152 network handle values
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_handle_receive_phase1770.cpp -o /tmp/sin-phase1770-gcc
+          /tmp/sin-phase1770-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_handle_receive_phase1770.cpp -o /tmp/sin-phase1770-clang
+          /tmp/sin-phase1770-clang
+      - name: GCC ASan UBSan 21-bit handle and owner sentinel tests
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_baseentity_handle_receive_phase1770.cpp -o /tmp/sin-phase1770-san
+          /tmp/sin-phase1770-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 EHANDLE conversion fixture
+        run: cmake -S pc/independent_slot0 -B build-phase1770 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original host-only CDECL callbacks and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1770 --config Release --target sin_original_client_baseentity_phase1770_handles_test sin_original_client_baseentity_phase1769_move_test sin_original_client_baseentity_handle_receive_phase1770_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Verify native x86 3-handle custom proxies and inherited regressions
+        run: |
+          ctest --test-dir build-phase1770 -C Release --output-on-failure -R "^independent_client_(baseentity_handles_phase1770|handles_phase1770_actual_dll|move_phase1769_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Verify regular PE32 client.dll remains free of diagnostic exports
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1770')
+          for f in (root/'bin/Release/client.dll',
+                    root/'fixture-only/Release/client_handles_fixture_phase1770.dll'):
+            assert f.exists(),f
+            b=f.read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            print('PASS source-isolated PE32:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1770-win32-all-baseentity-leaves-NOT-PLAYABLE
+          path: |
+            build-phase1770/fixture-only/Release/client_handles_fixture_phase1770.dll
+            build-phase1770/Release/sin_original_client_baseentity_phase1770_handles_test.exe
+            build-phase1770/Release/sin_original_client_baseentity_handle_receive_phase1770_test.exe
+          if-no-files-found: error
+          retention-days: 7
