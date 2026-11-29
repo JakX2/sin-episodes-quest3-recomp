@@ -1,0 +1,39 @@
+name: SiN Phase1775 original engine indexed RecvTable allocator and unlink
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-recvtable-unlink-phase1775.yml'
+      - 'include/sin_compat/original_engine_recvtable_unlink_phase1775.hpp'
+      - 'include/sin_compat/original_engine_recvtable_registry_phase1774.hpp'
+      - 'tests/test_original_engine_recvtable_unlink_phase1775.cpp'
+      - 'research/tools/audit_sin_original_engine_recvtable_unlink_phase1775.py'
+      - 'research/phases/2026-11-29-original-engine-recvtable-unlink-phase1775.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original engine allocator/unlink CALL and SHA refusal
+        run: python3 research/tools/audit_sin_original_engine_recvtable_unlink_phase1775.py --self-test
+      - name: GCC and Clang 16-bit index unlink source model
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_recvtable_unlink_phase1775.cpp -o /tmp/sin-phase1775-gcc
+          /tmp/sin-phase1775-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_recvtable_unlink_phase1775.cpp -o /tmp/sin-phase1775-clang
+          /tmp/sin-phase1775-clang
+      - name: GCC ASan UBSan head-tail-middle unlink and repeat no-op
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_recvtable_unlink_phase1775.cpp -o /tmp/sin-phase1775-san
+          /tmp/sin-phase1775-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1775 -G "Visual Studio 17 2022" -A Win32
+      - name: Build source-only indexed registry unlink and Phase1774 append
+        run: cmake --build build-phase1775 --config Release --target sin_original_engine_recvtable_unlink_phase1775_test sin_original_engine_recvtable_registry_phase1774_test --parallel
+      - name: Run indexed unlink and inherited append models
+        run: ctest --test-dir build-phase1775 -C Release --output-on-failure -R "^independent_client_class_engine_recvtable_(registry_phase1774|unlink_phase1775)_native$"
