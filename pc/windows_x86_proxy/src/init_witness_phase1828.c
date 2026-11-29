@@ -1,0 +1,284 @@
+/*
+ * Phase1828: observable REAL original Windows engine GameDLL Init
+ * while routing through the independently compiled client/server proxies.
+ *
+ * Only installed if the owner EXPLICITLY opts in, the WHOLE original
+ * on-disk DLL SHA256 matches the 2006 PE32 file, CreateInterface
+ * returned the one expected singleton at its exact original RVA,
+ * the complete original vtable pointer matches its RVA and slot0
+ * equals the exact original Init native function RVA.
+ *
+ * We mutate ONE original singleton VTABLE POINTER, not its vtable,
+ * game code, memory contents, slot1..N methods or original Init result.
+ * An anonymous static cloned table lives as long as our proxy DLL.
+ * Every unmodified slot still receives the SAME original this pointer.
+ * This is a diagnostic only, never a game-specific reconstruction.
+ */
+#include "init_witness_phase1828.h"
+#include <bcrypt.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#pragma comment(lib,"bcrypt.lib")
+
+enum { SIN_WITNESS_CLIENT_METHODS=48, SIN_WITNESS_SERVER_METHODS=31 };
+
+typedef int (__thiscall *SinClientInitFn)(
+    void *self,void *engine_factory,void *second,void *globals);
+typedef unsigned char (__thiscall *SinServerInitFn)(
+    void *self,void *engine_factory,void *second,
+    void *filesystem_factory,void *globals);
+
+typedef struct SinWitnessState {
+    void *object;
+    void **original_vtable;
+    void *original_init;
+    SinPhase1828Trace trace;
+    int role_server;
+    int installed;
+} SinWitnessState;
+
+static SinWitnessState g_witness={0};
+static void *g_shadow_vtable[SIN_WITNESS_CLIENT_METHODS]={0};
+
+/* All bytes in these arrays are SHA256 of WHOLE owner original files,
+ * including unused sections. No original executable bytes included.
+ */
+static const unsigned char kServerSha256[32]={
+    0x56u,0x8au,0x00u,0x86u,0xfdu,0xe6u,0x07u,0x34u,
+    0x5au,0xdfu,0x31u,0xd7u,0xcfu,0xb2u,0xa5u,0xbfu,
+    0x4eu,0x4eu,0xfeu,0x9au,0x86u,0xf4u,0x16u,0xfau,
+    0xa9u,0x70u,0x76u,0xddu,0xf9u,0xd9u,0x76u,0x50u
+};
+static const unsigned char kClientSha256[32]={
+    0x65u,0x35u,0xf1u,0x3eu,0x3cu,0x5du,0x8fu,0x02u,
+    0x05u,0xb5u,0xd1u,0x98u,0xa3u,0x12u,0x4du,0x3bu,
+    0x99u,0x97u,0x14u,0x04u,0xdeu,0x30u,0xc3u,0xfdu,
+    0xacu,0xafu,0x0fu,0x87u,0x28u,0xe1u,0x84u,0x1du
+};
+
+/* File must be SHA-authenticated BEFORE touching a retail vptr.
+ * BCryptHashData incremental stream avoids reading owner game bytes
+ * into output logs or GitHub CI and does not change loaded image.
+ */
+static int sin_full_original_sha256(HMODULE original,int server) {
+    wchar_t path[4096];
+    HANDLE file=INVALID_HANDLE_VALUE;
+    BCRYPT_ALG_HANDLE alg=NULL;
+    BCRYPT_HASH_HANDLE hash=NULL;
+    unsigned char digest[32];
+    unsigned char block[16384];
+    DWORD read_bytes=0;
+    DWORD length;
+    int good=0;
+    const unsigned char *expected=server?kServerSha256:kClientSha256;
+    length=GetModuleFileNameW(original,path,(DWORD)(sizeof(path)/sizeof(path[0])));
+    if(length==0 || length>=sizeof(path)/sizeof(path[0]))
+        return 0;
+    file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                     NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if(file==INVALID_HANDLE_VALUE)
+        return 0;
+    if(BCryptOpenAlgorithmProvider(&alg,BCRYPT_SHA256_ALGORITHM,NULL,0)<0)
+        goto done;
+    if(BCryptCreateHash(alg,&hash,NULL,0,NULL,0,0)<0)
+        goto done;
+    for(;;) {
+        if(!ReadFile(file,block,(DWORD)sizeof(block),&read_bytes,NULL))
+            goto done;
+        if(!read_bytes)
+            break;
+        if(BCryptHashData(hash,block,read_bytes,0)<0)
+            goto done;
+    }
+    if(BCryptFinishHash(hash,digest,(ULONG)sizeof(digest),0)<0)
+        goto done;
+    good=memcmp(digest,expected,sizeof(digest))==0;
+done:
+    if(hash!=NULL)(void)BCryptDestroyHash(hash);
+    if(alg!=NULL)(void)BCryptCloseAlgorithmProvider(alg,0);
+    if(file!=INVALID_HANDLE_VALUE)(void)CloseHandle(file);
+    SecureZeroMemory(block,sizeof(block));
+    SecureZeroMemory(digest,sizeof(digest));
+    return good;
+}
+
+/* Source original 2006 vtable entry count determined by reading
+ * every contiguous 4-byte function pointer until next RTTI/literals:
+ * client VClient011 48 slots; server ServerGameDLL003 31 slots.
+ * This source code only copies the exact number for each role.
+ */
+static int sin_page_allows(const void *p,SIZE_T length,int need_write) {
+    MEMORY_BASIC_INFORMATION memory;
+    uintptr_t begin=(uintptr_t)p;
+    uintptr_t base;
+    uintptr_t end;
+    DWORD protect;
+    if(!p || length==0 || begin>UINTPTR_MAX-length)
+        return 0;
+    if(!VirtualQuery(p,&memory,sizeof(memory)))
+        return 0;
+    if(memory.State!=MEM_COMMIT ||
+       (memory.Protect&(PAGE_GUARD|PAGE_NOACCESS))!=0)
+        return 0;
+    base=(uintptr_t)memory.BaseAddress;
+    if(memory.RegionSize>UINTPTR_MAX-base)
+        return 0;
+    end=base+memory.RegionSize;
+    if(begin<base || begin+length>end)
+        return 0;
+    protect=memory.Protect&0xffu;
+    if(need_write) {
+        return protect==PAGE_READWRITE ||
+               protect==PAGE_WRITECOPY ||
+               protect==PAGE_EXECUTE_READWRITE ||
+               protect==PAGE_EXECUTE_WRITECOPY;
+    }
+    return protect==PAGE_READONLY ||
+           protect==PAGE_READWRITE ||
+           protect==PAGE_WRITECOPY ||
+           protect==PAGE_EXECUTE_READ ||
+           protect==PAGE_EXECUTE_READWRITE ||
+           protect==PAGE_EXECUTE_WRITECOPY;
+}
+static void sin_log(const char *event,DWORD outcome) {
+    SinPhase1828Trace callback=g_witness.trace;
+    if(callback!=NULL)callback(event,outcome);
+}
+
+/* The Source 2006 THISCALL entry passes "this" in ECX and
+ * its other args on the stack. Declaring a FASTCALL thunk with
+ * one ignored EDX argument preserves exact x86 stack cleanup:
+ * 3 stack DWORDs for client, 4 for server.
+ */
+static int __fastcall sin_client_init_witness(
+    void *self,void *unused_edx,
+    void *engine_factory,void *second,void *globals) {
+    int result;
+    SinClientInitFn original=(SinClientInitFn)g_witness.original_init;
+    (void)unused_edx;
+    sin_log("client-init-enter",0u);
+    result=original(self,engine_factory,second,globals);
+    sin_log(result!=0?"client-init-return-true":"client-init-return-false",
+            (DWORD)result);
+    return result;
+}
+static unsigned char __fastcall sin_server_init_witness(
+    void *self,void *unused_edx,void *engine_factory,
+    void *second,void *filesystem_factory,void *globals) {
+    unsigned char result;
+    SinServerInitFn original=(SinServerInitFn)g_witness.original_init;
+    (void)unused_edx;
+    sin_log("server-init-enter",0u);
+    result=original(self,engine_factory,second,filesystem_factory,globals);
+    sin_log(result!=0?"server-init-return-true":"server-init-return-false",
+            (DWORD)result);
+    return result;
+}
+
+static int sin_install_exact(
+    void *object,void **expected_original_table,
+    void *expected_original_init,int server_role,
+    SinPhase1828Trace observer) {
+    void **table;
+    void *replacement;
+    void *previous;
+    size_t i;
+    size_t count=server_role?
+        SIN_WITNESS_SERVER_METHODS:SIN_WITNESS_CLIENT_METHODS;
+    if(g_witness.installed || !object || !expected_original_table ||
+       !expected_original_init || !observer || (server_role!=0 && server_role!=1))
+        return 0;
+    if(!sin_page_allows(object,sizeof(void*),1) ||
+       !sin_page_allows(expected_original_table,count*sizeof(void*),0))
+        return 0;
+    memcpy(&table,object,sizeof(table));
+    if(table!=expected_original_table || table[0]!=expected_original_init)
+        return 0;
+    for(i=0;i<count;++i) {
+        /* Source 2006 original table has a complete contiguous
+         * 31/48 native function-pointer slot run. All must be
+         * nonnull, even slots we do not actually invoke.
+         */
+        if(table[i]==NULL)return 0;
+    }
+    replacement=server_role?(void*)sin_server_init_witness:
+                            (void*)sin_client_init_witness;
+    if(replacement==expected_original_init)
+        return 0;
+    memcpy(g_shadow_vtable,table,count*sizeof(void*));
+    g_shadow_vtable[0]=replacement;
+    g_witness.object=object;
+    g_witness.original_vtable=table;
+    g_witness.original_init=expected_original_init;
+    g_witness.role_server=server_role;
+    g_witness.trace=observer;
+    /* Synchronizes with the engine's first virtual call; only the
+     * source object's vptr changes. Does NOT modify .text/.rdata,
+     * other original data, or invoke original Init ahead of time.
+     */
+    previous=InterlockedCompareExchangePointer(
+        (PVOID volatile*)object,(PVOID)g_shadow_vtable,(PVOID)table);
+    if(previous!=table) {
+        memset(&g_witness,0,sizeof(g_witness));
+        return 0;
+    }
+    g_witness.installed=1;
+    return 1;
+}
+
+int sin_phase1828_install_original(
+    void *object,HMODULE original,int server_role,
+    SinPhase1828Trace observer) {
+    uintptr_t base;
+    uintptr_t expected_object;
+    uintptr_t expected_vtable;
+    uintptr_t expected_init;
+    if(!original || !object || !observer ||
+       (server_role!=0 && server_role!=1))
+        return 0;
+    /* Never SHA-check or alter original game DLL object unless
+     * an actual original CreateInterface has ALREADY succeeded.
+     * With expected exact original object+vtable+Init RVA, wrong
+     * retail builds reject without changing engine behavior.
+     */
+    if(!sin_full_original_sha256(original,server_role))
+        return 0;
+    base=(uintptr_t)original;
+    expected_object=base+(server_role?0x510650u:0x2FA4B8u);
+    expected_vtable=base+(server_role?0x442EFCu:0x296C6Cu);
+    expected_init=base+(server_role?0x1E7640u:0x0FE0E0u);
+    if((uintptr_t)object!=expected_object)
+        return 0;
+    return sin_install_exact(object,(void**)expected_vtable,
+                             (void*)expected_init,server_role,observer);
+}
+
+#ifdef SIN_PHASE1828_TEST_HOST
+int sin_phase1828_install_synthetic(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,int server_role,
+    SinPhase1828Trace observer) {
+    return sin_install_exact(test_object,expected_test_vtable,
+                             expected_test_slot_zero,server_role,observer);
+}
+#endif
+
+void sin_phase1828_restore(void) {
+    void *previous;
+    if(!g_witness.installed || !g_witness.object ||
+       !g_witness.original_vtable)
+        return;
+    if(!sin_page_allows(g_witness.object,sizeof(void*),1))
+        return;
+    previous=InterlockedCompareExchangePointer(
+        (PVOID volatile*)g_witness.object,
+        (PVOID)g_witness.original_vtable,
+        (PVOID)g_shadow_vtable);
+    /* If another module changed the object's vptr after ours,
+     * do NOT overwrite its pointer or free the static shadow.
+     */
+    if(previous==(void*)g_shadow_vtable)
+        memset(&g_witness,0,sizeof(g_witness));
+}
