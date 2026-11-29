@@ -39,6 +39,16 @@ EXPECTED_FULL_SOURCE_PAIR_SHA=(
 # Server SendTable native constructor is 34 bytes, RET 12. The client
 # RecvTable constructor is a distinct 34-byte method at 0x24126A30.
 # Exact body stored as source contract on the owner's original only.
+EXTRA_CLIENT_RECVPROP_SHA="aee473af69499b2a84ac235278792ee4f0dbd6d0ca03859a6845787f189212cf"
+EXTRA_CLIENT_RECVPROPS=(
+    ("CEnvWind",0,"baseclass",1,2),
+    ("CFuncOccluder",0,"baseclass",2,3),
+    ("CPhysBox",1,"m_mass",1,2),
+    ("CPlasma",1,"m_flStartScale",7,8),
+    ("CShadowControl",0,"baseclass",3,4),
+    ("CTEImpact",4,"m_ucFlags",4,5),
+    ("CWaterLODControl",0,"baseclass",2,3),
+)
 SERVER_CTOR_FIELD_WITNESSES=(
     (0x2225E850,"8b442404"),
     (0x2225E854,"8b542408"),
@@ -136,8 +146,35 @@ def server_table_constructors(pe:PEImage)->dict[int,dict]:
          "original server SendTable native name-load families drift")
     return records
 
+def source_property_names(pe:PEImage,array_va:int,count:int,stride:int)->list[str]:
+    """Original PUSH name; PUSH native RecvProp/SendProp; CALL helper."""
+    text=next(x for x in pe.sections if x[0]==".text")
+    _,rva,vs,raw,rs=text
+    code=pe.data[raw:raw+min(vs,rs)]
+    output=[]
+    for slot in range(count):
+        descriptor=array_va+slot*stride
+        need(pe.section_of(descriptor)==".data",
+             "original property descriptor outside source .data")
+        pattern=b"\\x68"+struct.pack("<I",descriptor)
+        names=set()
+        search=0
+        while True:
+            at=code.find(pattern,search)
+            if at<0:break
+            search=at+1
+            if at<5 or code[at-5]!=0x68:continue
+            nameptr=struct.unpack_from("<I",code,at-4)[0]
+            if pe.section_of(nameptr)==".rdata":
+                names.add(read_name(pe,nameptr))
+        need(len(names)==1,
+             f"original property slot name ambiguous/missing {descriptor:#x}")
+        output.append(next(iter(names)))
+    return output
+
 def verify(client:bytes,server:bytes,
-           public_catalog:bytes|None=None)->dict:
+           public_catalog:bytes|None=None,
+           extra_catalog:bytes|None=None)->dict:
     need(hashlib.sha256(client).hexdigest()==ORIGINALS["client"]["sha256"] and
          hashlib.sha256(server).hexdigest()==SERVER_SHA,
          "original client/server whole PE32 checksums mismatch")
@@ -200,6 +237,32 @@ def verify(client:bytes,server:bytes,
          all(r["server_static_props"]+1==r["client_static_props"]
              for r in asymmetry),
          "original server/client declared property count deltas changed")
+    # Each source x86 property-name immediate targets its exact 76-byte
+    # SendProp or 60-byte RecvProp descriptor: prove the seven additions.
+    for cname,extraSlot,extraName,sendCount,recvCount in EXTRA_CLIENT_RECVPROPS:
+        record=next(x for x in pairs if x["network_class"]==cname)
+        source_send=server_tables[record["server_sendtable_va"]]
+        source_recv=client_tables[record["client_recvtable_va"]]
+        need(record["server_static_props"]==sendCount and
+             record["client_static_props"]==recvCount,
+             "declared original count differs for "+cname)
+        names_s=source_property_names(sp,source_send["props_va"],
+                                      sendCount,76)
+        names_c=source_property_names(cp,source_recv["props_va"],
+                                      recvCount,60)
+        need(names_c[extraSlot]==extraName and
+             names_c[:extraSlot]+names_c[extraSlot+1:]==names_s,
+             "source x86 actual unmatched property names/order "+cname)
+    extraText=("network_class,client_extra_slot,original_client_only_recvprop,"
+               "server_declared_count,client_declared_count\\n"+
+               "".join(f"{name},{slot},{prop},{s_count},{c_count}\\n"
+                       for name,slot,prop,s_count,c_count
+                       in EXTRA_CLIENT_RECVPROPS)).encode("ascii")
+    need(hashlib.sha256(extraText).hexdigest()==EXTRA_CLIENT_RECVPROP_SHA,
+         "full original client-only property source manifest fingerprint changed")
+    if extra_catalog is not None:
+        need(extra_catalog.replace(b"\\r\\n",b"\\n")==extraText,
+             "committed original extra-property source catalog drift")
     public=("source_server_id,original_sendtable_name,source_property_count\n"+
             "".join(f'{r["source_server_id"]},'
                     f'{r["server_sendtable_name"]},'
@@ -231,6 +294,11 @@ def verify(client:bytes,server:bytes,
         "case_insensitive_only_matches":1,
         "unmatched_table_names":0,
         "different_declared_property_counts":len(asymmetry),
+        "source_verified_exact_client_only_recvprops":[
+            {"class":name,"slot":slot,"prop":prop}
+            for name,slot,prop,_,_ in EXTRA_CLIENT_RECVPROPS
+        ],
+        "source_client_only_extra_props_sha256":EXTRA_CLIENT_RECVPROP_SHA,
         "different_declared_properties_classes":[r["network_class"]
                                                  for r in asymmetry],
         "public_sendtable_catalog_sha256":EXPECTED_SERVER_SENDTABLE_CATALOG_SHA,
@@ -259,6 +327,7 @@ def main()->None:
     p.add_argument("--client",type=Path)
     p.add_argument("--server",type=Path)
     p.add_argument("--catalog",type=Path)
+    p.add_argument("--extra-catalog",type=Path)
     p.add_argument("--self-test",action="store_true")
     args=p.parse_args()
     need(args.self_test or (args.client is not None and args.server is not None),
@@ -269,9 +338,11 @@ def main()->None:
              "both owner-original game DLLs required")
         print(json.dumps(verify(
             args.client.read_bytes(),args.server.read_bytes(),
-            args.catalog.read_bytes() if args.catalog else None),
+            args.catalog.read_bytes() if args.catalog else None,
+            args.extra_catalog.read_bytes() if args.extra_catalog else None),
             indent=2,sort_keys=True))
-    else:need(args.catalog is None,"catalog requires unchanged original DLLs")
+    else:need(args.catalog is None and args.extra_catalog is None,
+              "catalogs require unchanged original DLLs")
 
 if __name__=="__main__":
     try:main()
