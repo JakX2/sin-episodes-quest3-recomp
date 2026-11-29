@@ -1,0 +1,76 @@
+name: SiN Phase1759 original three nested BaseEntity RecvTables in actual PE32
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-baseentity-nested-tables-phase1759.yml'
+      - 'include/sin_compat/original_client_baseentity_nested_tables_phase1759.hpp'
+      - 'pc/independent_slot0/native_original_client_baseentity_nested_tables_phase1759.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_baseentity_nested_tables_phase1759.cpp'
+      - 'research/tools/audit_sin_original_client_baseentity_nested_tables_phase1759.py'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate three original nested table initializer SHA mutation refusals
+        run: python3 research/tools/audit_sin_original_client_baseentity_nested_tables_phase1759.py --self-test
+      - name: Strict GCC + Clang portable 1+2+8 nested source field and proxy guards
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_nested_tables_phase1759.cpp -o /tmp/sin-phase1759-gcc
+          /tmp/sin-phase1759-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_nested_tables_phase1759.cpp -o /tmp/sin-phase1759-clang
+          /tmp/sin-phase1759-clang
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_baseentity_nested_tables_phase1759.cpp -o /tmp/sin-phase1759-san
+          /tmp/sin-phase1759-san
+  native-win32-loaded-client:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 and original nested BaseEntity fixture
+        run: cmake -S pc/independent_slot0 -B build-phase1759 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original diagnostic, source BaseEntity parent and 1+2+8 child fixtures
+        run: |
+          cmake --build build-phase1759 --config Release --target sin_original_client_entitylist_factory_actual_dll_test sin_original_client_baseentity_phase1758_test sin_original_client_baseentity_phase1759_nested_test --parallel
+      - name: Run real loaded client DLL source world/base/nested table graph and earlier ABI tests
+        run: |
+          ctest --test-dir build-phase1759 -C Release --output-on-failure -R "^independent_client_(entitylist_factory_actual_dll|baseentity_phase1758_actual_dll|nested_phase1759_actual_dll)_native$"
+      - name: Verify ordinary and fixture-only diagnostic PE32 modules are isolated
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1759')
+          files=[
+            root/'bin/Release/client.dll',
+            root/'fixture-only/Release/client_baseentity_recvtable_fixture_phase1758.dll',
+            root/'fixture-only/Release/client_baseentity_nested_fixture_phase1759.dll',
+          ]
+          for f in files:
+              assert f.exists(),f
+              b=f.read_bytes()
+              assert b[:2]==b'MZ'
+              pe,=struct.unpack_from('<I',b,0x3c)
+              assert b[pe:pe+4]==bytes((80,69,0,0))
+              assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+              assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+              assert b'sin_original_client.dll' not in b.lower()
+              print('PASS independent MSVC PE32 module, nonforwarding:',f)
+          assert len({f.resolve() for f in files})==3
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1759-win32-nested-baseentity-tables-NOT-PLAYABLE
+          path: |
+            build-phase1759/fixture-only/Release/client_baseentity_nested_fixture_phase1759.dll
+            build-phase1759/Release/sin_original_client_baseentity_phase1759_nested_test.exe
+          if-no-files-found: error
+          retention-days: 7
