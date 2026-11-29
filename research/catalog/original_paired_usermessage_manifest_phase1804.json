@@ -1,0 +1,283 @@
+{
+  "source": "Original 2006 PE32 SiN Episodes client.dll and server.dll",
+  "disclosure": "Read-only source-derived metadata; not proof of numeric message IDs or runtime initialization order",
+  "server_registration_function_va": "0x222CFC20",
+  "client_registration_function_va": "0x2420F670",
+  "source_register_method_server_va": "0x220229A0",
+  "source_register_method_client_va": "0x241D0280",
+  "entries": [
+    {
+      "sequence_index": 0,
+      "name": "Train",
+      "declared_length": 1,
+      "server_callsite_va": "0x222CFC20",
+      "client_callsite_va": "0x2420F670"
+    },
+    {
+      "sequence_index": 1,
+      "name": "HudText",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFC32",
+      "client_callsite_va": "0x2420F682"
+    },
+    {
+      "sequence_index": 2,
+      "name": "SayText",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFC44",
+      "client_callsite_va": "0x2420F694"
+    },
+    {
+      "sequence_index": 3,
+      "name": "TextMsg",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFC56",
+      "client_callsite_va": "0x2420F6A6"
+    },
+    {
+      "sequence_index": 4,
+      "name": "HudMsg",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFC68",
+      "client_callsite_va": "0x2420F6B8"
+    },
+    {
+      "sequence_index": 5,
+      "name": "ResetHUD",
+      "declared_length": 1,
+      "server_callsite_va": "0x222CFC7A",
+      "client_callsite_va": "0x2420F6CA"
+    },
+    {
+      "sequence_index": 6,
+      "name": "GameTitle",
+      "declared_length": 0,
+      "server_callsite_va": "0x222CFC8C",
+      "client_callsite_va": "0x2420F6DC"
+    },
+    {
+      "sequence_index": 7,
+      "name": "ItemPickup",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFC9E",
+      "client_callsite_va": "0x2420F6EE"
+    },
+    {
+      "sequence_index": 8,
+      "name": "ShowMenu",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFCB0",
+      "client_callsite_va": "0x2420F700"
+    },
+    {
+      "sequence_index": 9,
+      "name": "Shake",
+      "declared_length": 13,
+      "server_callsite_va": "0x222CFCC2",
+      "client_callsite_va": "0x2420F712"
+    },
+    {
+      "sequence_index": 10,
+      "name": "Fade",
+      "declared_length": 10,
+      "server_callsite_va": "0x222CFCD4",
+      "client_callsite_va": "0x2420F724"
+    },
+    {
+      "sequence_index": 11,
+      "name": "VGUIMenu",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFCE6",
+      "client_callsite_va": "0x2420F736"
+    },
+    {
+      "sequence_index": 12,
+      "name": "Damage",
+      "declared_length": 18,
+      "server_callsite_va": "0x222CFCF8",
+      "client_callsite_va": "0x2420F748"
+    },
+    {
+      "sequence_index": 13,
+      "name": "VoiceMask",
+      "declared_length": 9,
+      "server_callsite_va": "0x222CFD0A",
+      "client_callsite_va": "0x2420F75A"
+    },
+    {
+      "sequence_index": 14,
+      "name": "RequestState",
+      "declared_length": 0,
+      "server_callsite_va": "0x222CFD1C",
+      "client_callsite_va": "0x2420F76C"
+    },
+    {
+      "sequence_index": 15,
+      "name": "CloseCaption",
+      "declared_length": 6,
+      "server_callsite_va": "0x222CFD2E",
+      "client_callsite_va": "0x2420F77E"
+    },
+    {
+      "sequence_index": 16,
+      "name": "HintText",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFD40",
+      "client_callsite_va": "0x2420F790"
+    },
+    {
+      "sequence_index": 17,
+      "name": "SquadMemberDied",
+      "declared_length": 0,
+      "server_callsite_va": "0x222CFD52",
+      "client_callsite_va": "0x2420F7A2"
+    },
+    {
+      "sequence_index": 18,
+      "name": "AmmoDenied",
+      "declared_length": 2,
+      "server_callsite_va": "0x222CFD64",
+      "client_callsite_va": "0x2420F7B4"
+    },
+    {
+      "sequence_index": 19,
+      "name": "AmmoPickup",
+      "declared_length": 4,
+      "server_callsite_va": "0x222CFD76",
+      "client_callsite_va": "0x2420F7C6"
+    },
+    {
+      "sequence_index": 20,
+      "name": "ArenaMode",
+      "declared_length": 1,
+      "server_callsite_va": "0x222CFD88",
+      "client_callsite_va": "0x2420F7D8"
+    },
+    {
+      "sequence_index": 21,
+      "name": "ArenaUpdate",
+      "declared_length": 12,
+      "server_callsite_va": "0x222CFD9A",
+      "client_callsite_va": "0x2420F7EA"
+    },
+    {
+      "sequence_index": 22,
+      "name": "DynamicDecision",
+      "declared_length": 2,
+      "server_callsite_va": "0x222CFDAC",
+      "client_callsite_va": "0x2420F7FC"
+    },
+    {
+      "sequence_index": 23,
+      "name": "CreditsMsg",
+      "declared_length": 1,
+      "server_callsite_va": "0x222CFDBE",
+      "client_callsite_va": "0x2420F80E"
+    },
+    {
+      "sequence_index": 24,
+      "name": "HUDCamera",
+      "declared_length": 2,
+      "server_callsite_va": "0x222CFDD0",
+      "client_callsite_va": "0x2420F820"
+    },
+    {
+      "sequence_index": 25,
+      "name": "NewGameInfo",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFDE2",
+      "client_callsite_va": "0x2420F832"
+    },
+    {
+      "sequence_index": 26,
+      "name": "Cheating",
+      "declared_length": 1,
+      "server_callsite_va": "0x222CFDF4",
+      "client_callsite_va": "0x2420F844"
+    },
+    {
+      "sequence_index": 27,
+      "name": "StaticStat",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE06",
+      "client_callsite_va": "0x2420F856"
+    },
+    {
+      "sequence_index": 28,
+      "name": "DynamicStat",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE18",
+      "client_callsite_va": "0x2420F868"
+    },
+    {
+      "sequence_index": 29,
+      "name": "GamePlayVarValue",
+      "declared_length": 6,
+      "server_callsite_va": "0x222CFE2A",
+      "client_callsite_va": "0x2420F87A"
+    },
+    {
+      "sequence_index": 30,
+      "name": "Progression",
+      "declared_length": 4,
+      "server_callsite_va": "0x222CFE3C",
+      "client_callsite_va": "0x2420F88C"
+    },
+    {
+      "sequence_index": 31,
+      "name": "DDInfo",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE4E",
+      "client_callsite_va": "0x2420F89E"
+    },
+    {
+      "sequence_index": 32,
+      "name": "DDAdvisorScores",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE60",
+      "client_callsite_va": "0x2420F8B0"
+    },
+    {
+      "sequence_index": 33,
+      "name": "DDAdvisorChannels",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE72",
+      "client_callsite_va": "0x2420F8C2"
+    },
+    {
+      "sequence_index": 34,
+      "name": "DDAdvisorsUpdate",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE84",
+      "client_callsite_va": "0x2420F8D4"
+    },
+    {
+      "sequence_index": 35,
+      "name": "DDDecisionMade",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFE96",
+      "client_callsite_va": "0x2420F8E6"
+    },
+    {
+      "sequence_index": 36,
+      "name": "DDDecisionsPerf",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFEA8",
+      "client_callsite_va": "0x2420F8F8"
+    },
+    {
+      "sequence_index": 37,
+      "name": "DDSuccessModifiers",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFEBA",
+      "client_callsite_va": "0x2420F90A"
+    },
+    {
+      "sequence_index": 38,
+      "name": "PoliceRadioMessage",
+      "declared_length": -1,
+      "server_callsite_va": "0x222CFECC",
+      "client_callsite_va": "0x2420F91C"
+    }
+  ]
+}
