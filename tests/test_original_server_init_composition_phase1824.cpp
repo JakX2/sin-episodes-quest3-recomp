@@ -195,7 +195,7 @@ struct FakeEngineConvar final {
 static_assert(sizeof(void*)==4u);
 static_assert(sizeof(FakeEvents)==8u);
 static_assert(sizeof(FakeConvarNode)==16u);
-static_assert(sizeof(FakeEngineConvar)==12u);
+static_assert(sizeof(FakeEngineConvar)==16u);
 
 struct Fixture final {
     InterfaceHost engine{};
