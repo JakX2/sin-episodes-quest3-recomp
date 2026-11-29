@@ -44,6 +44,9 @@
 #if defined(SIN_SOURCE_COLLISION_SOLIDFLAGS_PHASE1762)
 #include "native_original_client_collision_solidflags_phase1762.h"
 #endif
+#if defined(SIN_SOURCE_COLLISION_SOLID_PHASE1763)
+#include "native_original_client_collision_solid_phase1763.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2829,6 +2832,65 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     hostWorld=world;
     // Source solidflags RecvProp has fieldOffset=0, because its custom
     // callback takes pStruct and writes the WORD at pStruct+0x24.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_COLLISION_SOLID_PHASE1763)
+// Host-only solid receive decoder decision, original entity registry refused.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostSolidPhase1763(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace ss=sin_independent::
+        native_original_client_collision_solid_phase1763;
+    return ss::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestConfigureHostSolidProbePhase1763(unsigned mode) noexcept {
+    namespace ss=sin_independent::
+        native_original_client_collision_solid_phase1763;
+    return ss::ConfigureProbe(mode);
+}
+extern "C" __declspec(dllexport)
+unsigned __cdecl SiNTestReadHostSolidEventsPhase1763(
+    unsigned index) noexcept {
+    namespace ss=sin_independent::
+        native_original_client_collision_solid_phase1763;
+    return ss::ReadEvent(index);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldSolidPhase1763() noexcept {
+    namespace ss=sin_independent::
+        native_original_client_collision_solid_phase1763;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    // Phase1762's getter correctly rejects callback[2] after installation.
+    // Cache the previously verified host table, never repeat a parent
+    // getter against a table with already enabled custom leaf callbacks.
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldSolidFlagsPhase1762());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable)return nullptr;
+    auto* collision=base->props[19u].dataTable;
+    if(collision->count!=8 || !collision->props ||
+       collision->props[2u].fieldOffset!=0)return nullptr;
+    for(unsigned i=0u;i<2u;++i)
+        if(collision->props[i].valueProxy!=nullptr)return nullptr;
+    for(unsigned i=3u;i<8u;++i)
+        if(!collision->props[i].valueProxy)return nullptr;
+    const auto proxy=collision->props[2u].valueProxy;
+    if(proxy && proxy!=&ss::SourceSolidToHost)return nullptr;
+    collision->props[2u].valueProxy=&ss::SourceSolidToHost;
+    hostWorld=world;
+    // Game-facing ClientClass.recvTable and decoder intentionally NULL.
     return world;
 }
 #endif
