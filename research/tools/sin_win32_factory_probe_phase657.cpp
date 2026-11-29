@@ -6,6 +6,9 @@
 // LoadLibraryEx invokes DllMain. No object vtable methods are ever called.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <tlhelp32.h>
+#include <cstdlib>
+#include <cerrno>
 #include <bcrypt.h>
 #include <array>
 #include <cstdint>
@@ -608,6 +611,168 @@ bool inspect_original_server_metric_slots(HMODULE server) noexcept {
  return complete;
 }
 
+// Phase1823 owner opt-in: read ONLY the original 2006 PE32
+// server.dll ConVar state inside an ALREADY RUNNING original
+// Windows x86 process. This tool opens PROCESS_VM_READ only,
+// never injects code, changes memory, debugs or calls game methods.
+//
+// The module's ON-DISK full original 2006 server SHA256 MUST match
+// before reading its corresponding live process memory. This
+// is provenance for the DLL file, not proof the in-memory image
+// was never changed by another runtime component.
+//
+// Use ONLY owner supplied --observe-live-pid <decimal PID>.
+// The result is a momentary process snapshot. Even a nonnull
+// sv_cheats cached result is NOT independent proof that the
+// complete original GameDLLInit returned successfully.
+bool parse_owner_decimal_pid(const char* value,DWORD& result) noexcept {
+ if(!value||!*value)return false;
+ std::size_t digits=0u;
+ for(const char* p=value;*p;++p) {
+  if(*p<'0'||*p>'9'||++digits>10u)return false;
+ }
+ errno=0;
+ char* end=nullptr;
+ const unsigned long parsed=std::strtoul(value,&end,10);
+ if(errno==ERANGE||!end||*end!='\0'||parsed==0ul)return false;
+ result=static_cast<DWORD>(parsed);
+ return true;
+}
+bool read_other_process_dword(HANDLE source,std::uintptr_t va,
+                              std::uint32_t& result) noexcept {
+ SIZE_T received=0u;
+ return source && ReadProcessMemory(
+     source,reinterpret_cast<LPCVOID>(va),&result,
+     sizeof(result),&received)!=0 && received==sizeof(result);
+}
+bool read_other_process_byte(HANDLE source,std::uintptr_t va,
+                             std::uint8_t& result) noexcept {
+ SIZE_T received=0u;
+ return source && ReadProcessMemory(
+     source,reinterpret_cast<LPCVOID>(va),&result,
+     sizeof(result),&received)!=0 && received==sizeof(result);
+}
+int inspect_owner_live_server_convars(DWORD pid) noexcept {
+ // x86 caller can observe an original 32-bit process. A x64-only
+ // target cannot be represented by this tool's DWORD node layout.
+ const HANDLE snapshot=CreateToolhelp32Snapshot(
+      TH32CS_SNAPMODULE|TH32CS_SNAPMODULE32,pid);
+ if(snapshot==INVALID_HANDLE_VALUE) {
+  std::puts("{\"phase\":1823,\"event\":\"owner_live_convar_snapshot\","
+            "\"status\":\"module_list_unavailable\","
+            "\"remote_original_code_calls\":0}");
+  return 3;
+ }
+ MODULEENTRY32A module{};
+ module.dwSize=sizeof(module);
+ bool identified=false;
+ bool trusted=false;
+ std::uintptr_t moduleBase=0u;
+ if(Module32FirstA(snapshot,&module)!=0) {
+  do {
+   if(lstrcmpiA(module.szModule,"server.dll")!=0)continue;
+   identified=true;
+   // Validate ALL six original global RVAs and auto-game byte are
+   // inside the identified original module's reported mapped image.
+   if(module.modBaseSize<0x57AC30u)break;
+   // Avoid using a non-original DLL with same basename.
+   if(!retail_sha256(module.szExePath,kModules[1].sha256))break;
+   moduleBase=reinterpret_cast<std::uintptr_t>(module.modBaseAddr);
+   trusted=true;
+   break;
+  }while(Module32NextA(snapshot,&module)!=0);
+ }
+ CloseHandle(snapshot);
+ if(!identified||!trusted||moduleBase==0u) {
+  std::printf(
+     "{\"phase\":1823,\"event\":\"owner_live_convar_snapshot\","
+     "\"status\":\"%s\",\"original_disk_sha256_accepted\":false,"
+     "\"remote_original_code_calls\":0}\n",
+     !identified?"original_server_module_not_found":"original_server_module_untrusted");
+  return 4;
+ }
+ // Only QUERY and VM_READ rights are requested. No PROCESS_VM_WRITE,
+ // PROCESS_VM_OPERATION, PROCESS_CREATE_THREAD or DEBUG access.
+ const HANDLE process=OpenProcess(
+     PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ,FALSE,pid);
+ if(!process) {
+  std::puts("{\"phase\":1823,\"event\":\"owner_live_convar_snapshot\","
+            "\"status\":\"read_only_process_access_unavailable\","
+            "\"original_disk_sha256_accepted\":true,"
+            "\"remote_original_code_calls\":0}");
+  return 5;
+ }
+ constexpr std::uintptr_t kPendingConvarsHeadRva=0x57AC28u;
+ constexpr std::uintptr_t kRegistrationAccessorRva=0x57AC2Cu;
+ constexpr std::uintptr_t kEngineCvarProviderRva=0x5721A0u;
+ constexpr std::uintptr_t kEventManagerRva=0x5721C4u;
+ constexpr std::uintptr_t kDeveloperCachedRva=0x571C58u;
+ constexpr std::uintptr_t kCheatsCachedRva=0x575E68u;
+ constexpr std::uintptr_t kAutoGameInitializedByteRva=0x572CB8u;
+ std::uint32_t cursor=0u,accessor=0u,cvar=0u,events=0u,
+               developer=0u,cheats=0u;
+ std::uint8_t gameInitialized=0u;
+ const bool readable=
+    read_other_process_dword(process,moduleBase+kPendingConvarsHeadRva,cursor) &&
+    read_other_process_dword(process,moduleBase+kRegistrationAccessorRva,accessor) &&
+    read_other_process_dword(process,moduleBase+kEngineCvarProviderRva,cvar) &&
+    read_other_process_dword(process,moduleBase+kEventManagerRva,events) &&
+    read_other_process_dword(process,moduleBase+kDeveloperCachedRva,developer) &&
+    read_other_process_dword(process,moduleBase+kCheatsCachedRva,cheats) &&
+    read_other_process_byte(process,moduleBase+kAutoGameInitializedByteRva,gameInitialized);
+ if(!readable) {
+  CloseHandle(process);
+  std::puts("{\"phase\":1823,\"event\":\"owner_live_convar_snapshot\","
+            "\"status\":\"original_globals_unreadable\","
+            "\"original_disk_sha256_accepted\":true,"
+            "\"remote_original_code_calls\":0}");
+  return 6;
+ }
+ const bool pending=cursor!=0u;
+ std::array<std::uint32_t,64> seen{};
+ std::size_t visited=0u;
+ const char* status="read_ok";
+ while(cursor!=0u) {
+  if(visited==seen.size()){status="list_truncated";break;}
+  bool repeated=false;
+  for(std::size_t i=0u;i<visited;++i) {
+   if(seen[i]==cursor){repeated=true;break;}
+  }
+  if(repeated){status="cycle_detected";break;}
+  if(cursor>0xfffffffbu){status="invalid_node_address";break;}
+  seen[visited++]=cursor;
+  std::uint32_t next=0u;
+  if(!read_other_process_dword(
+       process,static_cast<std::uintptr_t>(cursor)+4u,next)) {
+   status="node_next_unreadable";break;
+  }
+  cursor=next;
+ }
+ CloseHandle(process);
+ // Never print PID, module path, pointer values, ConVar names or
+ // original executable byte sequences.
+ std::printf(
+   "{\"phase\":1823,\"event\":\"owner_live_convar_snapshot\","
+   "\"status\":\"%s\",\"snapshot_stage\":\"already_running_process\","
+   "\"original_disk_sha256_accepted\":true,"
+   "\"pending_head_populated\":%s,\"pending_entries\":%u,"
+   "\"registration_accessor_present\":%s,"
+   "\"engine_cvar_provider_present\":%s,"
+   "\"game_event_manager_present\":%s,"
+   "\"developer_cached_result_present\":%s,"
+   "\"sv_cheats_cached_result_present\":%s,"
+   "\"server_autogame_initialized_flag\":%u,"
+   "\"game_dll_init_return_observed\":false,"
+   "\"remote_original_code_calls\":0,"
+   "\"remote_memory_writes\":0}\n",
+   status,pending?"true":"false",
+   static_cast<unsigned int>(visited),
+   accessor?"true":"false",cvar?"true":"false",events?"true":"false",
+   developer?"true":"false",cheats?"true":"false",
+   static_cast<unsigned int>(gameInitialized));
+ return std::strcmp(status,"read_ok")==0?0:7;
+}
+
 bool inspect(const char* path,const ModuleExpected& spec) noexcept {
  // Resolve paths before LOAD_WITH_ALTERED_SEARCH_PATH.
  std::array<char,32768> absolute{};
@@ -702,6 +867,30 @@ bool inspect(const char* path,const ModuleExpected& spec) noexcept {
 } // namespace
 
 int main(int argc,char** argv) {
+ // Public CI executes this original-free branch ONLY.
+ if(argc==2 && std::strcmp(argv[1],"--phase1823-self-test")==0) {
+  DWORD pid=0u;
+  const bool safe=
+     parse_owner_decimal_pid("12345",pid) && pid==12345u &&
+     !parse_owner_decimal_pid("0",pid) &&
+     !parse_owner_decimal_pid("-1",pid) &&
+     !parse_owner_decimal_pid("123abc",pid) &&
+     !parse_owner_decimal_pid("",pid) &&
+     !parse_owner_decimal_pid("42949672960",pid);
+  if(!safe)return 8;
+  std::puts("{\"phase\":1823,\"status\":\"public_original_free_self_test_pass\","
+            "\"remote_original_code_calls\":0,\"process_opened\":false}");
+  return 0;
+ }
+ if(argc==3 && std::strcmp(argv[1],"--observe-live-pid")==0) {
+  DWORD requested=0u;
+  if(!parse_owner_decimal_pid(argv[2],requested)) {
+   std::puts("{\"phase\":1823,\"status\":\"invalid_pid_argument\","
+             "\"process_opened\":false}");
+   return 2;
+  }
+  return inspect_owner_live_server_convars(requested);
+ }
  if(argc!=3) {
   std::fprintf(stderr,"usage: %s <original-client.dll> <original-server.dll>\n",
                argc>0?argv[0]:"sin_phase657_factory_probe.exe");
