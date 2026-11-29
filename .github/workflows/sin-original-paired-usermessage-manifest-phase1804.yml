@@ -1,0 +1,52 @@
+name: SiN Phase1804 original identical 39 usermessage registration manifests
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-paired-usermessage-manifest-phase1804.yml'
+      - 'include/sin_compat/original_paired_usermessage_manifest_phase1804.hpp'
+      - 'tests/test_original_paired_usermessage_manifest_phase1804.cpp'
+      - 'research/catalog/original_paired_usermessage_manifest_phase1804.json'
+      - 'research/tools/audit_sin_original_paired_usermessage_manifest_phase1804.py'
+      - 'research/tests/phase1804/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-paired-usermessage-manifest-phase1804.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate full 39-source declaration manifest and reject fake originals
+        run: python3 research/tools/audit_sin_original_paired_usermessage_manifest_phase1804.py --self-test
+      - name: GCC original paired registration order and 7506 synthetic SVC deliveries
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_paired_usermessage_manifest_phase1804.cpp -o /tmp/sin-phase1804-gcc
+          /tmp/sin-phase1804-gcc
+      - name: Clang sanitizer authenticated 39-name declaration host model
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_paired_usermessage_manifest_phase1804.cpp -o /tmp/sin-phase1804-san
+          /tmp/sin-phase1804-san
+      - name: Inherited Phase1803 original -1 variable DD registration
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_paired_registration_phase1803.cpp -o /tmp/sin-phase1803-inherited
+          /tmp/sin-phase1803-inherited
+      - name: Inherited Phase1802 complete message receive replay
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_engine_usermessage_dd_bridge_phase1802.cpp -o /tmp/sin-phase1802-inherited
+          /tmp/sin-phase1802-inherited
+      - name: Isolated Ninja CMake CTest original 39 registrations
+        run: |
+          cmake -S research/tests/phase1804 -B /tmp/sin-phase1804-cmake -G Ninja
+          cmake --build /tmp/sin-phase1804-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1804-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native x86 original 39 message registration source test
+        run: cmake -S research/tests/phase1804 -B build-phase1804 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 MSVC original paired registry host fixtures
+        run: cmake --build build-phase1804 --config Release --parallel
+      - name: Run 39-declaration manifest and 7506 DD deliveries under native Win32
+        run: ctest --test-dir build-phase1804 -C Release --output-on-failure
