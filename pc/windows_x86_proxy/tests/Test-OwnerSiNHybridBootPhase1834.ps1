@@ -125,7 +125,9 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
 "GameInfo"
 {
   "SteamAppId" "1300"
-  "SearchPaths" { "Game" "SE1" }
+  "SearchPaths" {
+    "Game" "SE1"
+  }
 }
 '@
   Reset-Events $eventFile $launchFile
