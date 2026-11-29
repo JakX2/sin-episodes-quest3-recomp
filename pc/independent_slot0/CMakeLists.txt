@@ -3749,6 +3749,18 @@ add_test(NAME independent_client_special_overlay_graph_phase1784_native
   COMMAND sin_original_client_special_overlay_graph_phase1784_test
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv")
 
+# Phase1785: source-authenticated 28-byte m_AnimOverlay helper offset
+# fields, 15 proxy arithmetic paths, synthetic owned lifecycle and negative
+# bounds tests. No 2006 PE32 callback addresses are executable.
+add_executable(sin_original_client_overlay_aux_context_phase1785_test
+  ../../tests/test_original_client_overlay_aux_context_phase1785.cpp)
+target_compile_features(sin_original_client_overlay_aux_context_phase1785_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_overlay_aux_context_phase1785_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_overlay_aux_context_phase1785_native
+  COMMAND sin_original_client_overlay_aux_context_phase1785_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
