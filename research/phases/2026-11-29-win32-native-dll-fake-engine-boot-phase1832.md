@@ -33,7 +33,7 @@ This test is a genuine dynamic Windows DLL-loading and Init-calling executable, 
 
 Linux runs source security checks and whole-SHA fake-retail refusal. Native MSVC Win32 x86 builds the same production proxy sources, both entirely original-free synthetic sibling DLLs, and an independent fake Source engine executable. CTest runs the complete dynamic load and virtual Init test under Windows 2022 and checks the resulting files are true native PE32 i386, not x64.
 
-Only independently authored source-generated DLLs and test executables are uploaded. An owner should NOT copy the fake synthetic original sibling DLLs into a real game installation. For actual original-backed Windows game boot, use the Phase1831 owner package with the true legally held SHA-pinned original DLLs inside a backed-up disposable copy.
+Only the independently compiled production proxy client.dll and server.dll are uploaded as artifacts. The synthetic fake original sibling DLLs and fake-engine EXE are executed inside CI but are NOT distributed in the owner artifact, preventing accidental confusion with actual original retail DLLs. For actual original-backed Windows game boot, use the Phase1831 owner package with legally held SHA-pinned original DLLs in a disposable copy.
 
 ## Meaningful milestone and limits
 
