@@ -293,12 +293,30 @@ public:
                     r.sourceCacheInitialization.failedOriginalGameDLLInitCallVA;
                 return r;
             }
-            // The original NEXT requests VDebugOverlay003 and
-            // runs the late allocator/stats/bootstrap tail. That
-            // original engine behavior is still unimplemented.
+            // Phase1830 source: optional VDebugOverlay003, native
+            // 0x510-byte alloc, constructor on nonnull, then stats
+            // virtual+0x04 and original return AL=1 in BOTH branches.
             r.stage=Stage::PostCacheOriginalTail;
             r.code=Code::UnimplementedPostCacheTail;
             r.originalBlockedSiteVA=0x221E7942u;
+            if(!d.exerciseOriginalFinalTailSyntheticOnly)return r;
+            if(!d.syntheticFinalTailHost || !d.sourceGameStatsInterfaceToken) {
+                r.code=Code::FinalTailHostUnavailable;
+                return r;
+            }
+            r.stage=Stage::OriginalSourceFinalTail;
+            r.sourceFinalTail=final_tail::Run(*d.syntheticFinalTailHost,
+                d.engineFactoryToken,d.sourceGameStatsInterfaceToken);
+            if(r.sourceFinalTail.code!=final_tail::Code::SourceSuccessfulTrue) {
+                r.code=Code::FinalTailHostCallbackFailed;
+                r.originalBlockedSiteVA=r.sourceFinalTail.sourceErrorVA;
+                return r;
+            }
+            r.code=Code::OriginalSelectedTailReconstructedNotRetailBoot;
+            r.originalBlockedSiteVA=0u;
+            r.syntheticSourceSelectivelyReachedOriginalTrueExit=true;
+            // originalInitReturnedSuccess MUST remain false. The
+            // true AL exit here is SOURCE TEST CONTROL FLOW only.
             return r;
         }
         r.stage=Stage::TwoMoreRequiredBooleanGates;
