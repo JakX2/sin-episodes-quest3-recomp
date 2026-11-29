@@ -120,6 +120,15 @@ int main(int argc,char** argv) {
     }
     {
         auto wrong=image.arena;
+        // Generic source arrays 0 and 1 are BOTH 33 x type0, stride4,
+        // with legitimate 000..032 names. Their source allocations
+        // must still have distinct owned 60B descriptor arrays.
+        const auto sameBacking=wrong.Read32(genericTables[1u]+0u);
+        wrong.Write32(genericTables[0u]+0u,sameBacking);
+        rejects(wrong);
+    }
+    {
+        auto wrong=image.arena;
         const auto firstGenerated=wrong.Read32(genericTables[0u]+0u);
         assert(wrong.Read32(firstGenerated+4u)==0u);
         wrong.Write32(firstGenerated+4u,1u); // valid type, wrong source
@@ -189,5 +198,5 @@ int main(int argc,char** argv) {
     assert(!graph::CanPublishRetailNetworking() &&
            !special.CanPublishRetailNetworking() &&
            !image.CanExposeToRetailEngine());
-    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 15 negative cases; retail OFF");
+    std::puts("PASS Phase1793 strict original-source 191 roots, all 211 names/types/207 nested destinations, 14 generated array shapes and full 227/1818/223 actual native32 graph; 16 negative cases; retail OFF");
 }
