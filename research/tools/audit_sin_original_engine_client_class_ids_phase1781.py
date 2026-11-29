@@ -63,7 +63,7 @@ def verify(engine:bytes,client:bytes|None=None,server:bytes|None=None)->dict:
         (0x20007C82,bytes.fromhex("8b5e04")),
         (0x20007CB2,bytes.fromhex("8b4708")),
         (0x20007CC3,bytes.fromhex("8b7f10")),
-        (0x20007CCB,bytes.fromhex("893e")),
+        (0x20007CCE,bytes.fromhex("893e")),
         (0x20007CD2,bytes.fromhex("8b4f0c")),
         (0x20007CD5,bytes.fromhex("8b790c")),
         (0x20007CD8,bytes.fromhex("8b5e08")),
