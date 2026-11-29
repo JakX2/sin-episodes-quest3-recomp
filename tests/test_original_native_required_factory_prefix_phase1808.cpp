@@ -74,6 +74,16 @@ static void CheckHostGlobalScratch(init::Role role,std::size_t failing) {
     const auto complete=failing>=source.count;
     assert(result.complete==complete);
     assert(result.required_complete==(complete?source.count:failing));
+    assert(result.clientStoredGlobalsEarly==(role==init::Role::Client));
+    if(role==init::Role::Client) {
+        assert(result.clientGlobalsBeforeQueries.original_va==
+               init::kClientGlobalsVA);
+        assert(result.clientGlobalsBeforeQueries.value_token==
+               abi::NativeToken(&token));
+    } else {
+        assert(result.clientGlobalsBeforeQueries.original_va==0u);
+        assert(result.clientGlobalsBeforeQueries.value_token==0u);
+    }
     for(std::size_t i=0u;i<attempts;++i) {
         assert(result.stores[i].original_va==source.queries[i].target_global_va);
         const auto expectedToken=i==failing?0u:abi::NativeToken(&token);
