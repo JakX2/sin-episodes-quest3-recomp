@@ -60,6 +60,20 @@ int main(int argc,char** argv) {
     assert(image.arena.Read32(parent+44u)==0u);
     assert(image.arena.Read32(special.outerTable+4u)==16u &&
            image.arena.Read32(special.lengthTable+4u)==1u);
+    // Phase1790 extended original source formatter proof: the
+    // three host-owned strings correspond to three independently
+    // allocated native strings from 0x24126FF0 via its wrappers.
+    assert(image.arena.ReadString(image.arena.Read32(special.lengthProp+0u))==
+           "lengthprop15");
+    assert(image.arena.ReadString(image.arena.Read32(special.lengthTable+12u))==
+           "_LPT_m_AnimOverlay_15");
+    assert(image.arena.ReadString(image.arena.Read32(special.outerTable+12u))==
+           "_ST_m_AnimOverlay_15");
+    static_assert(sizeof("lengthprop15")==13u &&
+                  sizeof("_LPT_m_AnimOverlay_15")==22u &&
+                  sizeof("_ST_m_AnimOverlay_15")==21u);
+    static_assert(1088u+13u+22u+21u==1144u);
+
     // Authentic source instructions: 16 outer RecvProps plus one
     // separate length RecvProp reference the SAME 28B helper.
     std::size_t aliases=0u;
