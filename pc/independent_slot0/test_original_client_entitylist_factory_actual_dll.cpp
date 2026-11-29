@@ -18,6 +18,9 @@
 #if defined(SIN_PHASE1756_TEST_RECVPROPS)
 #include "native_original_client_world_recvprops_phase1756.h"
 #endif
+#if defined(SIN_PHASE1758_TEST_BASEENTITY)
+#include "native_original_client_baseentity_recvtable_phase1758.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -355,7 +358,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-class-creator-phase1753")==0 ||
         std::strcmp(argv[2],"--fixture-class-descriptor-phase1754")==0 ||
         std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0 ||
-        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0))
+        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0 ||
+        std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -455,9 +459,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1758_TEST_BASEENTITY)
+    const bool phase1758Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0;
+#else
+    const bool phase1758Fixture=false;
+#endif
 #if defined(SIN_PHASE1756_TEST_RECVPROPS)
-    const bool phase1756Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0;
+    const bool phase1756Fixture=phase1758Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0);
 #else
     const bool phase1756Fixture=false;
 #endif
@@ -845,6 +856,101 @@ int main(int argc,char** argv) {
                             return fail(100,"retail baseclass decoder incorrectly published");
                     }
 #endif
+#if defined(SIN_PHASE1758_TEST_BASEENTITY)
+                    if(phase1758Fixture) {
+                        namespace be=sin_compat::
+                            original_client_baseentity_recvtable_phase1758;
+                        namespace rx=sin_independent::
+                            native_original_client_world_recvprops_phase1756;
+                        using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
+                        const auto proc=GetProcAddress(
+                            module,"SiNTestGetWorldBaseEntityLinkPhase1758");
+                        if(!proc || !owned(module,reinterpret_cast<const void*>(proc)))
+                            return fail(101,"source BaseEntity native test-only link absent");
+                        const auto get=reinterpret_cast<Getter>(proc);
+                        const auto* const world=get();
+                        if(!world || get()!=world || !owned(module,world) ||
+                           world->count!=9 || !world->props ||
+                           !owned(module,world->props) ||
+                           world->props[0].type!=rx::RecvType::DataTable ||
+                           !world->props[0].dataTable ||
+                           !owned(module,world->props[0].dataTable))
+                            return fail(102,"source DT_World baseclass inherited table absent");
+                        const auto* const base=world->props[0].dataTable;
+                        if(base->count!=24 || !base->props ||
+                           !owned(module,base->props) ||
+                           !base->tableName || !owned(module,base->tableName) ||
+                           std::strcmp(base->tableName,"DT_BaseEntity")!=0 ||
+                           base->initialized!=0u || base->inMainList!=0u ||
+                           base->decoder!=nullptr || record->recvTable!=nullptr)
+                            return fail(103,"original BaseEntity 24x60B table missing or published");
+                        for(std::size_t k=0u;k<be::kProperties;++k) {
+                            const auto& meta=be::kFields[k];
+                            const auto& p=base->props[k];
+                            if(!be::Valid(meta) || !p.name ||
+                               !owned(module,p.name) ||
+                               std::strcmp(p.name,meta.name)!=0 ||
+                               static_cast<std::uint32_t>(p.type)!=
+                                 static_cast<std::uint32_t>(meta.kind) ||
+                               p.fieldOffset!=(meta.objectOffset==be::kUnmapped?
+                                  0:static_cast<std::int32_t>(meta.objectOffset)) ||
+                               p.flags!=0u || p.stringBufferSize!=0u ||
+                               p.elementStride!=-1 || p.elements!=1 ||
+                               p.dataTable!=nullptr || p.tableProxy!=nullptr ||
+                               p.arrayProp!=nullptr || p.arrayLength!=nullptr)
+                                return fail(104,"source 24 BaseEntity field types/offsets/custom guards");
+                            const bool safe=
+                                meta.policy==be::ProxyPolicy::SourceVector ||
+                                meta.policy==be::ProxyPolicy::SourceFloat;
+                            if((!safe && p.valueProxy!=nullptr) ||
+                               (safe && (!p.valueProxy ||
+                                !owned(module,
+                                    reinterpret_cast<const void*>(p.valueProxy)))))
+                                return fail(105,"unverified original BaseEntity proxy leaked");
+                        }
+                        // Execute only FOUR original-proven CDECL proxy
+                        // paths: m_vecOrigin/m_angRotation Vec3 and
+                        // m_flElasticity/m_flShadowCastDistance floats.
+                        const std::size_t safeIndices[]{2u,3u,11u,12u};
+                        for(const auto k:safeIndices) {
+                            const auto& src=be::kFields[k];
+                            const auto& p=base->props[k];
+                            rx::NativeProxyData input{};
+                            input.prop=&p;
+                            auto* out=static_cast<std::uint8_t*>(fixtureEntity)+
+                                      src.objectOffset;
+                            if(src.kind==be::Kind::Vector) {
+                                const std::uint32_t bits[3]{
+                                    0x3F800000u,0xC0000000u,
+                                    static_cast<std::uint32_t>(0x40000000u+k)};
+                                std::memcpy(&input.value,bits,sizeof(bits));
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(p.valueProxy),
+                                     &input,fixtureEntity,out))
+                                    return fail(106,"source BaseEntity Vec3 native CDECL balance");
+                                for(unsigned j=0u;j<3u;++j)
+                                    if(read32(fixtureEntity,src.objectOffset+4u*j)!=bits[j])
+                                        return fail(107,"source BaseEntity native vector write drift");
+                            } else {
+                                input.value.integer=0x3F200000u+
+                                    static_cast<std::uint32_t>(k);
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(p.valueProxy),
+                                     &input,fixtureEntity,out) ||
+                                   read32(fixtureEntity,src.objectOffset)!=
+                                     input.value.integer)
+                                    return fail(108,"source BaseEntity native float/ESP drift");
+                            }
+                        }
+                        // The original CWorld class' networkable +8
+                        // interface is STILL not actually published.
+                        if(record->recvTable!=nullptr ||
+                           base->props[0].dataTable!=nullptr ||
+                           base->props[19u].dataTable!=nullptr ||
+                           base->props[21u].dataTable!=nullptr)
+                            return fail(109,"unported nested baseclass sent to engine");
+                    }
+#endif
                     selectedCreateWorld=record->create;
                 }
 #endif
@@ -1035,7 +1141,15 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1756Fixture?
+            std::puts(phase1758Fixture?
+                      "PASS Phase1758 loaded PE32 client.dll: "
+                      "actual DT_World baseclass to host DT_BaseEntity "
+                      "24x60B parent table link, source field names "
+                      "and offsets, source 748B builder authority, "
+                      "native float/Vec3 CDECL proxy writes, strict "
+                      "custom/nested proxy refusal and game-facing "
+                      "ClientClass.recvTable NULL; retail engine BLOCKED" :
+                      phase1756Fixture?
                       "PASS Phase1756 real native PE32 client.dll: nine "
                       "actual 60B typed RecvProp structures and 20B "
                       "RecvTable source ABI, original type/offset/stride "
@@ -1266,7 +1380,8 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestReadClientClassWitnessPhase1753") ||
        GetProcAddress(module,"SiNTestGetClientClassDescriptorPhase1754") ||
        GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755") ||
-       GetProcAddress(module,"SiNTestGetNativeWorldRecvPropsPhase1756"))
+       GetProcAddress(module,"SiNTestGetNativeWorldRecvPropsPhase1756") ||
+       GetProcAddress(module,"SiNTestGetWorldBaseEntityLinkPhase1758"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
