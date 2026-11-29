@@ -67,7 +67,7 @@ def source_check():
         raise ValueError("remote process was opened BEFORE original server module SHA")
     # Scan only executable source, not comments that describe forbidden
     # permissions we intentionally REFUSE to request.
-    source_code=re.sub(r'//[^\\n]*', '', block)
+    source_code=re.sub(r'//[^\n]*', '', block)
     for prohibited in (
         "WriteProcessMemory", "VirtualAllocEx", "VirtualProtectEx",
         "CreateRemoteThread", "DebugActiveProcess", "PROCESS_VM_WRITE",
