@@ -49,6 +49,9 @@
 #if defined(SIN_PHASE1767_TEST_EFFECTS)
 #include "native_original_client_baseentity_effects_phase1767.h"
 #endif
+#if defined(SIN_PHASE1768_TEST_EVERYTICK)
+#include "native_original_client_baseentity_everytick_phase1768.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -396,7 +399,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-bounds-phase1764")==0 ||
         std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0 ||
         std::strcmp(argv[2],"--fixture-simtime-phase1766")==0 ||
-        std::strcmp(argv[2],"--fixture-effects-phase1767")==0))
+        std::strcmp(argv[2],"--fixture-effects-phase1767")==0 ||
+        std::strcmp(argv[2],"--fixture-everytick-phase1768")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -496,9 +500,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1768_TEST_EVERYTICK)
+    const bool phase1768Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-everytick-phase1768")==0;
+#else
+    const bool phase1768Fixture=false;
+#endif
 #if defined(SIN_PHASE1767_TEST_EFFECTS)
-    const bool phase1767Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-effects-phase1767")==0;
+    const bool phase1767Fixture=phase1768Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-effects-phase1767")==0);
 #else
     const bool phase1767Fixture=false;
 #endif
@@ -964,6 +975,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1768Fixture?
+                            "SiNTestGetWorldEveryTickPhase1768":
                             phase1767Fixture?
                             "SiNTestGetWorldEffectsPhase1767":
                             phase1766Fixture?
@@ -1038,6 +1051,10 @@ int main(int argc,char** argv) {
 #endif
 #if defined(SIN_PHASE1767_TEST_EFFECTS)
                             if(phase1767Fixture && k==5u)
+                                safe=true;
+#endif
+#if defined(SIN_PHASE1768_TEST_EVERYTICK)
+                            if(phase1768Fixture && (k==22u || k==23u))
                                 safe=true;
 #endif
                             if((!safe && p.valueProxy!=nullptr) ||
@@ -1682,6 +1699,94 @@ int main(int argc,char** argv) {
                                     return fail(169,"effects CDECL field width and game isolation");
                             }
 #endif
+
+#if defined(SIN_PHASE1768_TEST_EVERYTICK)
+                            if(phase1768Fixture) {
+                                namespace tick=sin_compat::
+                                    original_client_baseentity_everytick_phase1768;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                using ReadEvents=unsigned(__cdecl *)(unsigned) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostEveryTickPhase1768");
+                                const auto pr=GetProcAddress(module,
+                                    "SiNTestReadHostEveryTickEventsPhase1768");
+                                if(!pi || !pr ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pr)))
+                                    return fail(170,"source shared every-tick custom exports absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                const auto readEvents=reinterpret_cast<ReadEvents>(pr);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u) ||
+                                   readEvents(0u)!=0u)
+                                    return fail(171,"two every-tick custom owner refusal");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                const auto oldLeft=owner[tick::kSimulatedOffset-1u];
+                                const auto oldRight=owner[tick::kAnimatedOffset+1u];
+                                owner[tick::kSimulatedOffset]=0u;
+                                owner[tick::kAnimatedOffset]=0u;
+                                const auto* baseProp=base->props;
+                                if(!baseProp[22u].valueProxy ||
+                                   !baseProp[23u].valueProxy ||
+                                   baseProp[22u].valueProxy!=baseProp[23u].valueProxy ||
+                                   !owned(module,reinterpret_cast<const void*>(
+                                        baseProp[22u].valueProxy)))
+                                    return fail(172,"source two-field custom shared CDECL ptr");
+                                rx::NativeProxyData input{};
+                                auto invoke=[&](unsigned slot,std::uint32_t val)->bool {
+                                    input.prop=&baseProp[slot];
+                                    input.value.integer=val;
+                                    return invoke_cdecl_three(
+                                        reinterpret_cast<void*>(
+                                            baseProp[slot].valueProxy),
+                                        &input,fixtureEntity,
+                                        owner+(slot==22u?
+                                            tick::kSimulatedOffset:
+                                            tick::kAnimatedOffset));
+                                };
+                                // Raw low byte is zero but normalized truth=1:
+                                // original callback still requests refresh.
+                                if(!invoke(22u,0x100u) ||
+                                   owner[tick::kSimulatedOffset]!=0u ||
+                                   readEvents(0u)!=3u ||
+                                   readEvents(1u)!=221u ||
+                                   readEvents(2u)!=222u ||
+                                   readEvents(3u)!=223u)
+                                    return fail(173,"source noncanonical side-effects-only tick receive");
+                                if(!invoke(22u,1u) ||
+                                   owner[tick::kSimulatedOffset]!=1u ||
+                                   readEvents(0u)!=6u ||
+                                   readEvents(4u)!=221u ||
+                                   readEvents(5u)!=222u ||
+                                   readEvents(6u)!=223u)
+                                    return fail(174,"source low byte transition after side-effects-only");
+                                if(!invoke(22u,2u) || readEvents(0u)!=6u ||
+                                   owner[tick::kSimulatedOffset]!=1u)
+                                    return fail(175,"source normalized bool suppresses changed raw input");
+                                if(!invoke(23u,0x101u) ||
+                                   owner[tick::kAnimatedOffset]!=1u ||
+                                   readEvents(0u)!=9u ||
+                                   readEvents(7u)!=231u ||
+                                   readEvents(8u)!=232u ||
+                                   readEvents(9u)!=233u)
+                                    return fail(176,"source animated every tick shared callback");
+                                if(!invoke(23u,2u) || readEvents(0u)!=9u)
+                                    return fail(177,"animated normalized true suppresses raw2");
+                                if(!invoke(23u,0u) ||
+                                   owner[tick::kAnimatedOffset]!=0u ||
+                                   readEvents(0u)!=12u ||
+                                   readEvents(10u)!=231u ||
+                                   readEvents(11u)!=232u ||
+                                   readEvents(12u)!=233u)
+                                    return fail(178,"source animated false and three ordered events");
+                                if(owner[tick::kSimulatedOffset-1u]!=oldLeft ||
+                                   owner[tick::kAnimatedOffset+1u]!=oldRight ||
+                                   readEvents(13u)!=0u ||
+                                   record->recvTable!=nullptr)
+                                    return fail(179,"source every-tick width/retail isolation");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -1886,7 +1991,12 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1767Fixture?
+            std::puts(phase1768Fixture?
+                      "PASS Phase1768 loaded PE32 client.dll: two original "
+                      "every-tick custom CDECL bool-compare/low-byte writes, "
+                      "noncanonical side-effect requests, x86 ESP balanced "
+                      "and game engine/dependent callbacks BLOCKED" :
+                      phase1767Fixture?
                       "PASS Phase1767 loaded PE32 client.dll: original m_fEffects "
                       "18B CDECL, 20B comparison setter, source +0x78 DWORD, "
                       "one host-only invalidate request per change, x86 ESP "
@@ -2201,7 +2311,10 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestGetWorldSimulationTimePhase1766") ||
        GetProcAddress(module,"SiNTestInstallHostEffectsPhase1767") ||
        GetProcAddress(module,"SiNTestReadHostEffectsEventsPhase1767") ||
-       GetProcAddress(module,"SiNTestGetWorldEffectsPhase1767"))
+       GetProcAddress(module,"SiNTestGetWorldEffectsPhase1767") ||
+       GetProcAddress(module,"SiNTestInstallHostEveryTickPhase1768") ||
+       GetProcAddress(module,"SiNTestReadHostEveryTickEventsPhase1768") ||
+       GetProcAddress(module,"SiNTestGetWorldEveryTickPhase1768"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
