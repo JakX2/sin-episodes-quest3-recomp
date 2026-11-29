@@ -246,12 +246,11 @@ constexpr bool SourceIdentityValid() noexcept {
            row.originalTableVA<0x24300000u || row.originalTableVA>0x2438F320u ||
            row.originalPropArrayVA<0x24300000u ||
            row.originalPropArrayVA>0x2438F320u)return false;
-        for(std::size_t j=0u;j<i;++j) {
-            if(row.name==kOriginalTables[j].name ||
-               row.originalTableVA==kOriginalTables[j].originalTableVA)
-                return false;
-        }
-        if(i>191u && i>=192u &&
+        // Source name order is independently FNV-pinned below. Avoid
+        // a quadratic constexpr uniqueness pass that exceeds typical
+        // MSVC Win32 /constexpr:steps budgets; native tests assert unique
+        // names and original VAs at runtime as well.
+        if(i>=192u &&
            row.originalTableVA<=kOriginalTables[i-1u].originalTableVA)
             return false; // original 20 auxiliary objects are VA-sorted
     }
@@ -261,6 +260,23 @@ constexpr bool SourceIdentityValid() noexcept {
            kOriginalTables[197].name=="DT_OverlayVars" &&
            kOriginalTables[210].name=="DT_HL2Local";
 }
+// FNV-1a on all 211 exact ASCII names in original class+aux order,
+// with a newline separator after every name. This catches name and
+// ordinal drift at compile time in O(total source name bytes).
+constexpr std::uint64_t NameOrderFingerprint() noexcept {
+    std::uint64_t h=14695981039346656037ull;
+    for(const auto& row:kOriginalTables) {
+        for(const auto ch:row.name) {
+            h^=static_cast<std::uint8_t>(ch);
+            h*=1099511628211ull;
+        }
+        h^=10u;
+        h*=1099511628211ull;
+    }
+    return h;
+}
+static_assert(NameOrderFingerprint()==0x1c3e4831cbe19d5dull,
+              "211 original source RecvTable names/order fingerprint drift");
 inline constexpr bool CanPublishRetailNetworking() noexcept {return false;}
 static_assert(SourceIdentityValid(), "211 original source table/name ordinal mismatch");
 static_assert(!CanPublishRetailNetworking());
