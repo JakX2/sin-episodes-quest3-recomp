@@ -21,6 +21,7 @@
 #include "sin_compat/original_server_init_context_triple_phase1812.hpp"
 #include "sin_compat/original_server_cvar_register_phase1821.hpp"
 #include "sin_compat/original_server_autogamesystem_phase660.hpp"
+#include "sin_compat/original_server_array_append_phase1825.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,7 @@ namespace context=original_server_init_context_triple_phase1812;
 namespace convar=original_server_cvar_register_phase1821;
 namespace events=original_server_events_svcheats_phase1820;
 namespace systems=original_server_autogamesystem_phase660;
+namespace append=original_server_array_append_phase1825;
 
 // COMPLETE original source 875-byte ServerGameDLL003::Init:
 //   VA 0x221E7640, returns x86 RET 0x10.
@@ -61,15 +63,16 @@ enum class Code : std::uint8_t {
     GammaApproximationFailed, FactoryContextStoreFailed,
     GameEventProviderMissing, ConvarRegisterProviderFailed,
     MissingRequiredCheats, UnimplementedRegistrationGap,
-    AutoGameSystemsFailed, UnimplementedBooleanGates
+    SourceSixArrayAppendsFailed, AutoGameSystemsFailed,
+    UnimplementedBooleanGates
 };
 enum class Stage : std::uint8_t {
     None, RequiredInterfacesAndSoundEmitter,
     CpuDispatchSelection, MathTablesApproximate,
     ThreeFactoryContextGlobals, FirstGameEvent,
     ConvarRegisterAndDeveloper, RequiredSvCheats,
-    RegistrationObjectsUnimplemented, SecondGameEvent,
-    AutoGameSystems, TwoMoreRequiredBooleanGates
+    RegistrationObjectsUnimplemented, SourceSixArrayAppends,
+    SecondGameEvent, AutoGameSystems, TwoMoreRequiredBooleanGates
 };
 struct Dependencies final {
     interface_prefix::IHost& engineHost;
@@ -92,6 +95,12 @@ struct Dependencies final {
     // False by default. Even if true, the result STILL refuses
     // full original Init success at the two unimplemented BOOL gates.
     bool exerciseLaterSyntheticStageDespiteMissingRegistrations=false;
+    // Phase1825: ONLY in a separately opted-in synthetic bypass,
+    // model the six ORIGINAL shared 23B array append calls. Their
+    // original object-producing factories remain unimplemented,
+    // so the supplied tokens MUST come from a synthetic fixture.
+    bool exerciseSixSourceArrayAppendsSyntheticOnly=false;
+    std::array<std::uint32_t,append::kSourceCalls> syntheticSixFactoryReturns{};
 };
 struct Result final {
     Code code=Code::InvalidSyntheticInput;
@@ -103,6 +112,7 @@ struct Result final {
     convar::RegistrationTrace convarRegistration{};
     events::LookupReport cheatsLookup{};
     systems::Result autoSystems{};
+    append::Result sixSourceArrayAppends{};
     std::uint32_t originalBlockedSiteVA=0u;
     std::size_t gameEventCalls=0u;
     bool gameEventFirstReturned=false;
@@ -197,6 +207,17 @@ public:
         if(!d.exerciseLaterSyntheticStageDespiteMissingRegistrations)
             return r;
         r.gapsBypassedOnlyInSyntheticTest=true;
+        if(d.exerciseSixSourceArrayAppendsSyntheticOnly) {
+            r.stage=Stage::SourceSixArrayAppends;
+            r.sixSourceArrayAppends=append::AppendSix(
+                d.autoGameHost,d.syntheticSixFactoryReturns);
+            if(r.sixSourceArrayAppends.code!=append::Code::Completed) {
+                r.code=Code::SourceSixArrayAppendsFailed;
+                r.originalBlockedSiteVA=
+                    r.sixSourceArrayAppends.failedSourceCallsiteVA;
+                return r;
+            }
+        }
         r.stage=Stage::SecondGameEvent;
         r.gameEventSecondReturned=load(
             d.syntheticEventProvider,events::kModEventResource);
