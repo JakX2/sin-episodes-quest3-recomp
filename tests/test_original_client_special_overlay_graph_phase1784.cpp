@@ -2,6 +2,7 @@
 #include "sin_compat/original_client_overlay_aux_context_phase1785.hpp"
 #include "sin_compat/original_client_overlay_original_helper_phase1786.hpp"
 #include "sin_compat/original_client_overlay_prepare_array_phase1787.hpp"
+#include "sin_compat/original_client_overlay_length_transition_phase1788.hpp"
 #include "sin_compat/original_client_native32_recvtable_image.hpp"
 #include "sin_compat/original_client_native32_recvtable_manifest.hpp"
 #include "sin_compat/original_engine_class_collector_phase1773.hpp"
@@ -206,6 +207,27 @@ int main(int argc,char** argv) {
         assert(originalLayer.callbackFieldWritten==(i==0u));
         assert(!originalLayer.CanInvokeRetail());
     }
+
+    // Phase1788: the 353B original length-change handler is NOT the
+    // 65B array-preparation callback. Plan its separately authenticated
+    // detach -> 32B/68B vector update -> rebuild sequence on host tokens.
+    namespace transition=sin_compat::original_client_overlay_length_transition_phase1788;
+    transition::TransitionPlan sourceChange{};
+    assert(transition::TryPlan(0u,3u,1u,sourceChange));
+    assert(sourceChange.changed && sourceChange.orderedCalls.size()==5u &&
+           sourceChange.orderedCalls[0u].kind==
+               transition::StepKind::InsertOverlayItems &&
+           sourceChange.orderedCalls[1u].kind==
+               transition::StepKind::InsertCompanionItems &&
+           sourceChange.orderedCalls[1u].indexOrStart==1u &&
+           !sourceChange.CanExecuteRetailCallbacks());
+    assert(transition::TryPlan(3u,0u,4u,sourceChange));
+    assert(sourceChange.changed && sourceChange.orderedCalls.size()==5u &&
+           sourceChange.orderedCalls[3u].kind==
+               transition::StepKind::RemoveOverlayItems &&
+           sourceChange.orderedCalls[4u].kind==
+               transition::StepKind::RemoveCompanionItems &&
+           !sourceChange.CanExecuteRetailCallbacks());
 
     // Source-proven numeric names are original 000..014. First element
     // uses source callback +0x24 -> 0x24127180; remaining 14 have
