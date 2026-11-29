@@ -47,7 +47,7 @@ struct Witness final {
             assert(events[1u]==sf::Event::OriginalCollisionInvalidationRequest);
             assert(events[2u]==sf::Event::OriginalEnginePartitionRefreshRequest);
         }
-        if(needsPhysics)assert(events[count-1u]==sf::Event::OriginalPhysicsUpdateRequest);
+        if(needsPhysics)assert(events[count-1u]==sf::Event::OriginalDependentNotifyRequest);
         assert(sf::Load16(collision.data()+sf::kFieldOffset)==to);
         assert(collision[0x23u]==0xB6u && collision[0x26u]==0xB6u);
         assert(c::Load32(owner.data()+c::kEntityDirtyFlagsOffset)==
@@ -85,7 +85,7 @@ int main() {
             assert(w.events[1u]==sf::Event::OriginalCollisionInvalidationRequest);
             assert(w.events[2u]==sf::Event::OriginalEnginePartitionRefreshRequest);
         }
-        if(phy)assert(w.events[w.n-1u]==sf::Event::OriginalPhysicsUpdateRequest);
+        if(phy)assert(w.events[w.n-1u]==sf::Event::OriginalDependentNotifyRequest);
         assert(sf::Load16(w.collision.data()+sf::kFieldOffset)==after);
         assert(c::Load32(w.owner.data()+c::kEntityDirtyFlagsOffset)==
             (0xA0000001u | (ref?0x14000u:0u)));
@@ -105,6 +105,6 @@ int main() {
     assert(!sf::CanPublishRetailSolidFlagsProxy());
     std::printf("PASS Phase1762: 65535 solidflags transition masks, source 16-bit narrowing, "
                 "pre-write +0x48 virtual event, independent 0xC0/0x04 branches, "
-                "ordered collision/physics requests, strict owner refusal; "
+                "ordered collision/dependent requests, strict owner refusal; "
                 "retail callback BLOCKED\n");
 }

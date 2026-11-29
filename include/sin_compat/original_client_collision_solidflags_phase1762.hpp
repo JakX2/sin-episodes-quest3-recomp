@@ -11,7 +11,7 @@ namespace sin_compat::original_client_collision_solidflags_phase1762 {
 namespace previous=original_client_collision_change_phase1761;
 inline constexpr std::uint32_t kProxyVA=0x2411B300u;
 inline constexpr std::uint32_t kSetterVA=0x2411B110u;
-inline constexpr std::uint32_t kPostPhysicsVA=0x24095D20u;
+inline constexpr std::uint32_t kDependentNotifyVA=0x24095D20u;
 inline constexpr std::uint32_t kFieldOffset=0x24u;
 inline constexpr std::uint16_t kCollisionRefreshBits=0x00C0u;
 inline constexpr std::uint16_t kPhysicsUpdateBits=0x0004u;
@@ -21,7 +21,7 @@ enum class Event:std::uint8_t {
     OriginalVirtualChangeRequest=1u,
     OriginalCollisionInvalidationRequest=2u,
     OriginalEnginePartitionRefreshRequest=3u,
-    OriginalPhysicsUpdateRequest=4u
+    OriginalDependentNotifyRequest=4u
 };
 using Observer=void(*)(void*,Event) noexcept;
 struct Host final {
@@ -64,7 +64,7 @@ inline Result ApplySolidFlags(Host& h,std::uint32_t input) noexcept {
         h.observer(h.observerCookie,Event::OriginalEnginePartitionRefreshRequest);
     }
     if((delta&kPhysicsUpdateBits)!=0u)
-        h.observer(h.observerCookie,Event::OriginalPhysicsUpdateRequest);
+        h.observer(h.observerCookie,Event::OriginalDependentNotifyRequest);
     return Result::Changed;
 }
 inline constexpr bool CanPublishRetailSolidFlagsProxy() noexcept {

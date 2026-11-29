@@ -1470,7 +1470,7 @@ int main(int argc,char** argv) {
             std::puts(phase1762Fixture?
                       "PASS Phase1762 loaded PE32 client.dll: source solidflags "
                       "custom 16-bit write, ordered 0xC0/0x04 event paths, "
-                      "native x86 CDECL balanced and retail/physics BLOCKED" :
+                      "native x86 CDECL balanced; retail/dependent calls BLOCKED" :
                       phase1761Fixture?
                       "PASS Phase1761 loaded diagnostic PE32 client.dll: "
                       "four collision receive predicates with ordered "

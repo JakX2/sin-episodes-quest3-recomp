@@ -17,6 +17,7 @@ SOURCE = (
     (0x2411B300,18,"1790c6d9a774a1105efe4b367fcf9fefeb982fbd758fb133d466486d1c585f27","solidflags CDECL receive adapter"),
     (0x2411B110,115,"c36642c25a96fe82c5bc3515bac6b2db16b4148966c29c574bc481dc165762a7","16-bit solidflags member setter"),
     (0x2411B360,288,"392f0aefedb8e439a24cb46a712a03e81a35318249be98a574cc2ee497eb7785","eight-field collision receive table"),
+    (0x24095D20,73,"2fbecd76c7a6f5bfb125ab43af038ed76f20c396ef7cda2717fc93afd512e339","dependent object virtual fanout"),
 )
 E8_CALLS = (
     (0x2411B30C,0x2411B110),
@@ -57,13 +58,18 @@ def verify_original(data:bytes)->None:
     builder=pe.read(0x2411B360,288)
     need(bytes.fromhex('6800b311246a006aff6a0068608129246838863524') in builder,
          "original solidflags RecvProp constructor name, proxy, offset and size drift")
+    notify=pe.read(0x24095D20,73)
+    need(b'\xff\x90\xdc\x00\x00\x00' in notify and
+         b'\xff\x50\x6c' in notify and
+         b'\x6a\x20' in notify,
+         "dependent object enumeration or +0x6c virtual notification drift")
     print("PASS Phase1762 private owner source: exact 18B CDECL wrapper, 115B "
-          "WORD setter, 288B table builder; three original E8 targets; "
+          "WORD setter, 288B builder, 73B dependent virtual fanout; three original E8 targets; "
           "pre-write +0x48 virtual, independent delta 0xC0 / 0x04 events, "
           "owner+0x140 OR 0x14000; retail callbacks BLOCKED")
 
 def self_test()->None:
-    need(len(SOURCE)==3 and len(E8_CALLS)==3 and len(PATTERNS)==6,
+    need(len(SOURCE)==4 and len(E8_CALLS)==3 and len(PATTERNS)==6,
          "auditor manifest count drift")
     for va,n,sha,label in SOURCE:
         need(len(sha)==64 and not sha_ok(b'\x90'*n,n,sha),

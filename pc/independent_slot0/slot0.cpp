@@ -2779,7 +2779,7 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
 
 #if defined(SIN_ROLE_client) && defined(SIN_SOURCE_COLLISION_SOLIDFLAGS_PHASE1762)
 // Owner-bounded synthetic receive callback. Never register retail decoder,
-// invoke original physics/partition virtuals, or treat as game initialization.
+// invoke unresolved original engine virtuals, or treat as game initialization.
 extern "C" __declspec(dllexport)
 bool __cdecl SiNTestInstallHostSolidFlagsPhase1762(
     void* syntheticOwner,std::size_t ownerBytes) noexcept {
