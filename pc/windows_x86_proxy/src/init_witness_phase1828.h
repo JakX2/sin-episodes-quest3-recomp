@@ -53,6 +53,13 @@ void sin_phase1828_restore(void);
  * No game DLL or original SHA pin; returns false if object/vtable/slot
  * differ from injected EXPECTED TEST pointer values.
  */
+/* Phase1831 ONLY original-free synthetic memory safety regression.
+ * Return: 0=zero, 1=nonnull/nonzero, 2=unreadable/overflow.
+ * Never exports any raw original memory content or pointer.
+ */
+DWORD sin_phase1831_test_source_flag(
+    const void* synthetic_host_base,DWORD offset,int read_one_byte);
+
 int sin_phase1828_install_synthetic(
     void *test_object,void **expected_test_vtable,
     void *expected_test_slot_zero,int server_role,

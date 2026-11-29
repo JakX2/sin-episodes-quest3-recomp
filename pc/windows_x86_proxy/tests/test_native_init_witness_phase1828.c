@@ -261,6 +261,36 @@ int main(void) {
         return 3;
     if(!TestClient())return 4;
     if(!TestServer())return 5;
+    // Phase1831 original-free source-state memory verifier:
+    // it checks ONLY presence bits of synthetic host-owned bytes.
+    // In production, 15 original server and 8 original client
+    // SOURCE-LABELED globals are read AFTER the original Init
+    // returns, only if the entire original DLL SHA passed.
+    {
+        unsigned char fake_original_state[64]={0};
+        uint32_t token=0x42424242u;
+        if(!Check(sin_phase1831_test_source_flag(
+                fake_original_state,4u,0)==0u,
+                "zero synthetic source DWORD incorrectly nonzero"))return 6;
+        memcpy(fake_original_state+4,&token,sizeof(token));
+        if(!Check(sin_phase1831_test_source_flag(
+                fake_original_state,4u,0)==1u,
+                "nonnull synthetic source DWORD not observed"))return 7;
+        fake_original_state[16u]=1u;
+        if(!Check(sin_phase1831_test_source_flag(
+                fake_original_state,16u,1)==1u &&
+                sin_phase1831_test_source_flag(
+                    fake_original_state,17u,1)==0u,
+                "synthetic original-source one-byte status failed"))return 8;
+        if(!Check(sin_phase1831_test_source_flag(
+                NULL,16u,1)==2u,
+                "unreadable synthetic original-source pointer not refused"))return 9;
+        if(!Check(sin_phase1831_test_source_flag(
+                fake_original_state,0xffffffffu,0)==2u,
+                "original-source status uintptr overflow not refused"))return 10;
+        if(!Check(observed==4u,
+                "synthetic host memory probe emitted forbidden original source events"))return 11;
+    }
     puts("PASS Phase1828 native Win32 x86 original Init witness: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
     return 0;
 }

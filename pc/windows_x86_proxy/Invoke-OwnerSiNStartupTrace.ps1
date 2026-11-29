@@ -315,6 +315,16 @@ if ($InitWitness) {
       Write-Output ("ORIGINAL_INIT_WITNESS: pid={0} client_armed={1} server_armed={2} client_true={3} server_true={4} client_false={5} server_false={6}" -f
         $witnessPid,$clientArmed,$serverArmed,$clientTrue,$serverTrue,$clientFalse,$serverFalse)
     }
+    # Source-authenticated Phase1831 post-original-Init snapshots:
+    # 0 = source memory zero, 1 = source memory nonzero,
+    # 2 = original global unreadable. No pointers, code or
+    # original game memory contents are ever logged.
+    $sourceFlags = @($logLines | Where-Object {
+      $_.Contains('phase=server-init-state-') -or
+      $_.Contains('phase=client-init-state-') })
+    foreach ($sourceFlag in $sourceFlags) {
+      Write-Output ("ORIGINAL_INIT_SOURCE_STATE: pid={0} {1}" -f $witnessPid,$sourceFlag)
+    }
     if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
       Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
       $bothFound = $true
