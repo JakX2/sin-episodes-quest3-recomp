@@ -1,0 +1,45 @@
+name: SiN Phase1784 original 15-layer animation overlay source graph
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-overlay-complete-graph-phase1784.yml'
+      - 'research/tools/audit_sin_original_overlay_complete_graph_phase1784.py'
+      - 'research/phases/2026-11-29-original-anim-overlay-complete-graph-phase1784.md'
+      - 'tests/test_original_client_special_overlay_graph_phase1784.cpp'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'include/sin_compat/original_engine_class_collector_phase1773.hpp'
+      - 'include/sin_compat/original_engine_recvtable_allocator_phase1776.hpp'
+      - 'include/sin_compat/original_engine_recvtable_teardown_phase1777.hpp'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original 15-layer and 16-property shape and source SHA refusal
+        run: python3 research/tools/audit_sin_original_overlay_complete_graph_phase1784.py --self-test
+      - name: GCC original 227-reachable-RecvTable host graph integration
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-phase1784-gcc
+          /tmp/sin-phase1784-gcc research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Clang original 15-layer nested animation graph integration
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-phase1784-clang
+          /tmp/sin-phase1784-clang research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: GCC ASan UBSan 227-table initialization/teardown/reset/reuse
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-phase1784-san
+          /tmp/sin-phase1784-san research/manifests/original_client_class_catalog_phase1696.tsv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1784 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original overlay host graph and inherited incomplete graph
+        run: cmake --build build-phase1784 --config Release --target sin_original_client_special_overlay_graph_phase1784_test sin_original_client_engine_224_table_lifecycle_phase1780_test --parallel
+      - name: Run exact 227-table host-only overlay and 224-table negative regression
+        run: ctest --test-dir build-phase1784 -C Release --output-on-failure -R "^independent_client_(special_overlay_graph_phase1784|engine_224_table_lifecycle_phase1780)_native$"
