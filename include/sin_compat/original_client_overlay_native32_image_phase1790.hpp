@@ -5,8 +5,9 @@
 // permission to answer VClient011.slot5. The original source builder uses
 // ONE 28B helper referenced by 16 outer RecvProps and a separate length
 // RecvProp: 17 NON-OWNING references, NOT 17 allocations.
-// original input m_AnimOverlay, and count 15 (runtime string lifetime
-// dynamic table names are derived from original 2006 source format strings,
+// The generated table names are derived from the source format strings,
+// original input m_AnimOverlay and count 15. Original string ownership,
+// native callback installation and runtime teardown remain unimplemented.
 #include <array>
 #include <cstddef>
 #include <cstdint>
