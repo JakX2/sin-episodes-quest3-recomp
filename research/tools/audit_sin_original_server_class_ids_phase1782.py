@@ -93,7 +93,6 @@ def source_registration_records(server:bytes,pe:PE32)->list[dict]:
         if codeva+i+5+rel==CLASS_CTOR:
             callsites.append(codeva+i)
     need(len(callsites)==SOURCE_CLASS_COUNT and
-         {site+0x0f for site in []}==set() and
          set(callsites)=={0x22000000+r["reg"]+15 for r in rows},
          "unrecognized original direct ServerClass constructor caller")
     rows.sort(key=lambda r:r["name"].lower())
