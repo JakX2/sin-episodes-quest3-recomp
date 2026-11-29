@@ -50,7 +50,7 @@ int main(int argc,char** argv) {
     assert(worldClient<originalClients.size() &&
            originalClients[worldClient].recvTableName=="DT_World");
     for(std::size_t i=0u;i<191u;++i) {
-        const auto sourceOrdinal=(i*17u)%191u; // permutes all 191
+        const auto sourceOrdinal=(i*17u+37u)%191u; // permutes all 191
         const auto& cls=originalClients[sourceOrdinal];
         auto name=cls.recvTableName;
         if(cls.networkName=="CWorld")
