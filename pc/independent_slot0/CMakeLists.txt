@@ -3794,6 +3794,17 @@ target_include_directories(sin_original_client_overlay_length_transition_phase17
 add_test(NAME independent_client_overlay_length_transition_phase1788_native
   COMMAND sin_original_client_overlay_length_transition_phase1788_test)
 
+# Phase1789: 5 original 621B overlay direct allocator callsites,
+# 16 descriptors sharing ONE 28B helper, reuse Phase205 tier0 model.
+add_executable(sin_original_client_overlay_shared_allocator_phase1789_test
+  ../../tests/test_original_client_overlay_shared_allocator_phase1789.cpp)
+target_compile_features(sin_original_client_overlay_shared_allocator_phase1789_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_overlay_shared_allocator_phase1789_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_overlay_shared_allocator_phase1789_native
+  COMMAND sin_original_client_overlay_shared_allocator_phase1789_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
