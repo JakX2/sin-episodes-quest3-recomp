@@ -159,6 +159,12 @@ struct Image final {
     std::array<std::uint32_t,src::kStaticTables> staticPropArrayTokens{};
     std::array<std::uint32_t,src::kGeneratedGenericSubtables> dynamicTableTokens{};
     std::array<std::uint32_t,src::kGeneratedGenericSubtables> dynamicPropArrayTokens{};
+    // Phase1795 source original .data 0x242FB110 stores 256 pointer
+    // identities to static strings 000..255, all reused across 691
+    // generic and 15 specialized overlay generated RecvProps.
+    // These are HOST token copies, not the original PE32 pointers.
+    std::uint32_t numericIndexNamePointerTable=0u;
+    std::array<std::uint32_t,256u> numericIndexNameTokens{};
     std::array<std::uint32_t,src::kStaticClassTables> classNodeTokens{};
     std::uint32_t classHeadToken=0u;
     std::uint32_t unresolvedOverlayDescriptorToken=0u;
@@ -269,6 +275,25 @@ struct Image final {
             image.arena.Write32(prop+kNativeRecvPropNestedTableOffset,
                                 image.staticTableTokens[edge.childTableOrdinal]);
         }
+        // Original 2006 PE32 .data +0x242FB110 holds a 1024B array of
+        // 256 pointer aliases to the 4B static strings "000".."255".
+        // Original 351B generic helper reads [eax*4+0x242FB110],
+        // while the 621B specialized helper iterates that same table.
+        // Allocate ONE 256-entry host-owned name pool rather than 691
+        // independently allocated property names. The original source
+        // pointers are provenance only, never host values.
+        image.numericIndexNamePointerTable=image.arena.Allocate(256u*4u);
+        for(std::uint32_t index=0u;index<256u;++index) {
+            const std::string name={
+                static_cast<char>('0'+index/100u),
+                static_cast<char>('0'+(index/10u)%10u),
+                static_cast<char>('0'+index%10u)
+            };
+            const auto token=image.arena.StoreString(name);
+            image.numericIndexNameTokens[index]=token;
+            image.arena.Write32(image.numericIndexNamePointerTable+index*4u,
+                                token);
+        }
         // Construct fourteen source-authenticated dynamic generic child
         // tables with their real count, type0/1, child-local byte +44
         // offsets and original 000..255 names. No unknown proxy copied.
@@ -322,12 +347,9 @@ struct Image final {
                     j*src::kOriginalRecvPropStride;
                 image.arena.Write32(p+kNativeRecvPropTypeOffset,elementType);
                 image.arena.Write32(p+kNativeRecvPropMemberOffset,j*stride);
-                const std::string originalIndexName={
-                    static_cast<char>('0'+j/100u),
-                    static_cast<char>('0'+((j/10u)%10u)),
-                    static_cast<char>('0'+(j%10u))
-                };
-                image.arena.Write32(p,image.arena.StoreString(originalIndexName));
+                image.arena.Write32(p,
+                    image.arena.Read32(
+                        image.numericIndexNamePointerTable+j*4u));
             }
             const auto parent=std::size_t(edge.parentTableOrdinal);
             const auto slot=std::size_t(edge.parentSlot);
@@ -704,10 +726,19 @@ private:
                     static_cast<char>('0'+(j/10u)%10u),
                     static_cast<char>('0'+j%10u)
                 };
-                if(arena.Read32(p+kNativeRecvPropTypeOffset)!=nativeType ||
+                // Original generic array builder loads the same
+                // global 256-entry .data numeric-name pointer table for
+                // EVERY generated descriptor. Checking only the name
+                // text is insufficient: an independently allocated
+                // byte-identical string is not a correct alias.
+                const auto poolToken=arena.Read32(
+                    numericIndexNamePointerTable+j*4u);
+                if(poolToken!=numericIndexNameTokens[j] ||
+                   arena.Read32(p+kNativeRecvPropTypeOffset)!=nativeType ||
                    arena.Read32(p+kNativeRecvPropMemberOffset)!=j*stride ||
-                   arena.ReadString(arena.Read32(p))!=sourceIndexName)
-                    throw std::logic_error("source generated child descriptor drift");
+                   arena.Read32(p)!=poolToken ||
+                   arena.ReadString(poolToken)!=sourceIndexName)
+                    throw std::logic_error("source generated child descriptor/name alias drift");
             }
             return;
         }

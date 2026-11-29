@@ -1,0 +1,55 @@
+name: SiN Phase1795 original 256-name table and 706 shared RecvProp aliases
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-shared-numeric-names-phase1795.yml'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'include/sin_compat/original_client_overlay_native32_image_phase1790.hpp'
+      - 'include/sin_compat/original_client_nested_array_table.hpp'
+      - 'tests/test_original_client_shared_numeric_names_phase1795.cpp'
+      - 'research/tools/audit_sin_original_shared_numeric_names_phase1795.py'
+      - 'research/phases/2026-11-29-original-256-shared-numeric-names-phase1795.md'
+      - 'research/manifests/original_client_static_recvprops_phase1704.csv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the exact Git blob bytes of all 1110 original RecvProp names
+        run: |
+          echo "ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045  research/manifests/original_client_static_recvprops_phase1704.csv" | sha256sum --check
+      - name: Confirm 256 original shared static strings and 706 source aliases without game binary
+        run: python3 research/tools/audit_sin_original_shared_numeric_names_phase1795.py --self-test
+      - name: GCC original 256-name borrowed pointer table and 706 aliases
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_shared_numeric_names_phase1795.cpp -o /tmp/sin-phase1795-gcc
+          /tmp/sin-phase1795-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Clang all 691 generic and 15 specialized 2006 PE32 numeric-name source aliases
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_shared_numeric_names_phase1795.cpp -o /tmp/sin-phase1795-clang
+          /tmp/sin-phase1795-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Clang ASan UBSan source static pointer pool and byte-identical fake name refusal
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_shared_numeric_names_phase1795.cpp -o /tmp/sin-phase1795-san
+          /tmp/sin-phase1795-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Inherited Phase1794 source 14 generic generated RecvTable names
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_generated_recvtable_names_phase1794.cpp -o /tmp/sin-phase1794-inherited
+          /tmp/sin-phase1794-inherited research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Inherited Phase1793 all 227 tables with original 1110 RecvProp names
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-phase1793-inherited
+          /tmp/sin-phase1793-inherited research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Visual Studio 2022 native x86 original metadata sandbox
+        run: cmake -S pc/independent_slot0 -B build-phase1795 -G "Visual Studio 17 2022" -A Win32
+      - name: Build shared numeric names and original generic table plus strict graph regressions
+        run: cmake --build build-phase1795 --config Release --target sin_original_client_shared_numeric_names_phase1795_test sin_original_client_generated_recvtable_names_phase1794_test sin_original_client_native32_source_integrity_phase1793_test --parallel
+      - name: Run original 706-alias source model on native Windows Win32
+        run: ctest --test-dir build-phase1795 -C Release --output-on-failure -R "^independent_client_(shared_numeric_names_phase1795|generated_recvtable_names_phase1794|native32_source_integrity_phase1793)_native$"

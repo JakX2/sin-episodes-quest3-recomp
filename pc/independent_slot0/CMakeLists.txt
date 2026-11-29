@@ -3875,6 +3875,20 @@ add_test(NAME independent_client_generated_recvtable_names_phase1794_native
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_static_recvprops_phase1704.csv")
 
+# Phase1795 original 2006 PE32 .data shared 256-element numeric
+# name-pointer table is copied ONCE as host-owned 32-bit tokens and
+# reused by all 691 generic plus 15 overlay indexed RecvProps.
+add_executable(sin_original_client_shared_numeric_names_phase1795_test
+  ../../tests/test_original_client_shared_numeric_names_phase1795.cpp)
+target_compile_features(sin_original_client_shared_numeric_names_phase1795_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_shared_numeric_names_phase1795_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_shared_numeric_names_phase1795_native
+  COMMAND sin_original_client_shared_numeric_names_phase1795_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_static_recvprops_phase1704.csv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
