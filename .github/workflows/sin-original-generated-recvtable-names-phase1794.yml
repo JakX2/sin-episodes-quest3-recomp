@@ -1,0 +1,56 @@
+name: SiN Phase1794 original 14 generic generated RecvTable network names
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-generated-recvtable-names-phase1794.yml'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'include/sin_compat/original_client_overlay_native32_image_phase1790.hpp'
+      - 'include/sin_compat/original_client_nested_array_table.hpp'
+      - 'include/sin_compat/original_client_aux_dynamic_receivers.hpp'
+      - 'research/manifests/original_client_static_recvprops_phase1704.csv'
+      - 'research/tools/audit_sin_original_generic_table_names_phase1794.py'
+      - 'research/phases/2026-11-29-original-14-generic-recvtable-names-phase1794.md'
+      - 'tests/test_original_client_generated_recvtable_names_phase1794.cpp'
+      - 'tests/test_original_client_native32_source_integrity_phase1793.cpp'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned original source 1110 RecvProp names and 14 generic names/counts
+        run: |
+          echo "91099b2b87c1ea84cc73a2a61d1abe1f85a605d1a846c54e8a74fbec9e359f4b  research/manifests/original_client_static_recvprops_phase1704.csv" | sha256sum --check
+          python3 research/tools/audit_sin_original_generic_table_names_phase1794.py --self-test
+      - name: GCC original 351B builder 14 generic child table names and strict 227-graph recursion
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_generated_recvtable_names_phase1794.cpp -o /tmp/sin-phase1794-gcc
+          /tmp/sin-phase1794-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Clang source 14 generic table-name ABI and 29 wrong-name refusals
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_generated_recvtable_names_phase1794.cpp -o /tmp/sin-phase1794-clang
+          /tmp/sin-phase1794-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Clang ASan UBSan 14 generic table names and owned 32-bit pointer validation
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_generated_recvtable_names_phase1794.cpp -o /tmp/sin-phase1794-san
+          /tmp/sin-phase1794-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Inherited Phase1793 1110-source-name strict native32 graph
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-phase1793-inherited
+          /tmp/sin-phase1793-inherited research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvprops_phase1704.csv
+      - name: Original Phase1700 default 224-table incomplete image must still fail closed
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_recvtable_image.cpp -o /tmp/sin-phase1700-inherited
+          /tmp/sin-phase1700-inherited research/manifests/original_client_class_catalog_phase1696.tsv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Visual Studio 2022 native PE32 original metadata sandbox
+        run: cmake -S pc/independent_slot0 -B build-phase1794 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original generic names, strict all-source graph and earlier native32 core
+        run: cmake --build build-phase1794 --config Release --target sin_original_client_generated_recvtable_names_phase1794_test sin_original_client_native32_source_integrity_phase1793_test sin_original_client_native32_recvtable_image_test --parallel
+      - name: Run host native Win32 names and complete original graph regression
+        run: ctest --test-dir build-phase1794 -C Release --output-on-failure -R "^independent_client_(generated_recvtable_names_phase1794|native32_source_integrity_phase1793)_native$|^independent_client_native32_recvtable_image_native$"
