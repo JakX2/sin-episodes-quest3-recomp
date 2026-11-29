@@ -1,0 +1,68 @@
+name: SiN Phase1767 source BaseEntity m_fEffects receive and invalidation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-baseentity-effects-phase1767.yml'
+      - 'include/sin_compat/original_client_baseentity_effects_phase1767.hpp'
+      - 'pc/independent_slot0/native_original_client_baseentity_effects_phase1767.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_baseentity_effects_phase1767.cpp'
+      - 'research/tools/audit_sin_original_client_effects_phase1767.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original 18B wrapper 20B setter and 107B invalidator audit
+        run: python3 research/tools/audit_sin_original_client_effects_phase1767.py --self-test
+      - name: GCC and Clang 8192 source field change comparisons
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_effects_phase1767.cpp -o /tmp/sin-phase1767-gcc
+          /tmp/sin-phase1767-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_effects_phase1767.cpp -o /tmp/sin-phase1767-clang
+          /tmp/sin-phase1767-clang
+      - name: GCC ASan UBSan event ordering and invalid owner
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_baseentity_effects_phase1767.cpp -o /tmp/sin-phase1767-san
+          /tmp/sin-phase1767-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 effects receive diagnostic
+        run: cmake -S pc/independent_slot0 -B build-phase1767 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original host-only CDECL callbacks and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1767 --config Release --target sin_original_client_baseentity_phase1767_effects_test sin_original_client_baseentity_phase1766_simtime_test sin_original_client_baseentity_effects_phase1767_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Check CDECL stack and prior source-shaped PE32 network leaves
+        run: |
+          ctest --test-dir build-phase1767 -C Release --output-on-failure -R "^independent_client_(baseentity_effects_phase1767|effects_phase1767_actual_dll|simtime_phase1766_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Enforce ordinary client DLL versus diagnostic PE32 exports
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1767')
+          for f in (root/'bin/Release/client.dll',
+                    root/'fixture-only/Release/client_effects_fixture_phase1767.dll'):
+            assert f.exists(),f
+            b=f.read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            print('PASS PE32 separated:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1767-win32-effects-NOT-PLAYABLE
+          path: |
+            build-phase1767/fixture-only/Release/client_effects_fixture_phase1767.dll
+            build-phase1767/Release/sin_original_client_baseentity_phase1767_effects_test.exe
+            build-phase1767/Release/sin_original_client_baseentity_effects_phase1767_test.exe
+          if-no-files-found: error
+          retention-days: 7

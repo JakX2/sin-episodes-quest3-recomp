@@ -46,6 +46,9 @@
 #if defined(SIN_PHASE1766_TEST_SIMTIME)
 #include "native_original_client_baseentity_simtime_phase1766.h"
 #endif
+#if defined(SIN_PHASE1767_TEST_EFFECTS)
+#include "native_original_client_baseentity_effects_phase1767.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -392,7 +395,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-solid-phase1763")==0 ||
         std::strcmp(argv[2],"--fixture-bounds-phase1764")==0 ||
         std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0 ||
-        std::strcmp(argv[2],"--fixture-simtime-phase1766")==0))
+        std::strcmp(argv[2],"--fixture-simtime-phase1766")==0 ||
+        std::strcmp(argv[2],"--fixture-effects-phase1767")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -492,9 +496,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1767_TEST_EFFECTS)
+    const bool phase1767Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-effects-phase1767")==0;
+#else
+    const bool phase1767Fixture=false;
+#endif
 #if defined(SIN_PHASE1766_TEST_SIMTIME)
-    const bool phase1766Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-simtime-phase1766")==0;
+    const bool phase1766Fixture=phase1767Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-simtime-phase1766")==0);
 #else
     const bool phase1766Fixture=false;
 #endif
@@ -953,6 +964,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1767Fixture?
+                            "SiNTestGetWorldEffectsPhase1767":
                             phase1766Fixture?
                             "SiNTestGetWorldSimulationTimePhase1766":
                             phase1765Fixture?
@@ -1021,6 +1034,10 @@ int main(int argc,char** argv) {
 #endif
 #if defined(SIN_PHASE1766_TEST_SIMTIME)
                             if(phase1766Fixture && k==1u)
+                                safe=true;
+#endif
+#if defined(SIN_PHASE1767_TEST_EFFECTS)
+                            if(phase1767Fixture && k==5u)
                                 safe=true;
 #endif
                             if((!safe && p.valueProxy!=nullptr) ||
@@ -1604,6 +1621,67 @@ int main(int argc,char** argv) {
                                     return fail(163,"simtime only entity+0x6C, game decoder blocked");
                             }
 #endif
+
+#if defined(SIN_PHASE1767_TEST_EFFECTS)
+                            if(phase1767Fixture) {
+                                namespace ef=sin_compat::
+                                    original_client_baseentity_effects_phase1767;
+                                namespace mem=sin_compat::
+                                    original_client_collision_change_phase1761;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                using ReadEvents=unsigned(__cdecl *)(unsigned) noexcept;
+                                const auto pi=GetProcAddress(module,
+                                    "SiNTestInstallHostEffectsPhase1767");
+                                const auto pr=GetProcAddress(module,
+                                    "SiNTestReadHostEffectsEventsPhase1767");
+                                if(!pi || !pr ||
+                                   !owned(module,reinterpret_cast<const void*>(pi)) ||
+                                   !owned(module,reinterpret_cast<const void*>(pr)))
+                                    return fail(164,"source effects host-only exports absent");
+                                const auto install=reinterpret_cast<Install>(pi);
+                                const auto readEvents=reinterpret_cast<ReadEvents>(pr);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u) ||
+                                   readEvents(0u)!=0u)
+                                    return fail(165,"effects host-only owner capacity gate");
+                                auto* const owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                const auto& prop=base->props[5u];
+                                if(prop.type!=rx::RecvType::Int ||
+                                   prop.fieldOffset!=0x78u ||
+                                   !prop.valueProxy ||
+                                   !owned(module,reinterpret_cast<const void*>(
+                                        prop.valueProxy)))
+                                    return fail(166,"effects original source field/slot");
+                                const auto old=mem::Load32(owner+0x78u);
+                                const auto left=owner[0x77u];
+                                const auto right=owner[0x7Cu];
+                                rx::NativeProxyData input{};
+                                input.prop=&prop;
+                                auto invoke=[&](std::uint32_t val)->bool {
+                                    input.value.integer=val;
+                                    return invoke_cdecl_three(
+                                        reinterpret_cast<void*>(
+                                            prop.valueProxy),
+                                        &input,fixtureEntity,owner+0x78u);
+                                };
+                                const auto next=old^0x20u;
+                                if(!invoke(next) ||
+                                   mem::Load32(owner+0x78u)!=next ||
+                                   readEvents(0u)!=1u || readEvents(1u)!=1u)
+                                    return fail(167,"effects original store + invalidation request");
+                                if(!invoke(next) || readEvents(0u)!=1u)
+                                    return fail(168,"effects unchanged suppresses event");
+                                if(!invoke(old) ||
+                                   mem::Load32(owner+0x78u)!=old ||
+                                   readEvents(0u)!=2u ||
+                                   readEvents(2u)!=1u ||
+                                   readEvents(3u)!=0u ||
+                                   owner[0x77u]!=left || owner[0x7Cu]!=right ||
+                                   record->recvTable!=nullptr)
+                                    return fail(169,"effects CDECL field width and game isolation");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -1808,7 +1886,12 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1766Fixture?
+            std::puts(phase1767Fixture?
+                      "PASS Phase1767 loaded PE32 client.dll: original m_fEffects "
+                      "18B CDECL, 20B comparison setter, source +0x78 DWORD, "
+                      "one host-only invalidate request per change, x86 ESP "
+                      "balanced and retail decoder BLOCKED" :
+                      phase1766Fixture?
                       "PASS Phase1766 loaded PE32 client.dll: original 141B "
                       "m_flSimulationTime CDECL using host tick globals, "
                       "source +0x6C bounded write, native x86 balanced; "
@@ -2115,7 +2198,10 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestInstallHostBaseDefaultsPhase1765") ||
        GetProcAddress(module,"SiNTestGetWorldBaseDefaultsPhase1765") ||
        GetProcAddress(module,"SiNTestInstallHostSimulationTimePhase1766") ||
-       GetProcAddress(module,"SiNTestGetWorldSimulationTimePhase1766"))
+       GetProcAddress(module,"SiNTestGetWorldSimulationTimePhase1766") ||
+       GetProcAddress(module,"SiNTestInstallHostEffectsPhase1767") ||
+       GetProcAddress(module,"SiNTestReadHostEffectsEventsPhase1767") ||
+       GetProcAddress(module,"SiNTestGetWorldEffectsPhase1767"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");

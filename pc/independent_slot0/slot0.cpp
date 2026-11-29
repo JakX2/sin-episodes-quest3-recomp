@@ -56,6 +56,9 @@
 #if defined(SIN_SOURCE_BASEENTITY_SIMTIME_PHASE1766)
 #include "native_original_client_baseentity_simtime_phase1766.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_EFFECTS_PHASE1767)
+#include "native_original_client_baseentity_effects_phase1767.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -3062,6 +3065,55 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     hostWorld=world;
     // The test-only RecvTable is deliberately not attached to any retail
     // ClientClass, and original engine gpGlobals is NEVER dereferenced.
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_EFFECTS_PHASE1767)
+// Test-only original m_fEffects CDECL receive. The original 107B renderer
+// invalidator is an event REQUEST, never an executed engine function.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostEffectsPhase1767(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace ef=sin_independent::
+        native_original_client_baseentity_effects_phase1767;
+    return ef::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+unsigned __cdecl SiNTestReadHostEffectsEventsPhase1767(
+    unsigned index) noexcept {
+    namespace ef=sin_independent::
+        native_original_client_baseentity_effects_phase1767;
+    return ef::ReadEvent(index);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldEffectsPhase1767() noexcept {
+    namespace ef=sin_independent::
+        native_original_client_baseentity_effects_phase1767;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldSimulationTimePhase1766());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0u].dataTable)return nullptr;
+    auto* base=world->props[0u].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable ||
+       base->props[19u].dataTable->count!=8)return nullptr;
+    if(base->props[1u].valueProxy==nullptr)return nullptr;
+    auto& effects=base->props[5u];
+    if(effects.type!=rx::RecvType::Int ||
+       effects.fieldOffset!=0x78u ||
+       (effects.valueProxy && effects.valueProxy!=&ef::SourceEffectsToHost))
+        return nullptr;
+    effects.valueProxy=&ef::SourceEffectsToHost;
+    hostWorld=world;
+    // Game-facing ClientClass.recvTable and all runtime vtables remain off.
     return world;
 }
 #endif
