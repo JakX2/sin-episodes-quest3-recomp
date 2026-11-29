@@ -24,6 +24,9 @@
 #if defined(SIN_PHASE1759_TEST_NESTED)
 #include "native_original_client_baseentity_nested_tables_phase1759.h"
 #endif
+#if defined(SIN_PHASE1760_TEST_LEAVES)
+#include "native_original_client_nested_leaf_proxies_phase1760.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -363,7 +366,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-recvtable-metadata-phase1755")==0 ||
         std::strcmp(argv[2],"--fixture-recvprops-phase1756")==0 ||
         std::strcmp(argv[2],"--fixture-baseentity-phase1758")==0 ||
-        std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0))
+        std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0 ||
+        std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -463,9 +467,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1760_TEST_LEAVES)
+    const bool phase1760Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-nested-leaves-phase1760")==0;
+#else
+    const bool phase1760Fixture=false;
+#endif
 #if defined(SIN_PHASE1759_TEST_NESTED)
-    const bool phase1759Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0;
+    const bool phase1759Fixture=phase1760Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-baseentity-nested-phase1759")==0);
 #else
     const bool phase1759Fixture=false;
 #endif
@@ -875,6 +886,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1760Fixture?
+                            "SiNTestGetWorldNestedLeafProxiesPhase1760":
                             phase1759Fixture?
                             "SiNTestGetWorldNestedBaseEntityLinkPhase1759":
                             "SiNTestGetWorldBaseEntityLinkPhase1758");
@@ -996,12 +1009,68 @@ int main(int argc,char** argv) {
                                           0:static_cast<std::int32_t>(src.offset)) ||
                                        item.elementStride!=-1 ||
                                        item.elements!=1 ||
-                                       item.valueProxy!=nullptr ||
+                                       (phase1760Fixture &&
+                                        ((t==0u && k==0u) ||
+                                         (t==1u && k<2u)) ?
+                                        (!item.valueProxy || !owned(module,
+                                            reinterpret_cast<const void*>(
+                                                item.valueProxy))) :
+                                        item.valueProxy!=nullptr) ||
                                        item.tableProxy!=nullptr ||
                                        item.dataTable!=nullptr)
                                         return fail(111,"source nested 1+2+8 game callbacks not guarded");
                                 }
                             }
+
+#if defined(SIN_PHASE1760_TEST_LEAVES)
+                            if(phase1760Fixture) {
+                                namespace px=sin_compat::
+                                    original_client_nested_leaf_proxies_phase1760;
+                                using Clock=bool(__cdecl *)(std::int32_t,float) noexcept;
+                                const auto clockProc=GetProcAddress(module,
+                                    "SiNTestSetHostClientAnimationClockPhase1760");
+                                if(!clockProc ||
+                                   !owned(module,reinterpret_cast<const void*>(clockProc)))
+                                    return fail(113,"host animation clock setter absent");
+                                const auto clock=reinterpret_cast<Clock>(clockProc);
+                                if(!clock(109,0.015f) || clock(109,0.f))
+                                    return fail(114,"host animation clock gate");
+                                const auto* anim=base->props[0u].dataTable;
+                                const auto* pred=base->props[21u].dataTable;
+                                rx::NativeProxyData input{};
+                                input.prop=&anim->props[0u];
+                                input.value.integer=250u;
+                                float expected=0.f,actual=0.f;
+                                std::uint32_t ignored=0xA1B2C3D4u;
+                                if(!px::TryDecodeAnimationTime(250,109,0.015f,expected) ||
+                                   !invoke_cdecl_three(
+                                     reinterpret_cast<void*>(anim->props[0].valueProxy),
+                                     &input,fixtureEntity,&ignored))
+                                    return fail(115,"source animation CDECL ESP balance");
+                                std::memcpy(&actual,
+                                    static_cast<std::uint8_t*>(fixtureEntity)+0x64u,
+                                    sizeof(actual));
+                                if(actual!=expected || ignored!=0xA1B2C3D4u)
+                                    return fail(116,"source animation pStruct+0x64 write");
+                                input.prop=&pred->props[0u];
+                                input.value.integer=0xFACEBEEFu;
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(pred->props[0].valueProxy),
+                                     &input,fixtureEntity,
+                                     static_cast<std::uint8_t*>(fixtureEntity)+0xA4u) ||
+                                   read32(fixtureEntity,0xA4u)!=0xFACEBEEFu)
+                                    return fail(117,"source predictable-ID DWORD/ESP");
+                                input.prop=&pred->props[1u];
+                                if(!invoke_cdecl_three(
+                                     reinterpret_cast<void*>(pred->props[1].valueProxy),
+                                     &input,fixtureEntity,
+                                     static_cast<std::uint8_t*>(fixtureEntity)+0x458u) ||
+                                   static_cast<std::uint8_t*>(fixtureEntity)[0x458u]!=0xEFu)
+                                    return fail(118,"source simulated-byte CDECL/ESP");
+                                if(record->recvTable!=nullptr)
+                                    return fail(119,"partial original nested proxy published");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -1206,7 +1275,13 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1759Fixture?
+            std::puts(phase1760Fixture?
+                      "PASS Phase1760 loaded diagnostic PE32 client.dll: "
+                      "three original nested receive leaves execute with "
+                      "source tick unwrap, PredictableID DWORD setter and "
+                      "simulated byte; MSVC CDECL ESP balanced; "
+                      "collision callbacks and engine registration BLOCKED" :
+                      phase1759Fixture?
                       "PASS Phase1759 real loaded PE32 client.dll: "
                       "DT_World->24x60B DT_BaseEntity plus original "
                       "DT_AnimTimeMustBeFirst 1, DT_PredictableId 2 "
@@ -1455,7 +1530,9 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestGetWorldRecvTableMetadataPhase1755") ||
        GetProcAddress(module,"SiNTestGetNativeWorldRecvPropsPhase1756") ||
        GetProcAddress(module,"SiNTestGetWorldBaseEntityLinkPhase1758") ||
-       GetProcAddress(module,"SiNTestGetWorldNestedBaseEntityLinkPhase1759"))
+       GetProcAddress(module,"SiNTestGetWorldNestedBaseEntityLinkPhase1759") ||
+       GetProcAddress(module,"SiNTestSetHostClientAnimationClockPhase1760") ||
+       GetProcAddress(module,"SiNTestGetWorldNestedLeafProxiesPhase1760"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
