@@ -84,11 +84,8 @@ int main() {
     // SECOND original address retains the FIRST committed DWORD.
     memory=Memory{};
     memory.failWriteAt=1u;
-    const auto written=ctx::TryStore(memory,
-        &(*([]() noexcept -> const ctx::InitContext* {
-            static const ctx::InitContext snapshot{11u,22u,33u};
-            return &snapshot;
-        })()));
+    const ctx::InitContext snapshot{11u,22u,33u};
+    const auto written=ctx::TryStore(memory,&snapshot);
     assert(written.status==ctx::Status::HostWriteFailed &&
            written.visited==1u &&
            written.failedGlobalVA==ctx::kSecondInitArgGlobal &&
