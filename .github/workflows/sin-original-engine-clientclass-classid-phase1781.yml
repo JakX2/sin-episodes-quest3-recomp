@@ -1,0 +1,43 @@
+name: SiN Phase1781 original engine server-order ClientClass IDs
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-engine-clientclass-classid-phase1781.yml'
+      - 'include/sin_compat/original_engine_client_class_ids_phase1781.hpp'
+      - 'tests/test_original_engine_client_class_ids_phase1781.cpp'
+      - 'research/tools/audit_sin_original_engine_client_class_ids_phase1781.py'
+      - 'research/phases/2026-11-29-original-engine-clientclass-classid-phase1781.md'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original class-ID method and client/server casefold refusal
+        run: python3 research/tools/audit_sin_original_engine_client_class_ids_phase1781.py --self-test
+      - name: GCC original 191-class server-order class-ID mapper
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_client_class_ids_phase1781.cpp -o /tmp/sin-phase1781-gcc
+          /tmp/sin-phase1781-gcc research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Clang original 191-class server-order class-ID mapper
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_engine_client_class_ids_phase1781.cpp -o /tmp/sin-phase1781-clang
+          /tmp/sin-phase1781-clang research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: GCC ASan UBSan source table-mismatch transactional refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_engine_client_class_ids_phase1781.cpp -o /tmp/sin-phase1781-san
+          /tmp/sin-phase1781-san research/manifests/original_client_class_catalog_phase1696.tsv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1781 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original server-index mapping and native32 schema integration
+        run: cmake --build build-phase1781 --config Release --target sin_original_engine_client_class_ids_phase1781_test sin_original_client_engine_224_table_lifecycle_phase1780_test --parallel
+      - name: Run server class IDs and root table lifecycle native Win32 diagnostics
+        run: ctest --test-dir build-phase1781 -C Release --output-on-failure -R "^independent_(engine_client_class_ids_phase1781|client_engine_224_table_lifecycle_phase1780)_native$"
