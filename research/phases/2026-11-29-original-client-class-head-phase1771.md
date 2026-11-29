@@ -48,11 +48,26 @@ sorted by source function VA, has SHA-256
 CWorld's descriptor and original DT_World table pointer
 0x2433F3FC agree with the independent Phase1754 authentication.
 
-The 66 simple registration methods are a SOURCE-PROVEN SUBSET, not
-the complete client class inventory. Many other original functions use
-more complex static initialization and head registration sequences.
-Their CRT execution ordering is also unproven; function address
-sorting must not be used to fabricate runtime linked-list order.
+The original CRT dispatcher at 0x2424C128 has a complete 106-byte
+SHA-256 a2ddf692cce6116e0fd5639517f06b92831f5fd14d5f6512592468ea9519bb2a.
+Its 37-byte function-pointer loop at 0x2424C16D has SHA-256
+6b6e84e1883a09aadf856b6f13f63a50411bdfe135654bc6d0284b527d2df3d3.
+A successful PE32 startup path at 0x2424B640 calls this dispatcher,
+which visits original .data DWORDs from 0x242F3000 up to (excluding)
+0x242F48BC, calling each non-null initializer in ascending table order.
+
+The 0x18C0-byte array includes two zero sentinel DWORDs and **1,582
+nonzero original code pointers**, with SHA-256
+aeac0cf790132b56ee0d1cad17f3e2b267f14a35036834e6b53a18bd9ce2204b.
+All 66 simple class-registration functions occur **exactly once** in
+the array, and their relative execution order is SOURCE-PROVEN for
+this successful CRT attachment path.
+
+The 66 registrations remain a SOURCE-PROVEN SUBSET, not the complete
+client class inventory. Other interleaved static initializers can also
+register classes, so the exact final linked-list order across ALL
+classes is still NOT proven. Sorting functions by their text addresses
+alone is not a valid general method.
 
 The portable host test simulates explicitly ordered owner-controlled
 records and checks the prepend/getter geometry. Its rejection of
@@ -67,8 +82,9 @@ game-facing ClientClass.recvTable remains null. The presence of
 source-shaped client-class metadata alone cannot make client.dll
 playable.
 
-Next: authenticate the CRT initializer order and remaining class
-registration families, then the engine-owned receive-table lifecycle
+Next: classify remaining registration mechanisms among the 1,582
+CRT initializer functions and validate final class-list evolution;
+then the engine-owned receive-table lifecycle
 and real network bitstream decoder, retaining fail-closed behavior.
 
 Public synthetic verification:

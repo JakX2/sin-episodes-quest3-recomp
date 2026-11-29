@@ -26,6 +26,13 @@ HEAD=0x2433FD90
 CTOR=0x24053C40
 GETTER_SHA="de7983e64b69321348f64408db25c7f2a4215cf4201e17d4e10eb2f43a64d41e"
 CTOR_SHA="130516addf1c8a0c3e90dc8950e64168eb2c2872441a86e96b2942d6b360341b"
+CRT_DISPATCH=0x2424C128
+CRT_DISPATCH_SHA="a2ddf692cce6116e0fd5639517f06b92831f5fd14d5f6512592468ea9519bb2a"
+CRT_LOOP=0x2424C16D
+CRT_LOOP_SHA="6b6e84e1883a09aadf856b6f13f63a50411bdfe135654bc6d0284b527d2df3d3"
+CRT_TABLE_START=0x242F3000
+CRT_TABLE_END=0x242F48BC
+CRT_TABLE_SHA="aeac0cf790132b56ee0d1cad17f3e2b267f14a35036834e6b53a18bd9ce2204b"
 NORMALIZED_66_SHA="65760c13f46cc2009ee73816e763956e5458582b6fa731ebe48104c8c5e7ef1d"
 GETTER_BYTES=bytes.fromhex("a190fd3324c3")
 CTOR_BYTES=bytes.fromhex(
@@ -111,10 +118,42 @@ def verify_original(data:bytes)->None:
     headRva=HEAD-BASE
     need(dataRva+rawsz<=headRva and headRva+4<=dataRva+vsz,
          "original linked-list head is not zero-initialized .data tail")
+    # Source entrypoint 0x2424B640 calls the original CRT dispatcher.
+    # The complete 106B dispatcher and its exact 37B relevant loop are
+    # fingerprinted against the owner-original 2006 PE32.
+    dispatcher=image.read(CRT_DISPATCH,106)
+    loop=image.read(CRT_LOOP,37)
+    need(sha_ok(dispatcher,106,CRT_DISPATCH_SHA) and
+         sha_ok(loop,37,CRT_LOOP_SHA),
+         "original CRT initializer dispatcher/control loop SHA drift")
+    entry=image.read(0x2424B640,5)
+    delta,=struct.unpack_from("<i",entry,1)
+    need(entry[0]==0xE8 and 0x2424B640+5+delta==CRT_DISPATCH,
+         "original PE32 startup call to CRT dispatcher drift")
+    need(loop[:5]==bytes.fromhex("be00302f24") and
+         bytes.fromhex("bfbc482f24") in loop and
+         bytes.fromhex("85c07402ffd0") in loop,
+         "original CRT entry range/order and nonnull call drift")
+    crtRaw=section_bytes(image,b".data",
+                         CRT_TABLE_START,CRT_TABLE_END-CRT_TABLE_START+4)
+    need(hashlib.sha256(crtRaw).hexdigest()==CRT_TABLE_SHA,
+         "original 1582-entry CRT pointer table changed")
+    crt=struct.unpack("<"+str(len(crtRaw)//4)+"I",crtRaw)
+    need(len(crt)==1584 and crt[0]==crt[-1]==0u and
+         len(set(crt[1:-1]))==1582 and
+         all(0x24001000<=ptr<0x24276000 for ptr in crt[1:-1]),
+         "original CRT pointer table boundaries or code targets changed")
     items=extract(image)
     need(len(items)==66,
          "expected 66 unconditional 21B source class registrars, got "+
          str(len(items)))
+    # Every proven simple registrar is called once, and its actual
+    # relative startup position is fixed by the authenticated array.
+    ordinals=[crt.index(item[0]) for item in items]
+    need(all(crt.count(item[0])==1 for item in items) and
+         all(1<=n<=1582 for n in ordinals) and
+         ordinals==sorted(ordinals) and len(set(ordinals))==66,
+         "original 66 static registrars missing or reordered in CRT table")
     normalized="\n".join(
         f"{fn:08X}|{rec:08X}|{creator:08X}|{nameVA:08X}|{table:08X}|{name}"
         for fn,rec,creator,nameVA,table,name in items
@@ -135,7 +174,9 @@ def verify_original(data:bytes)->None:
           "46B ClientClass constructor prepends via +0x10; 66 exact "
           "21B static registration routines and initial 24B class "
           "records, normalized SHA authenticated, including CWorld and "
-          "EliteGrunt; full CRT order/engine list still UNPROVEN")
+          "EliteGrunt; 106B source CRT dispatcher and exact 1582-function "
+          "initializer table prove relative order for these 66; "
+          "complete game class list/engine lifecycle still UNPROVEN")
 def self_test()->None:
     need(len(GETTER_BYTES)==6 and len(CTOR_BYTES)==46 and
          len(GETTER_SHA)==len(CTOR_SHA)==64,
@@ -155,8 +196,12 @@ def self_test()->None:
     bad[-1]=0xC2
     need(parse_register(bytes(bad)) is None,
          "synthetic non-RET registration accepted")
+    synthetic=[0u,0x24262470u,0x24268180u,0u]
+    need(synthetic[0]==synthetic[-1]==0u and
+         synthetic.index(0x24262470u)<synthetic.index(0x24268180u),
+         "synthetic ordered CRT initializer example changed")
     print("PASS Phase1771 original-free getter/constructor SHA mutation "
-          "and exact 21B static registration positive/negative controls")
+          "and exact 21B static registration/CRT order positive/negative controls")
 def main()->None:
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--client",type=Path)

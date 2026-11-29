@@ -8,7 +8,10 @@
 // LOAD head -> STORE record.next -> STORE head=record -> RET.
 // This host model uses inert 32-bit source-style addresses, NOT live
 // code/data pointers and not an active client/engine ClientClass chain.
-// Their actual runtime static-initializer execution order is unproven.
+// Source-authenticated 1582-pointer CRT initializer table establishes
+// relative execution order of those 66 simple registrations. Other
+// interleaved registration families and FINAL class-list order remain
+// UNPROVEN; never expose this fixture to the retail engine.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +24,9 @@ inline constexpr std::uint32_t kHeadGlobalVA=0x2433FD90u;
 inline constexpr std::uint32_t kClassCtorVA=0x24053C40u;
 inline constexpr std::uint32_t kWorldDescriptorVA=0x242FA3BCu;
 inline constexpr std::size_t kAuthenticatedSimpleStaticRegistrars=66u;
+inline constexpr std::size_t kOriginalCRTInitializers=1582u;
+inline constexpr std::uint32_t kOriginalCRTTableStartVA=0x242F3000u;
+inline constexpr std::uint32_t kOriginalCRTTableStopVA=0x242F48BCu;
 struct ClientClassRecord final {
     std::uint32_t creator=0u;       // +0x00
     std::uint32_t eventCreator=0u;  // +0x04
