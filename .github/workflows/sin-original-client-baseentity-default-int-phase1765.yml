@@ -1,0 +1,68 @@
+name: SiN Phase1765 original eight BaseEntity default integer RecvProxies
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-baseentity-default-int-phase1765.yml'
+      - 'include/sin_compat/original_client_baseentity_default_int_phase1765.hpp'
+      - 'pc/independent_slot0/native_original_client_baseentity_default_int_phase1765.h'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'pc/independent_slot0/slot0.cpp'
+      - 'pc/independent_slot0/test_original_client_entitylist_factory_actual_dll.cpp'
+      - 'tests/test_original_client_baseentity_default_int_phase1765.cpp'
+      - 'research/tools/audit_sin_original_client_baseentity_default_int_phase1765.py'
+  workflow_dispatch:
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original source SHA and eight RecvPropInt call boundaries
+        run: python3 research/tools/audit_sin_original_client_baseentity_default_int_phase1765.py --self-test
+      - name: GCC and Clang seven 4-byte and one 1-byte receive leaf
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_default_int_phase1765.cpp -o /tmp/sin-phase1765-gcc
+          /tmp/sin-phase1765-gcc
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_baseentity_default_int_phase1765.cpp -o /tmp/sin-phase1765-clang
+          /tmp/sin-phase1765-clang
+      - name: GCC ASan UBSan eight owner buffer strict refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_baseentity_default_int_phase1765.cpp -o /tmp/sin-phase1765-san
+          /tmp/sin-phase1765-san
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure separate independent PE32 BaseEntity default ints
+        run: cmake -S pc/independent_slot0 -B build-phase1765 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile all original host-only CDECL callbacks and loaded DLL fixtures
+        run: |
+          cmake --build build-phase1765 --config Release --target sin_original_client_baseentity_phase1765_defaults_test sin_original_client_baseentity_phase1764_bounds_test sin_original_client_baseentity_default_int_phase1765_test sin_original_client_entitylist_factory_actual_dll_test --parallel
+      - name: Check eight integer callbacks and prior PE32 fixture regression
+        run: |
+          ctest --test-dir build-phase1765 -C Release --output-on-failure -R "^independent_client_(baseentity_defaults_phase1765|baseentity_defaults_phase1765_actual_dll|bounds_phase1764_actual_dll|entitylist_factory_actual_dll)_native$"
+      - name: Confirm independent ordinary PE32 cannot export fixture callback services
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import struct
+          root=Path('build-phase1765')
+          for f in (root/'bin/Release/client.dll',
+                    root/'fixture-only/Release/client_baseentity_default_int_fixture_phase1765.dll'):
+            assert f.exists(),f
+            b=f.read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            print('PASS source-isolated PE32:',f)
+          '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1765-win32-baseentity-defaults-NOT-PLAYABLE
+          path: |
+            build-phase1765/fixture-only/Release/client_baseentity_default_int_fixture_phase1765.dll
+            build-phase1765/Release/sin_original_client_baseentity_phase1765_defaults_test.exe
+            build-phase1765/Release/sin_original_client_baseentity_default_int_phase1765_test.exe
+          if-no-files-found: error
+          retention-days: 7

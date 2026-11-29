@@ -50,6 +50,9 @@
 #if defined(SIN_SOURCE_COLLISION_BOUNDS_PHASE1764)
 #include "native_original_client_collision_bounds_phase1764.h"
 #endif
+#if defined(SIN_SOURCE_BASEENTITY_DEFAULT_INTS_PHASE1765)
+#include "native_original_client_baseentity_default_int_phase1765.h"
+#endif
 #if defined(SIN_SYNTHETIC_CLIENT_SPATIAL_HANDOFF_PHASE1747)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -2955,6 +2958,61 @@ const sin_independent::native_original_client_world_recvprops_phase1756::
     collision->props[0u].valueProxy=&bb::SourceMinsToHost;
     collision->props[1u].valueProxy=&bb::SourceMaxsToHost;
     hostWorld=world;
+    return world;
+}
+#endif
+
+
+#if defined(SIN_ROLE_client) && defined(SIN_SOURCE_BASEENTITY_DEFAULT_INTS_PHASE1765)
+// Source defaults selected by the original 146-byte Int RecvProp builder:
+// seven 14-byte CDECL DWORD leaves plus one 14-byte BYTE leaf. Fixture only.
+extern "C" __declspec(dllexport)
+bool __cdecl SiNTestInstallHostBaseDefaultsPhase1765(
+    void* syntheticOwner,std::size_t ownerBytes) noexcept {
+    namespace ints=sin_independent::
+        native_original_client_baseentity_default_int_phase1765;
+    return ints::Install(syntheticOwner,ownerBytes);
+}
+extern "C" __declspec(dllexport)
+const sin_independent::native_original_client_world_recvprops_phase1756::
+    NativeRecvTable* __cdecl SiNTestGetWorldBaseDefaultsPhase1765() noexcept {
+    namespace ints=sin_independent::
+        native_original_client_baseentity_default_int_phase1765;
+    namespace src=sin_compat::
+        original_client_baseentity_default_int_phase1765;
+    namespace rx=sin_independent::
+        native_original_client_world_recvprops_phase1756;
+    if(!Phase1753OwnerReady())return nullptr;
+    static rx::NativeRecvTable* hostWorld=nullptr;
+    auto* world=hostWorld;
+    if(!world)world=const_cast<rx::NativeRecvTable*>(
+        SiNTestGetWorldBoundsPhase1764());
+    if(!world || world->count!=9 || !world->props ||
+       !world->props[0].dataTable)return nullptr;
+    auto* base=world->props[0].dataTable;
+    if(base->count!=24 || !base->props ||
+       !base->props[19u].dataTable ||
+       base->props[19u].dataTable->count!=8)return nullptr;
+    for(const auto& item:src::kFields) {
+        auto& prop=base->props[item.baseSlot];
+        if(!src::Valid(item) ||
+           prop.type!=rx::RecvType::Int ||
+           prop.fieldOffset!=static_cast<std::int32_t>(item.offset))
+            return nullptr;
+        const auto candidate=item.width==1u ?
+            &ints::SourceDefaultByteToHost :
+            &ints::SourceDefaultDwordToHost;
+        if(prop.valueProxy && prop.valueProxy!=candidate)return nullptr;
+    }
+    for(const auto& item:src::kFields) {
+        auto& prop=base->props[item.baseSlot];
+        prop.valueProxy=item.width==1u ?
+            &ints::SourceDefaultByteToHost :
+            &ints::SourceDefaultDwordToHost;
+    }
+    hostWorld=world;
+    // All remaining custom BaseEntity receiver classes still unported.
+    // Do not publish this partial DT_BaseEntity to retail networking.
     return world;
 }
 #endif

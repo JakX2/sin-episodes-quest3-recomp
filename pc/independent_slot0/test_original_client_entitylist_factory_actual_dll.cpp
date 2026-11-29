@@ -39,6 +39,10 @@
 #if defined(SIN_PHASE1764_TEST_BOUNDS)
 #include "native_original_client_collision_bounds_phase1764.h"
 #endif
+#include "sin_compat/original_client_baseentity_default_int_phase1765.hpp"
+#if defined(SIN_PHASE1765_TEST_DEFAULTS)
+#include "native_original_client_baseentity_default_int_phase1765.h"
+#endif
 #if defined(SIN_PHASE1747_TEST_SPATIAL)
 #include "sin_compat/original_client_world_native32_spatial_phase1745.hpp"
 #endif
@@ -383,7 +387,8 @@ int main(int argc,char** argv) {
         std::strcmp(argv[2],"--fixture-collision-change-phase1761")==0 ||
         std::strcmp(argv[2],"--fixture-solidflags-phase1762")==0 ||
         std::strcmp(argv[2],"--fixture-solid-phase1763")==0 ||
-        std::strcmp(argv[2],"--fixture-bounds-phase1764")==0))
+        std::strcmp(argv[2],"--fixture-bounds-phase1764")==0 ||
+        std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0))
         g_fixtureSpatialEnabled=true;
 #endif
     HMODULE module=nullptr;
@@ -483,9 +488,16 @@ int main(int argc,char** argv) {
     // trusted locally owned sentinel and host-side serial registry.
     const bool phase1746Fixture=argc==3 &&
         std::strcmp(argv[2],"--fixture-live-phase1746")==0;
+#if defined(SIN_PHASE1765_TEST_DEFAULTS)
+    const bool phase1765Fixture=argc==3 &&
+        std::strcmp(argv[2],"--fixture-baseentity-defaults-phase1765")==0;
+#else
+    const bool phase1765Fixture=false;
+#endif
 #if defined(SIN_PHASE1764_TEST_BOUNDS)
-    const bool phase1764Fixture=argc==3 &&
-        std::strcmp(argv[2],"--fixture-bounds-phase1764")==0;
+    const bool phase1764Fixture=phase1765Fixture ||
+        (argc==3 &&
+        std::strcmp(argv[2],"--fixture-bounds-phase1764")==0);
 #else
     const bool phase1764Fixture=false;
 #endif
@@ -930,6 +942,8 @@ int main(int argc,char** argv) {
                             native_original_client_world_recvprops_phase1756;
                         using Getter=const rx::NativeRecvTable*(__cdecl *)() noexcept;
                         const auto proc=GetProcAddress(module,
+                            phase1765Fixture?
+                            "SiNTestGetWorldBaseDefaultsPhase1765":
                             phase1764Fixture?
                             "SiNTestGetWorldBoundsPhase1764":
                             phase1763Fixture?
@@ -984,7 +998,11 @@ int main(int argc,char** argv) {
                                 return fail(104,"source 24 BaseEntity field types/offsets/custom guards");
                             const bool safe=
                                 meta.policy==be::ProxyPolicy::SourceVector ||
-                                meta.policy==be::ProxyPolicy::SourceFloat;
+                                meta.policy==be::ProxyPolicy::SourceFloat ||
+                                (phase1765Fixture &&
+                                 sin_compat::
+                                    original_client_baseentity_default_int_phase1765::
+                                    BySlot(static_cast<unsigned>(k))!=nullptr);
                             if((!safe && p.valueProxy!=nullptr) ||
                                (safe && (!p.valueProxy ||
                                 !owned(module,
@@ -1456,6 +1474,56 @@ int main(int argc,char** argv) {
                                 // callback runs. Those remain blocked.
                             }
 #endif
+
+#if defined(SIN_PHASE1765_TEST_DEFAULTS)
+                            if(phase1765Fixture) {
+                                namespace ints=sin_compat::
+                                    original_client_baseentity_default_int_phase1765;
+                                using Install=bool(__cdecl *)(void*,std::size_t) noexcept;
+                                const auto procInstall=GetProcAddress(module,
+                                    "SiNTestInstallHostBaseDefaultsPhase1765");
+                                if(!procInstall ||
+                                   !owned(module,reinterpret_cast<const void*>(procInstall)))
+                                    return fail(152,"default original int host service absent");
+                                const auto install=reinterpret_cast<Install>(procInstall);
+                                if(install(nullptr,1200u) ||
+                                   install(fixtureEntity,1199u) ||
+                                   !install(fixtureEntity,1200u))
+                                    return fail(153,"base default int owner capacity gate");
+                                auto* owner=static_cast<std::uint8_t*>(fixtureEntity);
+                                for(const auto& item:ints::kFields) {
+                                    const auto& prop=base->props[item.baseSlot];
+                                    if(!prop.valueProxy || !owned(module,
+                                         reinterpret_cast<const void*>(prop.valueProxy)) ||
+                                       prop.fieldOffset!=item.offset ||
+                                       prop.type!=rx::RecvType::Int)
+                                        return fail(154,"source eight native default proxy addresses");
+                                    const std::uint32_t val=0xF00DBAAAu+
+                                        static_cast<unsigned>(item.baseSlot);
+                                    rx::NativeProxyData input{};
+                                    input.prop=&prop;
+                                    input.value.integer=val;
+                                    std::uint8_t saved[4]{};
+                                    std::memcpy(saved,owner+item.offset,item.width);
+                                    const auto prev=owner[item.offset-1u];
+                                    const auto next=owner[item.offset+item.width];
+                                    if(!invoke_cdecl_three(
+                                         reinterpret_cast<void*>(prop.valueProxy),
+                                         &input,fixtureEntity,owner+item.offset))
+                                        return fail(155,"original default int CDECL ESP balance");
+                                    if(item.width==4u ?
+                                       read32(owner,item.offset)!=val :
+                                       owner[item.offset]!=static_cast<std::uint8_t>(val))
+                                        return fail(156,"default source DWORD/low BYTE write mismatch");
+                                    if(owner[item.offset-1u]!=prev ||
+                                       owner[item.offset+item.width]!=next)
+                                        return fail(157,"default original primitive adjacent bytes altered");
+                                    std::memcpy(owner+item.offset,saved,item.width);
+                                }
+                                if(record->recvTable!=nullptr)
+                                    return fail(158,"default integer properties leaked to retail engine");
+                            }
+#endif
                             if(record->recvTable!=nullptr)
                                 return fail(112,"incomplete Source nested RecvTables leaked to game");
                         }
@@ -1660,7 +1728,13 @@ int main(int argc,char** argv) {
                create(api::kInterfaceName,nullptr) ||
                token()!=nullptr || begin(next)!=0u)
                 return fail(72,"source manager must revoke base export at shutdown");
-            std::puts(phase1764Fixture?
+            std::puts(phase1765Fixture?
+                      "PASS Phase1765 loaded PE32 client.dll: 7 original DWORD "
+                      "and 1 BYTE default DT_BaseEntity CDECL callbacks "
+                      "strictly owner-bounded; 24x metadata and complete "
+                      "collision subtree preserved; retail client and engine "
+                      "registration BLOCKED" :
+                      phase1764Fixture?
                       "PASS Phase1764 loaded PE32 client.dll: both source min/max "
                       "custom Vec3 proxies with proven CCollisionProperty "
                       "getters, host-radius half-diagonal, x86 CDECL balanced "
@@ -1952,7 +2026,9 @@ int main(int argc,char** argv) {
        GetProcAddress(module,"SiNTestInstallHostBoundsPhase1764") ||
        GetProcAddress(module,"SiNTestReadHostBoundsEventsPhase1764") ||
        GetProcAddress(module,"SiNTestSetHostBoundsRadiusKnownPhase1764") ||
-       GetProcAddress(module,"SiNTestGetWorldBoundsPhase1764"))
+       GetProcAddress(module,"SiNTestGetWorldBoundsPhase1764") ||
+       GetProcAddress(module,"SiNTestInstallHostBaseDefaultsPhase1765") ||
+       GetProcAddress(module,"SiNTestGetWorldBaseDefaultsPhase1765"))
         return fail(46,"production client.dll accidentally exports fixture-only native services");
     if(!check_guard_in_child(argv[1]))
         return fail(32,"source parent register RET8 must terminate not fabricate entities");
