@@ -1,0 +1,43 @@
+name: SiN Phase1810 original client Win32 CommandLine and material hardware gates
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-native-client-material-phase1810.yml'
+      - 'include/sin_compat/original_native_client_material_gate_phase1810.hpp'
+      - 'research/tests/phase1810/**'
+      - 'tests/test_original_native_client_material_gate_phase1810.cpp'
+      - 'research/tools/audit_sin_original_native_client_material_gate_phase1810.py'
+      - 'research/phases/2026-11-29-original-native-client-material-phase1810.md'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-source-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate CommandLine import/textmode virtual and hardware slot source self-test
+        run: python3 research/tools/audit_sin_original_native_client_material_gate_phase1810.py --self-test
+      - name: Inherited emitter source audit without original game DLLs
+        run: python3 research/tools/audit_sin_original_native_emitter_gate_phase1809.py --self-test
+      - name: Existing original Phase658 37-query source audit without game DLLs
+        run: python3 research/tools/audit_original_module_init_phase658.py --self-test
+
+  windows-native-win32-client-material:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original client CommandLine -textmode and material source gates as synthetic x86 DLL
+        run: cmake -S research/tests/phase1810 -B build-phase1810 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 client test module and external provider objects
+        run: cmake --build build-phase1810 --config Release --parallel
+      - name: Execute x86 CommandLine virtual+0x28 and material virtual+0x20 in source order
+        run: ctest --test-dir build-phase1810 -C Release --output-on-failure
+      - name: Upload ONLY synthetic native Win32 client test DLL and EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1810-synthetic-win32-client-material
+          path: |
+            build-phase1810/Release/sin_phase1810_stub_client.dll
+            build-phase1810/Release/sin_phase1810_native_client_test.exe
+          retention-days: 7
+          if-no-files-found: error
