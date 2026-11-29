@@ -1,0 +1,8 @@
+network_class,client_extra_slot,original_client_only_recvprop,server_declared_count,client_declared_count
+CEnvWind,0,baseclass,1,2
+CFuncOccluder,0,baseclass,2,3
+CPhysBox,1,m_mass,1,2
+CPlasma,1,m_flStartScale,7,8
+CShadowControl,0,baseclass,3,4
+CTEImpact,4,m_ucFlags,4,5
+CWaterLODControl,0,baseclass,2,3
