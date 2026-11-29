@@ -36,6 +36,11 @@ if (!(Test-Path -LiteralPath $stager -PathType Leaf) -or
     !(Test-Path -LiteralPath $launcher -PathType Leaf)) {
   throw 'Missing existing Phase1828 owner staging/launch scripts in this checkout'
 }
+if (!(Test-Path -LiteralPath $GameExecutable -PathType Leaf) -or
+    !($GameExecutable.EndsWith('.exe',
+      [System.StringComparison]::OrdinalIgnoreCase))) {
+  throw 'GameExecutable must be an existing owner-provided Windows game EXE, not an invented path'
+}
 if (!(Test-Path -LiteralPath $ProxyBin -PathType Container)) {
   throw 'ProxyBin must point to a directory of independently built Win32 client.dll/server.dll'
 }
