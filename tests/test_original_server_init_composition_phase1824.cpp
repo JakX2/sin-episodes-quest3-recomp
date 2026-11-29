@@ -247,12 +247,58 @@ struct FakeCacheProbe final:compose::cache::IHost {
         result=0u;return true;
     }
 };
+struct FakeOriginalTailHost final:compose::final_tail::IHost {
+    InterfaceHost* prefixHost=nullptr;
+    std::size_t factoryCalls=0u,allocCalls=0u,ctorCalls=0u,statsCalls=0u;
+    bool allocateNull=true;
+    bool optionalDebugNull=true;
+    bool statsSuccess=true;
+    explicit FakeOriginalTailHost(InterfaceHost& host):prefixHost(&host){}
+    bool OriginalEngineFactoryQuery(
+        std::uint32_t factory,const char* version,
+        std::uint32_t& result) noexcept override {
+        assert(prefixHost && factory==prefixHost->expectedEngineFactory);
+        assert(std::strcmp(version,"VDebugOverlay003")==0);
+        ++factoryCalls;
+        result=optionalDebugNull?0u:0x70707070u;
+        return true;
+    }
+    bool StoreOriginalGlobal(
+        std::uint32_t global,std::uint32_t token) noexcept override {
+        assert(global==0x225721CCu || global==0x2254B888u);
+        prefixHost->words[global]=token;
+        return true;
+    }
+    bool OriginalAllocate(
+        std::uint32_t bytes,std::uint32_t& token) noexcept override {
+        assert(bytes==0x510u);
+        ++allocCalls;
+        token=allocateNull?0u:0x80808080u;
+        return true;
+    }
+    bool OriginalConstruct_220CB5D0(
+        std::uint32_t alloc,std::uint32_t& token) noexcept override {
+        assert(alloc==0x80808080u);
+        ++ctorCalls;
+        token=0x81818181u;
+        return true;
+    }
+    bool OriginalGameStatsVirtualSlotOne(
+        std::uint32_t statsToken) noexcept override {
+        // The EXACT Source Phase658 acquired engine query's
+        // ServerUploadGameStats001 pointer was stored EARLIER.
+        assert(statsToken==prefixHost->words[0x22572194u]);
+        ++statsCalls;
+        return statsSuccess;
+    }
+};
 struct Fixture final {
     InterfaceHost engine{};
     MathHost math{};
     ContextHost context{};
     AutoHost autoGame{};
     FakeCacheProbe cacheProbe{};
+    FakeOriginalTailHost originalTail{engine};
     std::vector<std::string> log{};
     std::vector<std::uint32_t> dictionaryObjects{};
     FakeDictionary dictionary{dictionaryObjects};
@@ -522,6 +568,71 @@ int main() {
         AssertNoRetailSuccess(r);
         assert(r.code==compose::Code::CacheGateHostUnavailable &&
                r.originalBlockedSiteVA==0x221E7930u);
+    }
+    // Phase1830: source-selected complete original server Init
+    // contains optional VDebugOverlay request, allocator 0x510,
+    // constructor only when nonnull, and REQUIRED game stats vslot1.
+    // It reaches BOTH authentic original AL1 return sites depending
+    // on allocation, but never claims executable replacement boot.
+    for(const bool allocateNull:{true,false}) {
+        Fixture f{};
+        f.originalTail.allocateNull=allocateNull;
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=&f.cacheProbe;
+        d.exerciseOriginalFinalTailSyntheticOnly=true;
+        d.syntheticFinalTailHost=&f.originalTail;
+        // Phase658's source manifest slot14 was the REQUIRED
+        // previously acquired ServerUploadGameStats001 interface.
+        d.sourceGameStatsInterfaceToken=0x30000E00u;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::OriginalSelectedTailReconstructedNotRetailBoot &&
+               r.stage==compose::Stage::OriginalSourceFinalTail &&
+               r.originalBlockedSiteVA==0u &&
+               r.syntheticSourceSelectivelyReachedOriginalTrueExit &&
+               r.sourceCacheInitialization.passedBothOriginalMissingFileFastPaths &&
+               r.sourceFinalTail.code==compose::final_tail::Code::SourceSuccessfulTrue &&
+               r.sourceFinalTail.originalSourceReturnedAL &&
+               r.sourceFinalTail.selectedOriginalReturnVA==
+                   (allocateNull?0x221E7997u:0x221E7978u) &&
+               r.sourceFinalTail.sourceGlobalWrites==2u &&
+               r.sourceFinalTail.sourceGameStatsVirtualCalls==1u &&
+               f.originalTail.factoryCalls==1u &&
+               f.originalTail.allocCalls==1u &&
+               f.originalTail.ctorCalls==(allocateNull?0u:1u) &&
+               f.originalTail.statsCalls==1u &&
+               f.engine.words[0x225721CCu]==0u &&
+               f.engine.words[0x2254B888u]==
+                   (allocateNull?0u:0x81818181u));
+    }
+    {
+        Fixture f{};
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=&f.cacheProbe;
+        d.exerciseOriginalFinalTailSyntheticOnly=true;
+        d.sourceGameStatsInterfaceToken=0x30000E00u;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::FinalTailHostUnavailable &&
+               r.originalBlockedSiteVA==0x221E7942u);
+    }
+    {
+        Fixture f{};
+        f.originalTail.statsSuccess=false;
+        auto d=f.Dependencies(true);
+        d.exerciseOriginalNoCacheFastPathsSyntheticOnly=true;
+        d.syntheticCacheFileProbe=&f.cacheProbe;
+        d.exerciseOriginalFinalTailSyntheticOnly=true;
+        d.syntheticFinalTailHost=&f.originalTail;
+        d.sourceGameStatsInterfaceToken=0x30000E00u;
+        const auto r=f.integration.Run(d);
+        AssertNoRetailSuccess(r);
+        assert(r.code==compose::Code::FinalTailHostCallbackFailed &&
+               r.originalBlockedSiteVA==0x221E7994u &&
+               r.sourceFinalTail.code==compose::final_tail::Code::GameStatsVirtualHostFailure &&
+               !r.syntheticSourceSelectivelyReachedOriginalTrueExit);
     }
     // Original required interface version missing means no CPU
     // dispatch, math output, ConVar calls or game-event loads.
