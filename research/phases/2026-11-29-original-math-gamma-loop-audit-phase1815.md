@@ -91,7 +91,7 @@ still need separate evidence.
 
 The original gamma/brightness helper calls the same
 native math subfunction at original VA 0x223A7A60
-SIX times, from original instruction VAs:
+SEVEN times, from original instruction VAs (Phase1818 correction):
 
 - 0x2226CE3E
 - 0x2226CEFE
@@ -99,6 +99,7 @@ SIX times, from original instruction VAs:
 - 0x2226CF88
 - 0x2226CF9E
 - 0x2226CFDE
+- 0x2226D06E (Phase1818 recovered final loop power call)
 
 Its inputs are loaded on the x87 stack; it appears
 power/exponent-like, but its complete behavior
@@ -136,7 +137,7 @@ The new owner-private read-only original PE32 auditor:
 - Checks all EIGHT original source output table
   store instructions and their embedded VAs;
 - Checks the 1-based loop increment and index;
-- Validates all six direct relative calls to
+- Validates all seven direct relative calls to
   0x223A7A60 and one to 0x2226CD30;
 - Verifies complete 103-byte subordinate
   function SHA256 and original RET boundary;

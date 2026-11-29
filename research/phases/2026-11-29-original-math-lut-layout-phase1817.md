@@ -146,7 +146,7 @@ memory block from the port plan. It does NOT prove
 all gamma table NUMERICAL calculations are implemented.
 
 Original gamma native function 0x2226CDA0 calls
-0x223A7A60 SIX times as an x87 pow-like helper.
+0x223A7A60 SEVEN times (the last callsite was recovered in Phase1818) as an x87 pow-like helper.
 Its full special-case and exponent behavior must
 be bounded and reconstructed or replaced with a
 numerically validated approximation. The original

@@ -140,7 +140,7 @@ def audit(raw):
         "one_based_1024_dword_table":True,
         "phase1817_final_loop_has_two_outputs":True,
         "final_4096_float_source_range":"0x225844A8..0x225884A7",
-        "original_pow_like_edges":6,
+        "original_pow_like_edges":7,
         "original_additional_gamma_helper_edges":1,
         "numerically_reconstructed":False,
         "game_engine_booted":False,
@@ -149,7 +149,7 @@ def audit(raw):
 def self_test():
     data=load_manifest()
     assert data["loops"][3]["first_index"]==1
-    assert len(data["dependencies"][0]["callsites"])==6
+    assert len(data["dependencies"][0]["callsites"])==7
     try:
         audit(b"MZ"+bytes(256))
     except ValueError as exc:

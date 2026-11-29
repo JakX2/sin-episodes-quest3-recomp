@@ -127,7 +127,7 @@ and Phase1815 gamma source catalog checks.
 The exponent table is only ONE original math
 lookup array. The Phase1815 parent has five
 more complex loop regions and calls the native
-pow/exponent-like helper 0x223A7A60 six times.
+pow/exponent-like helper 0x223A7A60 seven times, including the final-loop callsite confirmed in Phase1818.
 A faithful full math/gamma initializer will
 require reconstructing those x87 formulas and
 control-word rounding, then comparing actual
