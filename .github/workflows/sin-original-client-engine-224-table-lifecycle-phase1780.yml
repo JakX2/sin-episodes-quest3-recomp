@@ -1,0 +1,42 @@
+name: SiN Phase1780 actual 191 class roots and 224 engine RecvTables
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-client-engine-224-table-lifecycle-phase1780.yml'
+      - 'tests/test_original_client_engine_224_table_lifecycle_phase1780.cpp'
+      - 'research/phases/2026-11-29-original-224-table-engine-lifecycle-phase1780.md'
+      - 'include/sin_compat/original_client_class_catalog.hpp'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'include/sin_compat/original_engine_recvtable_allocator_phase1776.hpp'
+      - 'include/sin_compat/original_engine_recvtable_teardown_phase1777.hpp'
+      - 'research/manifests/original_client_class_catalog_phase1696.tsv'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GCC source-authenticated 191-root 224-table lifecycle
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_engine_224_table_lifecycle_phase1780.cpp -o /tmp/sin-phase1780-gcc
+          /tmp/sin-phase1780-gcc research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: Clang source-authenticated 191-root 224-table lifecycle
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_engine_224_table_lifecycle_phase1780.cpp -o /tmp/sin-phase1780-clang
+          /tmp/sin-phase1780-clang research/manifests/original_client_class_catalog_phase1696.tsv
+      - name: GCC ASan UBSan 224-node allocator and unresolved overlay refusal
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_engine_224_table_lifecycle_phase1780.cpp -o /tmp/sin-phase1780-san
+          /tmp/sin-phase1780-san research/manifests/original_client_class_catalog_phase1696.tsv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 using Visual Studio 2022 Win32
+        run: cmake -S pc/independent_slot0 -B build-phase1780 -G "Visual Studio 17 2022" -A Win32
+      - name: Build original-root integration and inherited growth and teardown
+        run: cmake --build build-phase1780 --config Release --target sin_original_client_engine_224_table_lifecycle_phase1780_test sin_original_client_native32_recvtable_image_native_test sin_original_engine_recvtable_allocator_phase1776_test sin_original_engine_recvtable_teardown_phase1777_test --parallel
+      - name: Run source-backed class graph/registry lifecycle and inherited native regressions
+        run: ctest --test-dir build-phase1780 -C Release --output-on-failure -R "^independent_(client_engine_224_table_lifecycle_phase1780|original_client_native32_recvtable_image|client_class_engine_recvtable_(allocator_phase1776|teardown_phase1777))_native$"
