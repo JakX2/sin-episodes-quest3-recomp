@@ -1,0 +1,127 @@
+{
+  "scope": "Original 2006 PE32 SiN Episodes server.dll ServerGameDLL003 Init tail, source-derived locations only",
+  "whole_original_server_sha256": "568a0086fde607345adf31d7cfb2a5bf4e4efe9a86f416faa97076ddf9d97650",
+  "original_image_base": "0x22000000",
+  "original_server_init_va": "0x221E7640",
+  "original_server_init_bytes": 875,
+  "original_init_sha256": "abb6eb2fc523fc0cb6301630e7ba9f0b61e70e48f15d5809145171250898b680",
+  "verified_immediately_preceding_gate": {
+    "va": "0x221E77E6",
+    "role": "VSoundEmitter001 virtual slot0, accepts engine factory and must return true"
+  },
+  "source_selective_order": [
+    {
+      "kind": "deferred_globals_store",
+      "va": "0x221E780A",
+      "global_va": "0x22572190",
+      "source_note": "server fourth Init stack argument stored only after success of emitter gate"
+    },
+    {
+      "kind": "opaque_internal_call",
+      "va": "0x221E7810",
+      "target_va": "0x2226DCC0",
+      "unknown": "arguments/side effects of bootstrap helper not reconstructed"
+    },
+    {
+      "kind": "opaque_internal_call",
+      "va": "0x221E782A",
+      "target_va": "0x22263C30",
+      "unknown": "stack-based bootstrap helper side effects not reconstructed"
+    },
+    {
+      "kind": "game_event_resource_virtual",
+      "name": "resource/gameevents.res",
+      "literal_va": "0x224428F0",
+      "push_va": "0x221E783A",
+      "virtual_call_va": "0x221E783F",
+      "virtual_offset": "+0x04",
+      "original_manager_global": "0x225721C4",
+      "note": "one argument, no immediate failure check on returned value"
+    },
+    {
+      "kind": "opaque_internal_call",
+      "va": "0x221E7842",
+      "target_va": "0x221E6450",
+      "unknown": "server helper invoked before sv_cheats lookup"
+    },
+    {
+      "kind": "required_sv_cheats_lookup",
+      "name": "sv_cheats",
+      "literal_va": "0x224428E4",
+      "push_va": "0x221E7847",
+      "call_va": "0x221E784C",
+      "target_va": "0x2225BC00",
+      "result_global_va": "0x22575E68",
+      "failure_va": "0x221E79A1",
+      "note": "lookup return null aborts original Init"
+    },
+    {
+      "kind": "opaque_startup_subsystems",
+      "va_start": "0x221E7861",
+      "va_end_exclusive": "0x221E7914",
+      "unknown": "multiple native registration helpers and virtual +0x24 interface methods, not reconstructed"
+    },
+    {
+      "kind": "game_event_resource_virtual",
+      "name": "resource/ModEvents.res",
+      "literal_va": "0x224428CC",
+      "push_va": "0x221E791F",
+      "virtual_call_va": "0x221E7924",
+      "virtual_offset": "+0x04",
+      "original_manager_global": "0x225721C4",
+      "note": "one argument, no immediate failure check on returned value"
+    },
+    {
+      "kind": "required_boolean_gate",
+      "call_va": "0x221E7927",
+      "target_va": "0x221F5700",
+      "failure_va": "0x221E79A1",
+      "return_check": "AL==0 branches to failure"
+    },
+    {
+      "kind": "required_boolean_gate",
+      "call_va": "0x221E7930",
+      "target_va": "0x221AD8A0",
+      "failure_va": "0x221E79A1",
+      "return_check": "AL==0 branches to failure"
+    },
+    {
+      "kind": "required_boolean_gate",
+      "call_va": "0x221E7939",
+      "target_va": "0x22149B60",
+      "failure_va": "0x221E79A1",
+      "return_check": "AL==0 branches to failure"
+    },
+    {
+      "kind": "late_optional_factory",
+      "name": "VDebugOverlay003",
+      "literal_va": "0x224428B8",
+      "push_va": "0x221E7942",
+      "factory_call_va": "0x221E7949",
+      "result_global_va": "0x225721CC",
+      "note": "engine factory call, no immediate null abort"
+    },
+    {
+      "kind": "opaque_final_setup",
+      "va_start": "0x221E7955",
+      "va_end_exclusive": "0x221E7978",
+      "unknown": "allocation/registration and virtual +0x04; two native successful return paths follow"
+    },
+    {
+      "kind": "success_exit",
+      "va": "0x221E7978",
+      "source_note": "returns AL=1, RET 16"
+    },
+    {
+      "kind": "success_exit",
+      "va": "0x221E7997",
+      "source_note": "returns AL=1, RET 16"
+    },
+    {
+      "kind": "failure_exit",
+      "va": "0x221E79A1",
+      "source_note": "returns AL=0, RET 16"
+    }
+  ],
+  "critical_limit": "Recorded operation order is selective, not a fully reconstructed sequential Init program. Unknown native functions must not be skipped while claiming engine equivalence."
+}
