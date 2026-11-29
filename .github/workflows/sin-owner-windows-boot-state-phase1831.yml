@@ -1,0 +1,79 @@
+name: SiN Phase1831 real owner Windows hybrid boot source status and reversible staged launcher
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
+      - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
+      - 'pc/windows_x86_proxy/tests/test_native_init_witness_phase1828.c'
+      - 'pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1'
+      - 'pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1'
+      - 'research/tools/audit_sin_owner_windows_boot_state_phase1831.py'
+      - 'research/phases/2026-11-29-owner-windows-boot-state-phase1831.md'
+  workflow_dispatch:
+jobs:
+  linux-original-free-original-source-state-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm 15 server/8 client original SHA-verified source global RVAs, read-only 0/1/2, explicit disposable owner staging
+        run: python3 research/tools/audit_sin_owner_windows_boot_state_phase1831.py --self-test
+      - name: Inherited whole-original client/server vtable and native Init witness source security
+        run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
+
+  windows-native-pe32-real-proxy-boot-trial-package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure actual Windows x86 SiN client.dll and server.dll hybrid game modules, native original Init entry observer
+        run: cmake -S pc/windows_x86_proxy -B build-phase1831 -G "Visual Studio 17 2022" -A Win32
+      - name: Build BOTH independently compiled original-free game-named proxy DLLs, fake game siblings and native ABI boot witness
+        run: |
+          cmake --build build-phase1831 --config Release --target sin_pc_client sin_pc_server sin_pc_fake_client sin_pc_fake_server sin_pc_proxy_tests sin_phase1828_win32_init_witness_test --parallel
+      - name: Execute x86 actual production proxy GetProcAddress forwarding and original-free post-Init observer source-flag tests
+        run: |
+          ctest --test-dir build-phase1831 -C Release --output-on-failure -R "sin_pc_win32_factory_forwarding|sin_phase1828_native_original_init_witness"
+      - name: Parse owner reversible boot trial and staged-real-game launcher scripts with real PowerShell AST, NEVER run original retail code in CI
+        shell: pwsh
+        run: |
+          $files=@(
+            'pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1',
+            'pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1',
+            'pc/windows_x86_proxy/Prepare-SiNWin32ProxyTest.ps1'
+          )
+          foreach($file in $files) {
+            $tokens=$null; $errors=$null
+            $ast=[System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file).Path,[ref]$tokens,[ref]$errors)
+            if($errors.Count -ne 0 -or !$ast) { throw ("Owner Windows boot PowerShell AST rejected "+$file+':'+($errors|Out-String)) }
+          }
+          Write-Host "PASS Phase1831 original-free owner Windows 2006 PE32 reversible boot launcher syntax"
+      - name: Verify native Win32 PE32 i386 original-free client and server hybrid game DLLs
+        shell: pwsh
+        run: |
+          $env:SIN_HYBRID_MODULE_DIR=(Resolve-Path 'build-phase1831/bin/Release').Path
+          $py=@'
+          import os,pathlib,struct
+          root=pathlib.Path(os.environ['SIN_HYBRID_MODULE_DIR'])
+          for name in ('client.dll','server.dll'):
+            b=(root/name).read_bytes()
+            assert b[:2]==b'MZ'
+            pe,=struct.unpack_from('<I',b,0x3c)
+            assert b[pe:pe+4]==b'PE\x00\x00'
+            assert struct.unpack_from('<H',b,pe+4)[0]==0x14c
+            assert struct.unpack_from('<H',b,pe+24)[0]==0x10b
+            print('PASS Phase1831 native original-free Windows boot proxy',name)
+          '@
+          $py | python -
+      - name: Upload ONLY source-built Windows PE32 client/server proxies, owner opt-in boot script and original-free test executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-phase1831-win32-hybrid-boot-owner-package-no-retail-code
+          path: |
+            build-phase1831/bin/Release/client.dll
+            build-phase1831/bin/Release/server.dll
+            build-phase1831/bin/Release/sin_phase1828_win32_init_witness_test.exe
+            pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1
+            pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1
+            pc/windows_x86_proxy/Prepare-SiNWin32ProxyTest.ps1
+          retention-days: 7
+          if-no-files-found: error
