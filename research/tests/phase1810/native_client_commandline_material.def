@@ -1,0 +1,5 @@
+LIBRARY "sin_phase1810_stub_client"
+EXPORTS
+    CreateInterface
+    SinPhase1810ReadTrace
+    SinPhase1810ConfigureCommandLine
