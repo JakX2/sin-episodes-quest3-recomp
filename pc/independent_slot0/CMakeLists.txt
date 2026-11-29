@@ -3761,6 +3761,17 @@ target_include_directories(sin_original_client_overlay_aux_context_phase1785_tes
 add_test(NAME independent_client_overlay_aux_context_phase1785_native
   COMMAND sin_original_client_overlay_aux_context_phase1785_test)
 
+# Phase1786: original 2006 PE32 28B helper has six attested writes;
+# type5 leaves helper+4 unwritten. Exact CDECL dispatch frames, NO calls.
+add_executable(sin_original_client_overlay_original_helper_phase1786_test
+  ../../tests/test_original_client_overlay_original_helper_phase1786.cpp)
+target_compile_features(sin_original_client_overlay_original_helper_phase1786_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_overlay_original_helper_phase1786_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_overlay_original_helper_phase1786_native
+  COMMAND sin_original_client_overlay_original_helper_phase1786_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
