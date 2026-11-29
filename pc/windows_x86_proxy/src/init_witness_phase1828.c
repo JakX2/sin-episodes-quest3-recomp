@@ -202,6 +202,13 @@ static DWORD sin_phase1831_source_nonzero(
     memcpy(&dword,(const void*)va,sizeof(dword));
     return dword!=0u?1u:0u;
 }
+#ifdef SIN_PHASE1828_TEST_HOST
+DWORD sin_phase1831_test_source_flag(
+    const void* synthetic_host_base,DWORD offset,int read_one_byte) {
+    return sin_phase1831_source_nonzero(
+        (uintptr_t)synthetic_host_base,offset,read_one_byte);
+}
+#endif
 static void sin_phase1831_after_original_init(int original_server) {
     const uintptr_t native_init=(uintptr_t)g_witness.original_init;
     const uintptr_t expected_rva=original_server?0x1E7640u:0x0FE0E0u;
