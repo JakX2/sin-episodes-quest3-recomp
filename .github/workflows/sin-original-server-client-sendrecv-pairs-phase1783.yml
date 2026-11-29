@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/sin-original-server-client-sendrecv-pairs-phase1783.yml'
       - 'research/manifests/original_server_sendtable_names_phase1783.csv'
+      - 'research/manifests/original_server_client_extra_recvprops_phase1783.csv'
       - 'research/tools/audit_sin_original_server_client_send_recv_pairs_phase1783.py'
       - 'research/phases/2026-11-29-original-164-sendrecv-class-table-pairs-phase1783.md'
       - 'tests/test_original_server_client_send_recv_pairs_phase1783.cpp'
@@ -23,18 +24,21 @@ jobs:
       - name: SHA-256 lock every genuine server SendTable name and source property count
         run: |
           echo "e2cb1c68ee61a61c9ad896e211553fa6446b005cd86abcef1cab8a8ccb18d0f5  research/manifests/original_server_sendtable_names_phase1783.csv" | sha256sum --check
+      - name: SHA-256 lock seven original client-only RecvProps and source slots
+        run: |
+          echo "aee473af69499b2a84ac235278792ee4f0dbd6d0ca03859a6845787f189212cf  research/manifests/original_server_client_extra_recvprops_phase1783.csv" | sha256sum --check
       - name: GCC 164 actual server SendTable names and 191 client RecvTables
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-gcc
-          /tmp/sin-phase1783-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+          /tmp/sin-phase1783-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv research/manifests/original_server_client_extra_recvprops_phase1783.csv
       - name: Clang all 164 actual server/client native table-name pairs
         run: |
           clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-clang
-          /tmp/sin-phase1783-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+          /tmp/sin-phase1783-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv research/manifests/original_server_client_extra_recvprops_phase1783.csv
       - name: GCC ASan UBSan casefold, count asymmetries and wrong table refusal
         run: |
           g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-san
-          /tmp/sin-phase1783-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+          /tmp/sin-phase1783-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv research/manifests/original_server_client_extra_recvprops_phase1783.csv
   native-win32-host-only:
     runs-on: windows-2022
     steps:
