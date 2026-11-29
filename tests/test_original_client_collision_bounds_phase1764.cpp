@@ -110,7 +110,8 @@ int main(){
  assert(b::ApplyMins(w.host,signedZero)==b::Result::Unchanged);
  assert(w.n==0u && c::Load32(w.collision.data()+0x08u)==Bits(+0.f));
  // Refuse unknown source sqrt *before* writing any vector or dirty flag.
- const auto oldOwner=w.owner,oldSub=w.collision;
+ const auto oldOwner=w.owner;
+ const auto oldSub=w.collision;
  w.allowRadius=false;
  assert(b::ApplyMins(w.host,mn)==b::Result::Refused);
  assert(w.owner==oldOwner && w.collision==oldSub && w.n==0u);
