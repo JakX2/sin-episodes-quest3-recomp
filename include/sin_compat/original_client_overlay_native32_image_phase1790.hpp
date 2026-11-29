@@ -390,10 +390,16 @@ bool TryValidateAllSourceTables(
             const auto elementType=isClass?
                 classArrays::kOriginalShapes[shape].elementNativeType:
                 auxArrays::kSourceShapes[shape].originalElementType;
+            const auto originalName=isClass?
+                classArrays::kOriginalShapes[shape].networkProperty:
+                auxArrays::kSourceShapes[shape].networkProperty;
             const auto table=genericTables[k];
             const auto props=arena.Read32(table+kNativeTableProps);
             if(arena.Read32(table+kNativeTableCount)!=count ||
-               !trackProps(props,count))return false;
+               !trackProps(props,count) ||
+               arena.ReadString(arena.Read32(table+kNativeTableName))!=
+                   originalName)
+                return false;
             generatedProps+=count;
             for(std::uint32_t j=0u;j<count;++j) {
                 std::uint32_t p=0u;
