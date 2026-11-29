@@ -18,7 +18,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 MANIFEST_SHA="1bb6abd724e80af96a5df03d537e018b75224974f9bf6357b80d609a54051512"
-PROPS_SHA="91099b2b87c1ea84cc73a2a61d1abe1f85a605d1a846c54e8a74fbec9e359f4b"
+PROPS_SHA="ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045"
 
 def need(ok:bool,what:str)->None:
     if not ok:raise ValueError("Phase1793: "+what)
