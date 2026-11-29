@@ -1,0 +1,51 @@
+name: SiN Phase1829 original two 576B server cache Init BOOL fastpaths
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dual-cache-gates-phase1829.yml'
+      - 'include/sin_compat/original_server_dual_cache_gates_phase1829.hpp'
+      - 'tests/test_original_server_dual_cache_gates_phase1829.cpp'
+      - 'research/tools/audit_sin_original_server_dual_cache_gates_phase1829.py'
+      - 'research/tests/phase1829/**'
+      - 'research/phases/2026-11-29-original-server-dual-cache-gates-phase1829.md'
+      - 'include/sin_compat/original_server_init_composition_phase1824.hpp'
+      - 'tests/test_original_server_init_composition_phase1824.cpp'
+  workflow_dispatch:
+jobs:
+  linux-original-free-cache-init-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate full 576B source reader and 10B gate original source metadata, reject counterfeit owner DLL
+        run: python3 research/tools/audit_sin_original_server_dual_cache_gates_phase1829.py --self-test
+      - name: Inherited actual Win32 hybrid original Init ABI original-free safety source
+        run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
+      - name: GCC execute BOTH source-original cache absent success, present guard, invalid filename and initialized flag
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_dual_cache_gates_phase1829.cpp -o /tmp/sin-phase1829-gcc
+          /tmp/sin-phase1829-gcc
+      - name: Clang ASan UBSan dual original cache Init state and file mode
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_dual_cache_gates_phase1829.cpp -o /tmp/sin-phase1829-san
+          /tmp/sin-phase1829-san
+      - name: Ninja standalone CMake CTest original 576B dual-source file-absent cache fastpaths
+        run: |
+          cmake -S research/tests/phase1829 -B /tmp/sin-phase1829 -G Ninja
+          cmake --build /tmp/sin-phase1829 --parallel
+          ctest --test-dir /tmp/sin-phase1829 --output-on-failure
+  windows-native-win32-two-cache-bool-gates:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original 576B scene.cache and modelsounds.cache Init source
+        run: cmake -S research/tests/phase1829 -B build-phase1829 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 x86 original filesystem Open and source state fastpath test
+        run: cmake --build build-phase1829 --config Release --parallel
+      - name: Test two real original bool gates using synthetic missing-files return true and present-file fail closed
+        run: ctest --test-dir build-phase1829 -C Release --output-on-failure
+      - name: Configure real Phase658/660 cross-phase server Init source composition with both 576B late gate fastpaths
+        run: cmake -S research/tests/phase1824 -B build-phase1824-phase1829 -G "Visual Studio 17 2022" -A Win32
+      - name: Compile native Win32 original source startup with recovered full registration objects and two missing-file BOOLs
+        run: cmake --build build-phase1824-phase1829 --config Release --parallel
+      - name: Verify native x86 startup reaches LATE original VDebugOverlay/factory tail but never reports complete GameDLLInit
+        run: ctest --test-dir build-phase1824-phase1829 -C Release --output-on-failure
