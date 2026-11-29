@@ -1,0 +1,57 @@
+name: SiN Phase1792 original server-order ClientClass 24B and ClassInfo 16B
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-classinfo-native32-phase1792.yml'
+      - 'include/sin_compat/original_client_classinfo_native32_phase1792.hpp'
+      - 'include/sin_compat/original_client_native32_recvtable_image.hpp'
+      - 'include/sin_compat/original_client_static_table_names_phase1791.hpp'
+      - 'include/sin_compat/original_engine_client_class_ids_phase1781.hpp'
+      - 'research/manifests/original_client_static_recvtable_names_phase1791.csv'
+      - 'research/manifests/original_server_source_class_ids_phase1782.csv'
+      - 'research/manifests/original_server_sendtable_names_phase1783.csv'
+      - 'tests/test_original_client_classinfo_native32_phase1792.cpp'
+      - 'tests/test_original_client_static_table_names_phase1791.cpp'
+      - 'research/phases/2026-11-29-original-classinfo-native32-phase1792.md'
+      - 'pc/independent_slot0/CMakeLists.txt'
+  workflow_dispatch:
+
+jobs:
+  source-original-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lock 164 genuine server SendTable names and 211 genuine RecvTable names
+        run: |
+          echo "e2cb1c68ee61a61c9ad896e211553fa6446b005cd86abcef1cab8a8ccb18d0f5  research/manifests/original_server_sendtable_names_phase1783.csv" | sha256sum --check
+          echo "1bb6abd724e80af96a5df03d537e018b75224974f9bf6357b80d609a54051512  research/manifests/original_client_static_recvtable_names_phase1791.csv" | sha256sum --check
+      - name: GCC source server-ordinal 164 ClassInfo to 191 host-native32 ClientClass objects
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_classinfo_native32_phase1792.cpp -o /tmp/sin-phase1792-gcc
+          /tmp/sin-phase1792-gcc research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+      - name: Clang all 164 source ClassInfo pointer and ID writebacks
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_classinfo_native32_phase1792.cpp -o /tmp/sin-phase1792-clang
+          /tmp/sin-phase1792-clang research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+      - name: Clang ASan UBSan 24B class nodes, 16B records and rollback
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -UNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_client_classinfo_native32_phase1792.cpp -o /tmp/sin-phase1792-san
+          /tmp/sin-phase1792-san research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv
+      - name: Inherited actual original 211-table name ABI test
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_static_table_names_phase1791.cpp -o /tmp/sin-phase1791-inherited
+          /tmp/sin-phase1791-inherited research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_client_static_recvtable_names_phase1791.csv
+      - name: Inherited authentic 164 server/client name pairing and count-asymmetry test
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_server_client_send_recv_pairs_phase1783.cpp -o /tmp/sin-phase1783-inherited
+          /tmp/sin-phase1783-inherited research/manifests/original_client_class_catalog_phase1696.tsv research/manifests/original_server_source_class_ids_phase1782.csv research/manifests/original_server_sendtable_names_phase1783.csv research/manifests/original_server_client_extra_recvprops_phase1783.csv
+  native-win32-host-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Visual Studio 2022 native PE32
+        run: cmake -S pc/independent_slot0 -B build-phase1792 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native32 ClassInfo, source names and original 164 class ID pairing
+        run: cmake --build build-phase1792 --config Release --target sin_original_client_classinfo_native32_phase1792_test sin_original_client_static_table_names_phase1791_test sin_original_server_client_send_recv_pairs_phase1783_test --parallel
+      - name: Run source-original-free native Win32 class ID and table name regressions
+        run: ctest --test-dir build-phase1792 -C Release --output-on-failure -R "^(independent_client_(classinfo_native32_phase1792|static_table_names_phase1791)_native|independent_original_server_client_send_recv_pairs_phase1783_native)$"
