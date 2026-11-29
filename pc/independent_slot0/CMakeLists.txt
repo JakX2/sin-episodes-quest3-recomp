@@ -3624,6 +3624,17 @@ target_include_directories(sin_original_engine_recvtable_registry_phase1774_test
 add_test(NAME independent_client_class_engine_recvtable_registry_phase1774_native
   COMMAND sin_original_engine_recvtable_registry_phase1774_test)
 
+# Phase1775: whole-original 157B allocator and 122B unlink source audit
+# with a safe independent host-only indexed unlink fixture. Retail OFF.
+add_executable(sin_original_engine_recvtable_unlink_phase1775_test
+  ../../tests/test_original_engine_recvtable_unlink_phase1775.cpp)
+target_compile_features(sin_original_engine_recvtable_unlink_phase1775_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_engine_recvtable_unlink_phase1775_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_class_engine_recvtable_unlink_phase1775_native
+  COMMAND sin_original_engine_recvtable_unlink_phase1775_test)
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
