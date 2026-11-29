@@ -50,6 +50,34 @@ specialized property arrays must be disjoint. This prevents a false
 graph match when two generated arrays have identical 33x4 layouts but
 the host accidentally aliases their writable property storage.
 
+### All 1,110 source property names, not only table names
+
+The original Phase1704 Image::AttachStaticSourceNames() already loads
+all 1,110 static RecvProp names from the original 2006 PE32 constructor
+manifest, with a pinned SHA256/FNV identity and 665 distinct source
+names. Phase1793 now accepts an **optional strict source-name array** in
+TryValidateAllSourceTables() and TryWalk(). When supplied, all 1,110
+native RecvProp+0x00 name-pointer tokens must resolve to the exact
+source name for that original table/property ordinal. A pointer to a
+different valid original property name is rejected, not merely a NULL
+or out-of-range pointer.
+
+The Phase1793 regression loads the original Phase1704 source CSV into
+the SAME host arena before attaching the 15-layer specialized table,
+then runs every positive and negative strict traversal with all 1,110
+names enabled. Existing Phase1790/1792 host-only callers remain
+compatible through the optional argument, but do not claim a fully
+name-proven source image unless this opt-in parameter is supplied.
+
+The independent Python source-only original graph auditor at
+research/tools/audit_sin_original_full_227_graph_phase1793.py
+parses the immutable source metadata headers, authenticates the
+211-table and 1110-property source name manifest SHA256s, asserts
+665 distinct names, and independently calculates the original
+224-table incomplete and 227-table complete rooted source graphs.
+The 1,110 name-to-table/slot associations were independently rechecked
+this session: zero mismatches.
+
 The Phase1793 validator uses existing Phase1697/1699/1702/1703/1708
 source arrays, Phase1791 static table names and the authenticated
 Phase1790 overlay helper graph. It does NOT fabricate missing source
@@ -88,9 +116,10 @@ first reconstructs the original 191-class, 224-table incomplete image,
 attaches the 15-layer overlay only to its private owned arena, and then
 asserts source validation plus the exact 227/1818/223 result.
 
-It uses **16 negative mutation classes**, including:
+It uses **17 negative mutation classes**, including:
 
 - swap real table name pointers to other in-bounds original names;
+- replace a real static property name with another valid host-owned original RecvProp name;
 - change a genuine type-5 property to legal type 0;
 - redirect a native type-5 child to a different *valid owned table*;
 - change a static source property count while keeping it in-range;
