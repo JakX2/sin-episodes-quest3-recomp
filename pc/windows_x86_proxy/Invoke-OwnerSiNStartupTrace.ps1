@@ -12,7 +12,8 @@ param(
   [string]$GameArguments = '',
   [switch]$DisposableTestCopyConfirmed,
   [switch]$GruntBridgeProbe,
-  [switch]$GruntNativeHostProbe
+  [switch]$GruntNativeHostProbe,
+  [switch]$InitWitness
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -143,14 +144,18 @@ $launchedAfter = [DateTime]::UtcNow.AddSeconds(-2)
 $previous = [Environment]::GetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', 'Process')
 $previousGrunt = [Environment]::GetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', 'Process')
 $previousNativeHost = [Environment]::GetEnvironmentVariable('SIN_PC_GRUNT_NATIVE_HOST_PROBE', 'Process')
+$previousInitWitness = [Environment]::GetEnvironmentVariable('SIN_PC_INIT_WITNESS', 'Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
 if ($GruntNativeHostProbe) { $nativeHostSetting = '1' }
+$initWitnessSetting = '0'
+if ($InitWitness) { $initWitnessSetting = '1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_NATIVE_HOST_PROBE', $nativeHostSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_INIT_WITNESS', $initWitnessSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -168,6 +173,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', $previous, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $previousGrunt, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_NATIVE_HOST_PROBE', $previousNativeHost, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_INIT_WITNESS', $previousInitWitness, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -226,6 +232,47 @@ if ($GruntNativeHostProbe) {
     Write-Output "OWNER_GRUNT_NATIVE_HOST: ABI_V1_LOADED_IN_LAUNCHED_PROCESS"
   } else {
     Write-Warning "OWNER_GRUNT_NATIVE_HOST: NOT_PROVEN for exact launched PID. Inspect genuine process logs; no native NPC attachment is implied."
+  }
+}
+# Phase1828: original full-SHA-gated native Init slot-zero witness.
+# This evidence is stronger than factory-only logs but deliberately
+# distinct from successful map load or a reconstructed-game Init.
+# Opt-in only. Source engine must invoke ORIGINAL game DLL methods
+# inside the SAME concrete PID to claim BOTH original Init booleans.
+if ($InitWitness) {
+  $bothFound = $false
+  foreach ($log in $logs) {
+    $filename = $log.Name
+    if ($filename -notmatch '^sin-pc-proxy-([0-9]+)\.log
+) {
+      continue
+    }
+    $witnessPid = $Matches[1]
+    $logLines = @(Get-Content -LiteralPath $log.FullName -ErrorAction Stop)
+    $clientArmed = @($logLines | Where-Object {
+      $_.Contains('role=client phase=init-witness-armed') }).Count -gt 0
+    $serverArmed = @($logLines | Where-Object {
+      $_.Contains('role=server phase=init-witness-armed') }).Count -gt 0
+    $clientTrue = @($logLines | Where-Object {
+      $_.Contains('role=client phase=client-init-return-true') }).Count -gt 0
+    $serverTrue = @($logLines | Where-Object {
+      $_.Contains('role=server phase=server-init-return-true') }).Count -gt 0
+    $clientFalse = @($logLines | Where-Object {
+      $_.Contains('role=client phase=client-init-return-false') }).Count -gt 0
+    $serverFalse = @($logLines | Where-Object {
+      $_.Contains('role=server phase=server-init-return-false') }).Count -gt 0
+    if ($clientArmed -or $serverArmed -or $clientTrue -or $serverTrue -or
+        $clientFalse -or $serverFalse) {
+      Write-Output ("ORIGINAL_INIT_WITNESS: pid={0} client_armed={1} server_armed={2} client_true={3} server_true={4} client_false={5} server_false={6}" -f
+        $witnessPid,$clientArmed,$serverArmed,$clientTrue,$serverTrue,$clientFalse,$serverFalse)
+    }
+    if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
+      Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
+      $bothFound = $true
+    }
+  }
+  if (-not $bothFound) {
+    Write-Warning "ORIGINAL_INIT_BOTH_UNPROVEN: no SAME-PID evidence that both SHA-pinned original game DLL Init calls returned true. Check all launcher/proxy logs. Neither game boot nor the reconstructed replacement is established."
   }
 }
 Write-Output "The logs stay on this PC. No original DLLs or pseudocode were uploaded."
