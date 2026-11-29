@@ -109,7 +109,7 @@ static void TestComplete(const gamma::Inputs parameters) {
 }
 int main() {
     assert(!gamma::CanPublishRetailModules());
-    static_assert(gamma::kOriginalPowCallsiteCount==6u);
+    static_assert(gamma::kOriginalPowCallsiteCount==7u);
     static_assert(layout::kGammaTableCount==8u &&
                   layout::kMathTableCount==10u);
     TestComplete({2.2f,2.2f,0.0f,2});
