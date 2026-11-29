@@ -34,7 +34,7 @@ jobs:
           $path = "build-phase1822/bin/Release/sin_pc_original_factory_abi_probe_phase657.exe"
           if (!(Test-Path $path)) { throw "Missing owner-only original-free probe EXE" }
           $env:SIN_OWNER_PROBE_EXE = $path
-          @'
+          $probeAudit = @'
           import os, pathlib,struct
           b=pathlib.Path(os.environ['SIN_OWNER_PROBE_EXE']).read_bytes()
           assert b[:2]==b'MZ'
@@ -44,7 +44,8 @@ jobs:
           magic,=struct.unpack_from('<H',b,pe+24)
           assert (machine,magic)==(0x014c,0x010b)
           print("PASS Phase1822 native Windows i386 read-only owner probe compiled; no original DLL loaded")
-          '@ | python -
+          '@
+          $probeAudit | python -
       - name: Upload ONLY SHA-gated owner EXE, never retail game binaries
         uses: actions/upload-artifact@v4
         with:
