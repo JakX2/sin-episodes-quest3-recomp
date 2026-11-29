@@ -1,0 +1,54 @@
+name: SiN Phase1825 original 23B six AutoGameSystem array appends
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-server-array-append-phase1825.yml'
+      - 'include/sin_compat/original_server_array_append_phase1825.hpp'
+      - 'tests/test_original_server_array_append_phase1825.cpp'
+      - 'research/tools/audit_sin_original_server_array_append_phase1825.py'
+      - 'research/tests/phase1825/**'
+      - 'research/phases/2026-11-29-original-server-array-append-phase1825.md'
+      - 'include/sin_compat/original_server_init_composition_phase1824.hpp'
+      - 'tests/test_original_server_init_composition_phase1824.cpp'
+  workflow_dispatch:
+
+jobs:
+  linux-original-free-array-append:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate full original 23B wrapper six callsites 24B cleanup without original DLL
+        run: python3 research/tools/audit_sin_original_server_array_append_phase1825.py --self-test
+      - name: Inherited full original 875B server Init original-free source audit
+        run: python3 research/tools/audit_sin_original_server_init_composition_phase1824.py --self-test
+      - name: Inherited original Phase660 AutoGameSystem regression fake-source audit
+        run: python3 research/tools/audit_original_server_autogamesystem_phase660.py --self-test
+      - name: GCC execute 257 six-object insertions through real Phase660 and AutoGameSystem Init
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_server_array_append_phase1825.cpp src/original_server_autogamesystem_phase660.cpp -o /tmp/sin-phase1825-gcc
+          /tmp/sin-phase1825-gcc
+      - name: Clang ASan UBSan inspect original 6×23B source array appends and fail-stops
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_server_array_append_phase1825.cpp src/original_server_autogamesystem_phase660.cpp -o /tmp/sin-phase1825-san
+          /tmp/sin-phase1825-san
+      - name: Isolated Ninja/CMake CTest original 23B wrapper plus Phase660 shared implementation
+        run: |
+          cmake -S research/tests/phase1825 -B /tmp/sin-phase1825 -G Ninja
+          cmake --build /tmp/sin-phase1825 --parallel
+          ctest --test-dir /tmp/sin-phase1825 --output-on-failure
+  windows-native-win32-shared-array-insert:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure source original 23B six-call array helper and actual Phase660 AutoGameSystem
+        run: cmake -S research/tests/phase1825 -B build-phase1825 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native MSVC x86 six-array append and seven vtable callback system initialization
+        run: cmake --build build-phase1825 --config Release --parallel
+      - name: Test 257 source six-object registration batches, retained argument flow and host failure guards
+        run: ctest --test-dir build-phase1825 -C Release --output-on-failure
+      - name: Configure inherited Phase1824 native x86 startup composition with Phase1825 six calls
+        run: cmake -S research/tests/phase1824 -B build-phase1824-integrated -G "Visual Studio 17 2022" -A Win32
+      - name: Build full source-order startup composition linking original Phase658 and Phase660
+        run: cmake --build build-phase1824-integrated --config Release --parallel
+      - name: Execute combined six source append callbacks plus seven Phase660 system initializers
+        run: ctest --test-dir build-phase1824-integrated -C Release --output-on-failure
