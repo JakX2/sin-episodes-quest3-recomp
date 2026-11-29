@@ -3720,6 +3720,21 @@ add_test(NAME independent_original_server_client_class_id_join_phase1782_native
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_source_class_ids_phase1782.csv")
 
+# Phase1783: validate ALL original 164 server SendTable names/counts
+# against genuine 191 ClientClass + RecvTable source metadata. Phase1782
+# mirrored-client stand-ins are replaced with actual server name data.
+add_executable(sin_original_server_client_send_recv_pairs_phase1783_test
+  ../../tests/test_original_server_client_send_recv_pairs_phase1783.cpp)
+target_compile_features(sin_original_server_client_send_recv_pairs_phase1783_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_server_client_send_recv_pairs_phase1783_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_original_server_client_send_recv_pairs_phase1783_native
+  COMMAND sin_original_server_client_send_recv_pairs_phase1783_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_source_class_ids_phase1782.csv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_sendtable_names_phase1783.csv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
