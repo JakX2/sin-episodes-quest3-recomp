@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <fstream>
 #include <string>
 #include <utility>
@@ -91,6 +92,20 @@ int main(int argc,char** argv) {
     assert(image.arena.ReadString(image.arena.Read32(
                image.dynamicTableTokens[13u]+12u))=="m_iAmmo");
 
+    // The original incomplete 224-table Phase1700 walker also MUST
+    // validate all fourteen native +12 names. It cannot silently
+    // depend on the opt-in Phase1793 completed graph to notice drift.
+    for(std::size_t i=0u;i<schema::kGeneratedGenericSubtables;++i) {
+        auto wrong=image;
+        const auto owned=wrong.dynamicTableTokens[i];
+        const auto other=wrong.dynamicTableTokens[
+            (i+1u)%schema::kGeneratedGenericSubtables];
+        wrong.arena.Write32(owned+12u,wrong.arena.Read32(other+12u));
+        bool rejected=false;
+        try {(void)wrong.WalkFromClientClassRoots();}
+        catch(const std::exception&) {rejected=true;}
+        assert(rejected);
+    }
     // Phase1790 specializes two OTHER dynamic RecvTables, and the
     // names are formatted _LPT_ and _ST_ rather than generic ones.
     graph::Tokens special{};
@@ -152,5 +167,5 @@ int main(int argc,char** argv) {
     assert(report.registrationOrder==baseline &&
            !graph::CanPublishRetailNetworking() &&
            !image.CanExposeToRetailEngine());
-    std::puts("PASS Phase1794: original 351B generic builder table +0x0C names match all 14 original outer properties, 691 array descriptors, 211+14+2=227 table names with strict 1110-name walk, 29 corruptions refused; retail OFF");
+    std::puts("PASS Phase1794: original 351B generic builder table +0x0C names match all 14 original outer properties, 691 array descriptors, 211+14+2=227 table names with strict 1110-name walk, 43 corruptions refused; retail OFF");
 }
