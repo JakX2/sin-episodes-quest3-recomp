@@ -3,6 +3,7 @@
 #include "sin_compat/original_client_overlay_original_helper_phase1786.hpp"
 #include "sin_compat/original_client_overlay_prepare_array_phase1787.hpp"
 #include "sin_compat/original_client_overlay_length_transition_phase1788.hpp"
+#include "sin_compat/original_client_overlay_shared_allocator_phase1789.hpp"
 #include "sin_compat/original_client_native32_recvtable_image.hpp"
 #include "sin_compat/original_client_native32_recvtable_manifest.hpp"
 #include "sin_compat/original_engine_class_collector_phase1773.hpp"
@@ -228,6 +229,25 @@ int main(int argc,char** argv) {
            sourceChange.orderedCalls[4u].kind==
                transition::StepKind::RemoveCompanionItems &&
            !sourceChange.CanExecuteRetailCallbacks());
+
+    // Phase1789: original 621B builder makes five direct allocations,
+    // but every one of its 16 generated outer descriptors stores the
+    // SAME native +0x14 28-byte context pointer. These are synthetic
+    // tokens only; neither original free nor in-engine allocation is
+    // implemented by this host graph.
+    namespace own=sin_compat::original_client_overlay_shared_allocator_phase1789;
+    constexpr std::array<std::uint32_t,own::kDirectAllocCount> privateHostTokens{{
+        0x10011000u,0x10012000u,0x10013000u,0x10014000u,0x10015000u
+    }};
+    own::HostOwnershipGraph ownerGraph{};
+    assert(own::TryBuildHostGraph(privateHostTokens,ownerGraph) &&
+           ownerGraph.graphValid);
+    assert(ownerGraph.helperAliasTokens.size()==special.properties.size() &&
+           !ownerGraph.HasOriginalDestructionProof());
+    for(const auto ref:ownerGraph.helperAliasTokens)
+        assert(ref==privateHostTokens[own::kSourceHelperAllocationIndex]);
+    assert(!ownerGraph.CanInstallEnginePointers() &&
+           !ownerGraph.CanFreeRetailAllocations());
 
     // Source-proven numeric names are original 000..014. First element
     // uses source callback +0x24 -> 0x24127180; remaining 14 have
