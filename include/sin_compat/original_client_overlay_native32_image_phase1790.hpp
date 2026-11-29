@@ -22,6 +22,9 @@
 #include "sin_compat/original_client_static_table_names_phase1791.hpp"
 #include "sin_compat/original_client_nested_array_table.hpp"
 #include "sin_compat/original_client_aux_dynamic_receivers.hpp"
+#include "sin_compat/original_client_native_member_offsets.hpp"
+#include "sin_compat/original_client_native_type4_array_fields.hpp"
+#include "sin_compat/original_client_source_string_sizes.hpp"
 
 namespace sin_compat::original_client_overlay_native32_image_phase1790 {
 namespace source=sin_compat::original_client_native32_recvtable_manifest;
@@ -29,6 +32,9 @@ namespace sourceNames=sin_compat::original_client_static_table_names_phase1791;
 namespace classArrays=sin_compat::original_client_nested_array_table;
 namespace auxArrays=sin_compat::original_client_aux_dynamic_receivers;
 namespace links=sin_compat::original_client_static_recvtable_links;
+namespace offsets=sin_compat::original_client_native_member_offsets;
+namespace arrays4=sin_compat::original_client_native_type4_array_fields;
+namespace strings=sin_compat::original_client_source_string_sizes;
 inline constexpr std::size_t kLayers=15u;
 inline constexpr std::size_t kOuterProps=16u;
 inline constexpr std::size_t kAuxAliases=kOuterProps+1u;
@@ -277,6 +283,37 @@ bool TryValidateAllSourceTables(
                 if(!CheckedProp(props,j,p))return false;
                 const auto type=source::kTypes[source::kTypePrefixes[i]+j];
                 if(arena.Read32(p+kNativePropType)!=type)return false;
+                // Phase1702's 1,082 directly authenticated native +44
+                // member offsets remain authoritative even when the
+                // enclosing table is reachable through the new overlay.
+                const auto directOffset=offsets::kSourceNativeMemberOffsets[
+                    source::kTypePrefixes[i]+j];
+                if(directOffset!=offsets::kNotDirectlyRecovered &&
+                   arena.Read32(p+kNativePropMember)!=directOffset)
+                    return false;
+                // Phase1708: all twelve native type-3 buffer capacities
+                // are original 2006 PE32 constructor arguments.
+                if(type==3u &&
+                   arena.Read32(p+12u)!=strings::SourceCapacity(i,j))
+                    return false;
+                // Phase1703: all 13 native TYPE4 array descriptors have
+                // their own source count/stride/name, not child tables.
+                if(type==4u) {
+                    unsigned type4Routes=0u;
+                    for(const auto& array:arrays4::kSourceArrays) {
+                        if(array.tableOrdinal!=i || array.propertySlot!=j)
+                            continue;
+                        ++type4Routes;
+                        if(arena.Read32(p+kNativePropMember)!=0u ||
+                           arena.Read32(p+48u)!=array.elementStride ||
+                           arena.Read32(p+52u)!=array.elementCount ||
+                           arena.Read32(p+28u)!=0u ||
+                           arena.ReadString(arena.Read32(p+kNativePropName))!=
+                               array.originalPropertyName)
+                            return false;
+                    }
+                    if(type4Routes!=1u)return false;
+                }
                 if(type!=kType5)continue;
                 ++type5;
                 std::uint32_t target=0u;
