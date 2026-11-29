@@ -1,0 +1,48 @@
+name: SiN Phase1799 original DDDecisionMade 208-bit payload codec and source audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sin-original-dddecisionmade-wire-phase1799.yml'
+      - 'include/sin_compat/original_dddecisionmade_wire_bits_phase1799.hpp'
+      - 'tests/test_original_dddecisionmade_wire_bits_phase1799.cpp'
+      - 'tests/test_original_dddecisionmade_wire_bridge_phase1799.cpp'
+      - 'research/tools/audit_sin_original_dddecisionmade_wire_bits_phase1799.py'
+      - 'research/tests/phase1799/CMakeLists.txt'
+      - 'research/phases/2026-11-29-original-dddecisionmade-wire-payload-phase1799.md'
+  workflow_dispatch:
+
+jobs:
+  linux-source-and-payload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Original-free source evidence and fake-DLL rejection
+        run: python3 research/tools/audit_sin_original_dddecisionmade_wire_bits_phase1799.py --self-test
+      - name: GCC canonical raw bytes and 10000 mixed source payload round trips
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_wire_bits_phase1799.cpp -o /tmp/sin-phase1799-gcc
+          /tmp/sin-phase1799-gcc
+      - name: Clang ASan UBSan 32 unaligned positions, signed16, NaN and overflow gates
+        run: |
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/test_original_dddecisionmade_wire_bits_phase1799.cpp -o /tmp/sin-phase1799-san
+          /tmp/sin-phase1799-san
+      - name: Clang original quick and full-history sender-to-client typed wire bridge
+        run: |
+          clang++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Iinclude tests/test_original_dddecisionmade_wire_bridge_phase1799.cpp -o /tmp/sin-phase1799-bridge
+          /tmp/sin-phase1799-bridge
+      - name: Isolated Ninja/CMake CTest both source-only targets
+        run: |
+          cmake -S research/tests/phase1799 -B /tmp/sin-phase1799-cmake -G Ninja
+          cmake --build /tmp/sin-phase1799-cmake --parallel
+          ctest --test-dir /tmp/sin-phase1799-cmake --output-on-failure
+
+  windows-native-win32:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated native x86 build without central CMake triggers
+        run: cmake -S research/tests/phase1799 -B build-phase1799 -G "Visual Studio 17 2022" -A Win32
+      - name: Build native Win32 bit payload and sender/receiver integration
+        run: cmake --build build-phase1799 --config Release --parallel
+      - name: Run exact original 208-bit payload and host bridge under MSVC Win32
+        run: ctest --test-dir build-phase1799 -C Release --output-on-failure
