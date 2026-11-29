@@ -1,5 +1,6 @@
 #include "sin_compat/original_client_class_catalog.hpp"
 #include "sin_compat/original_client_overlay_aux_context_phase1785.hpp"
+#include "sin_compat/original_client_overlay_original_helper_phase1786.hpp"
 #include "sin_compat/original_client_native32_recvtable_image.hpp"
 #include "sin_compat/original_client_native32_recvtable_manifest.hpp"
 #include "sin_compat/original_engine_class_collector_phase1773.hpp"
@@ -157,6 +158,38 @@ int main(int argc,char** argv) {
                (i==0u?proxy::CallbackSlot::HelperPlus0:
                        proxy::CallbackSlot::HelperPlus4));
         assert(!sourceProxyPlans[i].CanInvokeRetailCallback());
+    }
+
+    // Phase1786: compare the 2006 PE32 helper's exact WRITE MAP with
+    // Phase1785's deliberately zero-callback host owner. The original
+    // type-5 ctor writes +0 but leaves +4 UNWRITTEN; no later source
+    // var-proxy callback is presumed safe to invoke.
+    namespace source=sin_compat::original_client_overlay_original_helper_phase1786;
+    const auto originalHelper=source::OriginalType5HelperWrites();
+    assert(originalHelper.IsType5SourceConstruction() &&
+           !originalHelper.words[1u].written);
+    source::ThreeWords originalLength{};
+    assert(source::TryPlanLengthChanged(originalHelper,0xF111u,15u,originalLength));
+    assert(originalLength.targetSourceVA==source::kSourceLengthChangedHandlerVA &&
+           !originalLength.CanInvokeRetail());
+    source::ArrayPreparePlan originalPrep{};
+    assert(source::TryPlanArrayPrepare(originalHelper,0xC222u,originalPrep));
+    assert(originalPrep.call.targetSourceVA==source::kSourceArrayPrepareHandlerVA &&
+           originalPrep.call.third==15u && !originalPrep.call.CanInvokeRetail());
+    for(std::uint32_t i=0u;i<kSourceLayerCount;++i) {
+        source::LayerProxyPlan originalLayer{};
+        assert(source::TryPlanLayer(
+            originalHelper,i,hostParent,
+            hostBase+aux::kSourceLayerCount*aux::kSourceLayerStride,
+            0xAAA1u,0xBBB2u,0xCCC4u,originalLayer));
+        assert(originalLayer.computedOffset==
+               sourceProxyPlans[i].destinationOffset);
+        assert(originalLayer.callWordCount==(i==0u?4u:3u));
+        assert(originalLayer.wrapperSourceVA==
+               (i==0u?source::kSourceFirstTableProxyDispatcherVA:
+                       source::kSourceLaterVarProxyDispatcherVA));
+        assert(originalLayer.callbackFieldWritten==(i==0u));
+        assert(!originalLayer.CanInvokeRetail());
     }
 
     // Source-proven numeric names are original 000..014. First element
