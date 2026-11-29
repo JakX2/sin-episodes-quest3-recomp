@@ -171,6 +171,30 @@ int main(int argc,char** argv) {
         assert(!join::TryAudit(wrongOwner,server));
     }
 
+    {
+        auto wrongOwner=owner;
+        // A valid but WRONG native ClassName pointer must not be hidden
+        // by a matching 16B server record's own network-name pointer.
+        const auto world=wrongOwner.classNodes[
+            owner.serverToClientOrdinal[156u]];
+        wrongOwner.arena.Write32(world+8u,
+                                wrongOwner.arena.Read32(owner.classNodes[0u]+8u));
+        assert(!join::TryAudit(wrongOwner,server));
+    }
+    {
+        auto wrongOwner=owner;
+        // Source ClassInfo +12 field has no proven meaning. It is an
+        // inert zero in this host record and must stay so.
+        wrongOwner.arena.Write32(wrongOwner.serverClassInfos+12u,1u);
+        assert(!join::TryAudit(wrongOwner,server));
+    }
+    {
+        auto wrongImage=image;
+        wrongImage.classHeadToken=0u;
+        assert(!join::TryBuild(wrongImage,catalog,server,sentinel));
+        assert(sentinel.classHead==0xABC12340u);
+    }
+
     // Combine source 164 network IDs with real 191-node 24B linked
     // class image and the Phase1790 227-table native32 receive graph.
     overlay::Tokens special{};
