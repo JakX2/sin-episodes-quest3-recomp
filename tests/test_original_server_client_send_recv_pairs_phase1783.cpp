@@ -80,6 +80,40 @@ static std::vector<ServerClass> ReadOriginalTables(
     assert(out.size()==164u);
     return out;
 }
+struct ExtraField final {
+    std::string className;
+    std::size_t extraSlot=0u;
+    std::string sourcePropertyName;
+    std::size_t serverCount=0u;
+    std::size_t clientCount=0u;
+};
+static std::vector<ExtraField> ReadExtraFields(const char* manifest) {
+    std::ifstream input(manifest);
+    assert(input.good());
+    std::string row;
+    assert(std::getline(input,row) &&
+           row=="network_class,client_extra_slot,original_client_only_recvprop,"
+                "server_declared_count,client_declared_count");
+    std::vector<ExtraField> fields;
+    while(std::getline(input,row)) {
+        if(row.empty())continue;
+        std::vector<std::string> tokens;
+        std::size_t start=0u;
+        while(true) {
+            const auto at=row.find(',',start);
+            tokens.push_back(row.substr(start,
+                    at==std::string::npos?std::string::npos:at-start));
+            if(at==std::string::npos)break;
+            start=at+1u;
+        }
+        assert(tokens.size()==5u);
+        fields.push_back({tokens[0],Decimal(tokens[1]),tokens[2],
+                          Decimal(tokens[3]),Decimal(tokens[4])});
+        assert(fields.back().extraSlot<fields.back().clientCount);
+    }
+    assert(fields.size()==7u);
+    return fields;
+}
 static std::int32_t ClassID(
         const std::vector<ids::HostClientClass>& clients,
         const std::string& networkName) {
@@ -91,8 +125,9 @@ static std::int32_t ClassID(
 }
 
 int main(int argc,char** argv) {
-    assert(argc==4);
+    assert(argc==5);
     const auto sourceServerIDs=ReadIDs(argv[2]);
+    const auto extraSourceFields=ReadExtraFields(argv[4]);
     const auto originalServer=ReadOriginalTables(argv[3],sourceServerIDs);
     std::ifstream clientInput(argv[1]);
     assert(clientInput.good());
@@ -145,6 +180,32 @@ int main(int argc,char** argv) {
         "CEnvWind","CFuncOccluder","CPhysBox","CPlasma",
         "CShadowControl","CTEImpact","CWaterLODControl"
     }));
+    const std::vector<std::string> expectedExtras={
+        "baseclass","baseclass","m_mass","m_flStartScale",
+        "baseclass","m_ucFlags","baseclass"};
+    const std::vector<std::size_t> expectedSlots={0u,0u,1u,1u,0u,4u,0u};
+    for(std::size_t k=0u;k<extraSourceFields.size();++k) {
+        const auto& extra=extraSourceFields[k];
+        assert(extra.className==asymmetricNames[k] &&
+               extra.sourcePropertyName==expectedExtras[k] &&
+               extra.extraSlot==expectedSlots[k]);
+        const auto match=sourceServerIDs.size();
+        bool found=false;
+        for(const auto& record:originalServer)
+            if(record.name==extra.className) {
+                assert(record.sendPropertyCount==extra.serverCount);
+                found=true;break;
+            }
+        assert(found);
+        found=false;
+        for(std::size_t c=0u;c<clients.size();++c)
+            if(clients[c].networkName==extra.className) {
+                assert(clientCounts[c]==extra.clientCount);
+                found=true;break;
+            }
+        assert(found);
+        (void)match;
+    }
 
     auto mapped=clients;
     const auto status=ids::TryAssign(mapped,server);
