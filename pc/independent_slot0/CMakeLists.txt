@@ -3847,6 +3847,20 @@ add_test(NAME independent_client_classinfo_native32_phase1792_native
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_source_class_ids_phase1782.csv"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_server_sendtable_names_phase1783.csv")
 
+# Phase1793: strict source identity verification on the *actual* 227
+# host-native32 RecvTable graph, 191 roots, all 211 static type/link/name
+# metadata and fourteen generated dynamic array shapes. Retail OFF.
+add_executable(sin_original_client_native32_source_integrity_phase1793_test
+  ../../tests/test_original_client_native32_source_integrity_phase1793.cpp)
+target_compile_features(sin_original_client_native32_source_integrity_phase1793_test
+  PRIVATE cxx_std_17)
+target_include_directories(sin_original_client_native32_source_integrity_phase1793_test
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../include)
+add_test(NAME independent_client_native32_source_integrity_phase1793_native
+  COMMAND sin_original_client_native32_source_integrity_phase1793_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_class_catalog_phase1696.tsv"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../research/manifests/original_client_static_recvprops_phase1704.csv")
+
 # Execute original-source CDECL adapters against host-owned memory only.
 add_executable(sin_original_client_nested_leaf_proxies_phase1760_test
   test_original_client_nested_leaf_proxies_phase1760.cpp)
