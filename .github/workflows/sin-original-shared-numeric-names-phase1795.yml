@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify the exact Git blob bytes of all 1110 original RecvProp names
+        run: |
+          echo "ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045  research/manifests/original_client_static_recvprops_phase1704.csv" | sha256sum --check
       - name: Confirm 256 original shared static strings and 706 source aliases without game binary
         run: python3 research/tools/audit_sin_original_shared_numeric_names_phase1795.py --self-test
       - name: GCC original 256-name borrowed pointer table and 706 aliases
