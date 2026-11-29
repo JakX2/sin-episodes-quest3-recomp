@@ -267,13 +267,35 @@ bool TryValidateAllSourceTables(
         // order of a 211-table exhaustive inventory traversal.
         for(std::size_t i=0u;i<roots.size();++i)
             if(roots[i]!=staticTables[i])return false;
+        // Source allocates every nonempty RecvProp array separately.
+        // Merely comparing type/name/stride allows two 33-element
+        // generated arrays with identical layouts to ALIAS the same
+        // writable backing properties. Reject overlapping owned
+        // descriptor spans before the engine registration model runs.
+        std::vector<std::pair<std::uint64_t,std::uint64_t>> propSpans;
+        const auto trackProps=[&](std::uint32_t begin,
+                                  std::uint32_t count)->bool {
+            if(count==0u)return begin==0u; // host-owned zero-slot policy
+            if(begin==0u)return false;
+            const auto first=static_cast<std::uint64_t>(begin);
+            const auto last=first+
+                static_cast<std::uint64_t>(count)*kRecvPropBytes;
+            if(last>static_cast<std::uint64_t>(
+                        std::numeric_limits<std::uint32_t>::max())+1u)
+                return false;
+            for(const auto& previous:propSpans)
+                if(first<previous.second && previous.first<last)
+                    return false;
+            propSpans.push_back({first,last});
+            return true;
+        };
         std::size_t staticProps=0u,type5=0u;
         for(std::size_t i=0u;i<staticTables.size();++i) {
             const auto table=staticTables[i];
             const auto count=source::kCounts[i];
             const auto props=arena.Read32(table+kNativeTableProps);
             if(arena.Read32(table+kNativeTableCount)!=count ||
-               (count!=0u && props==0u) ||
+               !trackProps(props,count) ||
                arena.ReadString(arena.Read32(table+kNativeTableName))!=
                    sourceNames::kOriginalTables[i].name)
                 return false;
@@ -358,7 +380,7 @@ bool TryValidateAllSourceTables(
             const auto table=genericTables[k];
             const auto props=arena.Read32(table+kNativeTableProps);
             if(arena.Read32(table+kNativeTableCount)!=count ||
-               (count!=0u && props==0u))return false;
+               !trackProps(props,count))return false;
             generatedProps+=count;
             for(std::uint32_t j=0u;j<count;++j) {
                 std::uint32_t p=0u;
@@ -369,7 +391,10 @@ bool TryValidateAllSourceTables(
                     return false;
             }
         }
-        return generatedProps==source::kGeneratedGenericSubtableProps;
+        if(!trackProps(special.generatedProps,kOuterProps) ||
+           !trackProps(special.lengthProp,1u))return false;
+        return generatedProps==source::kGeneratedGenericSubtableProps &&
+               propSpans.size()==227u-2u; // zero-slot static tables excluded?
     } catch(const std::exception&) {
         return false;
     }
