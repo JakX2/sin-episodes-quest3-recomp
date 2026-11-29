@@ -13,6 +13,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace classes=sin_compat::original_client_class_catalog;
@@ -65,6 +66,15 @@ int main(int argc,char** argv) {
         ++n;
     }
     assert(n==211u && declared==1110u && names::SourceIdentityValid());
+    static_assert(names::NameOrderFingerprint()==0x1c3e4831cbe19d5dull);
+    std::unordered_set<std::string> uniqueOriginalNames;
+    std::unordered_set<std::uint32_t> uniqueOriginalTables;
+    for(const auto& record:names::kOriginalTables) {
+        assert(uniqueOriginalNames.insert(std::string(record.name)).second);
+        assert(uniqueOriginalTables.insert(record.originalTableVA).second);
+    }
+    assert(uniqueOriginalNames.size()==211u &&
+           uniqueOriginalTables.size()==211u);
 
     std::ifstream classFile(argv[1]);
     assert(classFile.good());
