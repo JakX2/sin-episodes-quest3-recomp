@@ -29,6 +29,7 @@ struct Fixture {
     mo::IResolvedFireHost* hit_host=nullptr;
     mo::HitReport hit_report{};
     mo::IResolvedDamageHost* damage_host=nullptr;
+    const a::CombatDamageApi* combat_api=nullptr;
     mo::FinalDamageReport damage_report{};
     unsigned queries=0,effects=0,fires=0,empty=0,clock=0;
     bool direct=true,fail_fire=false,fail_feedback=false,reenter=false,unregister=false;
@@ -90,13 +91,13 @@ struct Fixture {
         assert(record->ammo_type==f.state.ammo_type&&record->tracer_frequency==1);
         ++f.fires;
         if(f.damage_host){
-            if(!mo::dispatch_resolved_damage(*f.damage_host,owner,*record,f.damage_report))return 0;
+            if(!mo::dispatch_resolved_damage(*f.damage_host,f.combat_api,owner,*record,f.damage_report))return 0;
         }else if(f.hit_host&&!mo::dispatch_resolved_hits(*f.hit_host,owner,*record,f.hit_report))return 0;
         return !f.fail_fire;
     }
 };
-static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::MagnumSecondaryApi* attack,const a::CombatAmmoApi* ammo){
-    assert(campaign&&map&&attack&&ammo&&campaign->begin_campaign(2));
+static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::MagnumSecondaryApi* attack,const a::CombatAmmoApi* ammo,const a::CombatDamageApi* combat_api){
+    assert(campaign&&map&&attack&&ammo&&combat_api&&campaign->begin_campaign(2));
     const auto epoch=map->begin_level("magnum_owned");assert(epoch);
     unsigned next=1;
     const auto weapon=[&](){a::MapEntityRef r{epoch,next++,1};assert(map->create(r,"weapon_magnum")==a::MapApplied&&map->spawn(r)==a::MapApplied);return r;};
@@ -228,48 +229,63 @@ static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::Mag
     // The test host explicitly supplies the post-rule damage argument;
     // the bridge never derives final damage from a hit or ammunition type.
     using DamageHost=sin_magnum_damage_test::Host;
-    using DamageStatus=bc::DamageStatus;
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;
+    using DamageStatus=mo::FinalHealthCode;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;
         mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);
         assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.state.clip==2&&h.health==88&&h.writes==1&&
             f.damage_report.completed&&f.damage_report.hits.dispatched==1&&f.damage_report.applied==1&&f.damage_report.health_writes==1);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.early=true;h.amount=100.9f;
-        assert(f.run()&&h.health==0&&h.life==1&&h.deaths==1&&f.damage_report.death_dispatches==1&&f.damage_report.hits.dispatched==1);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.twice=true;
-        assert(f.run()&&h.health==76&&f.damage_report.applied==2&&f.damage_report.last_delivery==2);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.twice=h.duplicate=true;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.early=true;h.amount=100.9f;
+        assert(f.run()&&h.health==0&&h.life==0&&h.writes==1&&f.damage_report.health_writes==1&&f.damage_report.hits.dispatched==1);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.twice=true;
+        assert(f.run()&&h.health==75&&f.damage_report.applied==2&&f.damage_report.last_delivery==2);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.twice=h.duplicate=true;
         assert(!f.run()&&h.health==88&&h.writes==1&&f.damage_report.failed&&f.inventory.failed);
         assert(!f.run()&&h.writes==1);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.hit.miss=true;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.hit.miss=true;
         assert(f.run()&&h.health==100&&!h.writes&&!f.damage_report.events&&f.damage_report.completed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.hit.passes=false;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.hit.passes=false;
         assert(f.run()&&f.damage_report.hits.rejected==1&&!f.damage_report.events&&!h.writes);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.life=1;
-        assert(f.run()&&f.damage_report.last.status==DamageStatus::AlreadyDead&&f.damage_report.skipped==1&&!h.writes);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.remove_on_read=true;
-        assert(f.run()&&f.damage_report.last.status==DamageStatus::StaleVictim&&f.damage_report.skipped==1&&!h.writes&&!h.deaths);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.remove_on_write=true;h.amount=100.f;
-        assert(!f.run()&&h.health==0&&f.damage_report.last.status==DamageStatus::StaleVictimAfterWrite&&
-            f.damage_report.health_writes==1&&!h.deaths&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.fail_write=true;
-        assert(!f.run()&&h.health==100&&!h.writes&&f.damage_report.last.status==DamageStatus::WriteFailed&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.amount=100.f;h.fail_death=true;
-        assert(!f.run()&&h.health==0&&h.deaths==1&&f.damage_report.last.status==DamageStatus::KilledDispatchFailed&&
-            f.damage_report.health_writes==1&&!f.damage_report.death_dispatches&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.wrong_epoch=true;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.life=1;
+        assert(f.run()&&f.damage_report.last.code==DamageStatus::AlreadyDead&&f.damage_report.skipped==1&&!h.writes);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.remove_on_read=true;
+        assert(f.run()&&f.damage_report.last.code==DamageStatus::StaleBeforeWrite&&f.damage_report.skipped==1&&!h.writes&&!h.fraction_writes);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.remove_on_write=true;h.amount=100.f;
+        assert(!f.run()&&h.health==0&&f.damage_report.last.code==DamageStatus::StaleAfterWrite&&
+            f.damage_report.health_writes==1&&h.life==0&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.fail_write=true;
+        assert(!f.run()&&h.health==100&&!h.writes&&h.fraction_writes==1&&f.damage_report.last.fraction_written&&f.damage_report.last.code==DamageStatus::HealthWriteFailed&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.fail_fraction=true;
+        assert(!f.run()&&h.health==100&&!h.writes&&!h.fraction_writes&&f.damage_report.last.code==DamageStatus::FractionWriteFailed&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.wrong_epoch=true;
         assert(!f.run()&&f.damage_report.failed&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.amount=std::numeric_limits<float>::quiet_NaN();
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.amount=std::numeric_limits<float>::quiet_NaN();
         assert(!f.run()&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.kind=bc::DamageClass::Unknown;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.kind=bc::DamageClass::Unknown;
         assert(!f.run()&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.fail_after=true;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.fail_after=true;
         assert(!f.run()&&f.damage_report.applied==1&&f.damage_report.failed&&h.health==88&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.reenter=true;
-        assert(!f.run()&&h.nested_refused&&h.writes==1&&f.damage_report.failed&&f.inventory.failed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.reenter=true;
+        assert(!f.run()&&h.nested_refused&&h.writes==1&&f.damage_report.last.code==DamageStatus::InterruptedAfterWrite&&f.damage_report.failed&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;f.state.uses_clip=false;f.inventory.reserve[9]=0;
         assert(f.run()&&!f.damage_report.events&&h.health==100&&f.damage_report.completed);}
-    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;h.force_zero=true;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;f.state.uses_clip=false;f.inventory.reserve[9]=0;h.force_zero=true;
         assert(!f.run()&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
+    // Four quarter hits must carry into one integer HP change; this is
+    // the newer recovered common-health behavior, not Phase125 truncation.
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.amount=0.25f;f.state.clip=4;
+        for(int i=1;i<=4;++i){assert(f.run());assert(h.health==(i==4?99:100));
+            assert(h.fraction==(i==4?0.f:i*0.25f)&&h.fraction_writes==static_cast<unsigned>(i));}
+        assert(h.writes==1&&f.state.clip==0&&f.damage_report.last.numeric_code==a::CommonDamageReduced);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.amount=0.5f;h.twice=true;
+        assert(f.run()&&h.health==99&&h.fraction==0.f&&h.writes==1&&h.fraction_writes==2&&f.damage_report.applied==2);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.mode=1;h.fraction=0.5f;
+        assert(f.run()&&h.health==100&&h.fraction==0.5f&&!h.writes&&!h.fraction_writes&&f.damage_report.last.numeric_code==a::CommonDamageEventsOnly);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.remove_on_fraction=true;
+        assert(!f.run()&&h.health==100&&!h.writes&&h.fraction_writes==1&&f.damage_report.last.code==DamageStatus::StaleAfterWrite&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.fraction=1.5f;
+        assert(!f.run()&&f.damage_report.last.code==DamageStatus::NumericRejected&&!h.fraction_writes&&!h.writes&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.combat_api=combat_api;h.amount=-1.f;
+        assert(!f.run()&&!f.damage_report.events&&!h.fraction_writes&&!h.writes&&f.inventory.failed);}
     assert(map->end_level(epoch)&&campaign->end_campaign());
 }
 int main(int argc,char** argv){
@@ -285,13 +301,14 @@ int main(int argc,char** argv){
     const auto get_map=reinterpret_cast<a::GetMapEntityApi>(symbol(a::map_entity_export_name));
     const auto get_attack=reinterpret_cast<a::GetMagnumSecondaryApi>(symbol(a::magnum_secondary_export_name));
     const auto get_ammo=reinterpret_cast<a::GetCombatAmmoApi>(symbol(a::ammo_export_name));
-    assert(get_campaign&&get_map&&get_attack&&get_ammo);
+    const auto get_combat=reinterpret_cast<a::GetCombatDamageApi>(symbol(a::combat_export_name));
+    assert(get_campaign&&get_map&&get_attack&&get_ammo&&get_combat);
     cases(get_campaign(a::abi_version,sizeof(a::Api)),get_map(a::map_entity_version,sizeof(a::MapEntityApi)),
-        get_attack(a::magnum_secondary_version,sizeof(a::MagnumSecondaryApi)),get_ammo(a::ammo_version,sizeof(a::CombatAmmoApi)));
+        get_attack(a::magnum_secondary_version,sizeof(a::MagnumSecondaryApi)),get_ammo(a::ammo_version,sizeof(a::CombatAmmoApi)),get_combat(a::combat_version,sizeof(a::CombatDamageApi)));
 #if defined(_WIN32)
     FreeLibrary(dll);
 #else
     dlclose(dll);
 #endif
-    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 18 finalized-damage cases passed");
+    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 24 finalized-damage cases passed");
 }

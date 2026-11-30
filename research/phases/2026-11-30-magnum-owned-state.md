@@ -284,3 +284,47 @@ feedback is demonstrated. Do not equate this hosted final-argument
 test with W1. Next retrieve actual owner evidence for the intervening
 damage pipeline and live frame dispatch, and verify full-header/Win32
 builds before owner testing. Q0 remains blocked; W1/W2 remain open.
+
+
+### Superseding correction: recovered fractional health stage
+
+Review of the complete fixed-service API and Phase 1214 evidence revealed
+that the older Phase125 truncation helper is incomplete for repeated
+fractional damage. The newer recovered common-health code carries
+fractional damage in character state (original +634), includes a
+take_damage==1 events-only branch and does not write health when there
+is no integer reduction. The staged bridge now requires and calls
+the existing `SiN_GetCombatDamageApi` numeric stage. It reads typed
+health/fraction/mode/life state and commits fraction before health,
+reporting confirmed writes independently. A later callback failure
+or stale generation does not roll back either store. The host receives
+the numeric output for the outer damage path; the bridge does NOT
+infer death dispatch from the numeric output. Class-specific reactions
+and outer life-state handling remain external. The legacy Phase125
+lifetime fixes remain valid but that numeric helper is no longer used
+by this Magnum bridge.
+
+The updated portable module dynamically exports the **exact** existing
+`common_health_stage` slice (blob 24c05636b33870c8ee66afc34ed6c3aa12925860).
+The real Windows test loads the existing CombatDamageApi export from
+the independent server DLL. The current portable runner extracts that
+slice from the checked-out source; no duplicate implementation is
+committed. Both GCC -O2 and Clang ASan/UBSan with -DNDEBUG and -Werror
+passed **70/70** (20 Magnum + 12 frame admission + 14 hit dispatch +
+24 finalized-damage cases). The old legacy-health tests in the
+previous section are superseded for the Magnum path. New cases verify
+four quarter hits cause exactly one health reduction, two half hits
+carry correctly, events-only mode preserves fraction/health, victim
+invalidation after fraction write, malformed fraction and negative
+amount refusal. Fraction/store failure and interruption remain
+fail-stop. Health reaching zero is observed without pretending the
+outer death wrapper was executed.
+
+The complete fixed-service header was inspected, but could not be
+materialized as a complete local file through the connector; the
+local build still uses the relevant declarations subset. The exact
+numeric stage, attack/ammo slices, fixture and adapter/test hashes
+were verified. No complete checkout/Win32 build or owner game
+invocation is claimed. Next W1 evidence remains the original
+FireBullets/MultiDamage and outer life-state/engine handoff. No new
+original DLL bytes were inspected.

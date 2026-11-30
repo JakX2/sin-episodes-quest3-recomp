@@ -23,6 +23,8 @@ struct MagnumImpactWindow{MapEntity* prior=magnum_impact_target;explicit MagnumI
 struct AmmoAccess {abi::MapEntityRef owner{};std::uint32_t operation=0xffffffffu;};
 #include "ammo_slice.cpp"
 #include "attack_slice.cpp"
+#include "common_health_slice.cpp"
+const abi::CombatDamageApi combat_api{abi::combat_version,sizeof(abi::CombatDamageApi),nullptr,nullptr,&common_health_stage};
 const abi::Api campaign_api{1,sizeof(abi::Api),14,
     [](int) noexcept ->int{campaign=true;return 1;},
     []() noexcept ->int{campaign=false;return 1;},
@@ -39,3 +41,4 @@ extern "C" const abi::Api* SiN_GetFixedDifficultyApi(std::uint32_t v,std::uint32
 extern "C" const abi::MapEntityApi* SiN_GetMapEntityApi(std::uint32_t v,std::uint32_t s) noexcept{return v==1&&s==sizeof(abi::MapEntityApi)?&map_api:nullptr;}
 extern "C" const abi::MagnumSecondaryApi* SiN_GetMagnumSecondaryApi(std::uint32_t v,std::uint32_t s) noexcept{return v==1&&s==sizeof(abi::MagnumSecondaryApi)?&magnum_secondary_api:nullptr;}
 extern "C" const abi::CombatAmmoApi* SiN_GetCombatAmmoApi(std::uint32_t v,std::uint32_t s) noexcept{return v==1&&s==sizeof(abi::CombatAmmoApi)?&ammo_api:nullptr;}
+extern "C" const abi::CombatDamageApi* SiN_GetCombatDamageApi(std::uint32_t v,std::uint32_t s) noexcept{return v==abi::combat_version&&s==sizeof(abi::CombatDamageApi)?&combat_api:nullptr;}

@@ -34,6 +34,7 @@ def main():
         work = Path(temp)
         (work / "ammo_slice.cpp").write_text(slice_once(source, "AmmoAccess ammo_access{};", "\n\n// Phase167 original secondary-fire ordering"))
         (work / "attack_slice.cpp").write_text(slice_once(source, "int SIN_FIXED_CALL magnum_secondary(", "\n\nint SIN_FIXED_CALL weapon_snapshot_capture"))
+        (work / "common_health_slice.cpp").write_text(slice_once(source, "int SIN_FIXED_CALL common_health_stage(", "const abi::CombatDamageApi combat_api").rstrip() + "\n")
         lib, exe = work / "libmagnum_fixture.so", work / "magnum_test"
         subprocess.run([args.compiler, *flags, "-I", str(work), "-fPIC", "-shared",
                         str(fixture / "portable_fixture.cpp"), str(native / "original_ammo_definitions.cpp"),
