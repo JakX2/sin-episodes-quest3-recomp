@@ -1,0 +1,46 @@
+#pragma once
+// Independently authored, test-only ServerGameClients003::ClientActive
+// choreography. The verified Source 2004 interface supplies
+// ClientActive(edict_t*, bool). This explicit-argument export is NOT
+// that original thiscall ABI and must NOT be installed into its vtable.
+#include "native_server_restore_completion.h"
+
+namespace sin_port::native_client_active {
+inline constexpr char export_name[]="SiN_InvokeIndependentServerClientActive";
+
+struct State {
+    // Per-session refusal after a partially failed callback. A normal
+    // successful active-player notification may run again for a new client.
+    bool busy=false;
+    bool failed=false;
+    unsigned successful_calls=0;
+};
+
+// Each leaf requires a functioning authoritative owner implementation.
+// No "success" placeholders may be bound in place of game behavior.
+struct Bindings {
+    void* context;
+    int (__cdecl *base_client_active)(void*,void* edict,bool loaded_game) noexcept;
+    int (__cdecl *sort_simulation_thinks)(void*) noexcept;
+    // The host implements the engine's null-edict fallback and the
+    // Edict->GetUnknown/GetBaseEntity resolution. nullptr player is
+    // a valid result, forwarded to both following notifications.
+    int (__cdecl *resolve_player)(void*,void* edict,void** player) noexcept;
+    int (__cdecl *refresh_looping_sounds)(void*,void* player) noexcept;
+    int (__cdecl *scene_client_active)(void*,void* player) noexcept;
+    const native_restore_completion::Bindings* restore;
+};
+
+struct Result {
+    unsigned completed,aborted,base_called,restore_called,sorted,
+        player_resolved,sound_checked,scene_notified;
+    void* player;
+    native_restore_completion::Result restore;
+};
+
+// Integration-only status API: no claim to the retail virtual method
+// ABI or actual game engine execution.
+using Invoke=int (__cdecl *)(State*,native_level::State*,
+    const native_level::Bindings*,void* edict,bool loaded_game,
+    const Bindings*,Result*) noexcept;
+}
