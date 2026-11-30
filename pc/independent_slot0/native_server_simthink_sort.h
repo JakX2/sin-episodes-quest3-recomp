@@ -13,6 +13,9 @@ struct State {
     unsigned count,capacity;
     std::uint16_t* inverse_positions;
     unsigned inverse_capacity;
+    // Refuse nested calls from a host time resolver before any live-list
+    // mutation. This state must remain pinned throughout the invocation.
+    bool busy=false;
 };
 struct Bindings {
     void* context;
