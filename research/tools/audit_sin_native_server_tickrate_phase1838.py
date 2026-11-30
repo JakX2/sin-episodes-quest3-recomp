@@ -117,7 +117,7 @@ def source_check():
         "-tickrate 10 must use 0.015 default",
         "-tickrate 60 engine interface",
         "default opt-out altered original tick interval",
-        "server original Init broken",
+        "server four-stack-argument original Init broken by slot9",
     ):
         if marker not in tests:
             raise ValueError("native x86 engine mock test missing "+marker)
