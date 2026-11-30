@@ -18,6 +18,7 @@ param(
   [switch]$RecompileClientGetAllClasses,
   [switch]$RecompileServerGetAllClasses,
   [switch]$RecompileServerTickInterval,
+  [switch]$RecompileServerIsRestoring,
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
@@ -76,6 +77,9 @@ if ($CaptureClassRegistry -and
      -not $RecompileClientGetAllClasses -or
      -not $RecompileServerGetAllClasses)) {
   throw 'CaptureClassRegistry requires InitWitness, RecompileClientGetAllClasses, and RecompileServerGetAllClasses: both original SHA-gated linked-list getters must be enabled'
+}
+if ($RecompileServerIsRestoring -and -not $InitWitness) {
+  throw 'RecompileServerIsRestoring requires source-authenticated server Init and exact 2006 PE32 slot24'
 }
 if ($RecompileServerTickInterval -and -not $InitWitness) {
   throw 'RecompileServerTickInterval requires InitWitness: original server SHA, exact virtual slot9 and readable engine CommandLine IAT must match'
@@ -233,6 +237,7 @@ $previousRecompileSlot29 = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPI
 $previousRecompileGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', 'Process')
 $previousRecompileServerGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', 'Process')
 $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', 'Process')
+$previousServerRestoring = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_IS_RESTORING', 'Process')
 $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
@@ -254,6 +259,8 @@ $getAllServerClassesSetting='0'
 if ($RecompileServerGetAllClasses) { $getAllServerClassesSetting = '1' }
 $tickIntervalSetting='0'
 if ($RecompileServerTickInterval) { $tickIntervalSetting = '1' }
+$restoringSetting='0'
+if ($RecompileServerIsRestoring) { $restoringSetting='1' }
 $classRegistrySetting='0'
 if ($CaptureClassRegistry) { $classRegistrySetting='1' }
 $ownedDescriptorSetting='0'
@@ -277,6 +284,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $getAllClassesSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $getAllServerClassesSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $tickIntervalSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_IS_RESTORING', $restoringSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
@@ -380,6 +388,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $previousRecompileGetAllClasses, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $previousRecompileServerGetAllClasses, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $previousRecompileServerTickInterval, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_IS_RESTORING', $previousServerRestoring, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
@@ -854,6 +863,17 @@ if ($InitWitness) {
         } else {
           Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} no successful independent table root construction" -f $rootRole.ToUpperInvariant(),$witnessPid)
         }
+      }
+    }
+    if ($RecompileServerIsRestoring) {
+      $restoringArmed=@($logLines | Where-Object { $_.Contains('role=server phase=server-slot24-recompiled-armed') }).Count -gt 0
+      $restoringCalls=@($logLines | Where-Object { $_.Contains('role=server phase=server-slot24-recompiled-called') })
+      if ($restoringArmed -and $restoringCalls.Count -gt 0) {
+        Write-Output ("ORIGINAL_SERVER_IS_RESTORING_RECOMPILED_OBSERVED: pid={0} whole original server DLL SHA and slot24 authenticated; native method read current original restoration-state byte without calling original game method; independently restored game function observed, standalone game NOT PROVEN" -f $witnessPid)
+      } elseif ($restoringArmed) {
+        Write-Warning ("ORIGINAL_SERVER_IS_RESTORING_NOT_CALLED: pid={0}; native replacement armed, no engine virtual call observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_IS_RESTORING_UNPROVEN: pid={0}; exact original SHA/slot24 source gate did not pass" -f $witnessPid)
       }
     }
     if ($RecompileServerTickInterval) {
