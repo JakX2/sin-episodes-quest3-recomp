@@ -84,8 +84,8 @@ def main():
     parser.add_argument("--self-test",action="store_true")
     args=parser.parse_args()
     if not args.self_test:parser.error("--self-test required")
-    for group,path in FILES.items():
-        src=path.read_text(encoding="utf-8")
+    for group in REQUIRED:
+        src=FILES[group].read_text(encoding="utf-8")
         for marker in REQUIRED[group]:
             if marker not in src:
                 raise AssertionError(f"{group} missing {marker!r}")
