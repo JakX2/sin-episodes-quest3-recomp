@@ -548,13 +548,13 @@ if ($InitWitness) {
         $_.Contains('role=client phase=client-published-class-list-armed') }).Count -gt 0
       $built=@($logLines | Where-Object {
         $_.Contains('role=client phase=client-published-class-list-built') -and
-        $_ -match '(?:^|\\s)detail=191\\s*$' }).Count -gt 0
+        $_ -match '(?:^|\s)detail=191\s*$' }).Count -gt 0
       $borrowed=@($logLines | Where-Object {
         $_.Contains('role=client phase=client-published-borrowed-recvtables') -and
-        $_ -match '(?:^|\\s)detail=191\\s*$' }).Count -gt 0
+        $_ -match '(?:^|\s)detail=191\s*$' }).Count -gt 0
       $returned=@($logLines | Where-Object {
         $_.Contains('role=client phase=client-published-class-list-returned') -and
-        $_ -match '(?:^|\\s)detail=191\\s*$' }).Count -gt 0
+        $_ -match '(?:^|\s)detail=191\s*$' }).Count -gt 0
       if ($armed -and $built -and $borrowed -and $returned) {
         Write-Output ("ORIGINAL_CLIENT_OWN_CLASS_LIST_ENGINE_RETURNED: pid={0} owned_nodes=191 borrowed_original_recvtables=191; native GetAllClasses returns independent class nodes to the REAL engine; original creators and networking BORROWED" -f $witnessPid)
       } elseif (@($logLines | Where-Object {
