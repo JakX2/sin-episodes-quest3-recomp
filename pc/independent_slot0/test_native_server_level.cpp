@@ -726,6 +726,30 @@ int main(int argc,char** argv){
     assert(!native_player(&player_registry,nullptr,&player_fallback,&player_result)&&
            !player_result.completed);
 
+    // The host fallback can synchronously re-enter the owner registry.
+    // Count or backing-pointer replacement must refuse without reading
+    // potentially invalid metadata or using an unverified player.
+    cp::Registry changing_registry{player_entries,2u};
+    struct PlayerMutation {cp::Registry* registry;void* edict;const cp::Entry* replacement;};
+    PlayerMutation player_mutation{&changing_registry,outer.player,duplicate_players};
+    cp::Bindings mutating_fallback{};
+    mutating_fallback.context=&player_mutation;
+    mutating_fallback.null_edict=[](void* context,void** found) noexcept ->int{
+        auto& m=*static_cast<PlayerMutation*>(context);
+        m.registry->count=cp::maximum_entries+1u;
+        *found=m.edict;return 1;
+    };
+    assert(!native_player(&changing_registry,nullptr,&mutating_fallback,&player_result)&&
+           !player_result.completed);
+    changing_registry.count=2u;
+    mutating_fallback.null_edict=[](void* context,void** found) noexcept ->int{
+        auto& m=*static_cast<PlayerMutation*>(context);
+        m.registry->entries=m.replacement;*found=m.edict;return 1;
+    };
+    assert(!native_player(&changing_registry,nullptr,&mutating_fallback,&player_result)&&
+           !player_result.completed);
+    changing_registry.entries=player_entries;
+
     // Re-enter the actual independently loaded ClientActive export with
     // the native player identity graph as the ONLY player resolver.
     cp::Bindings known_player_fallback{};
