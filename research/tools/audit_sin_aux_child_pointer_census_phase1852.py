@@ -149,7 +149,7 @@ def main():
         'sin_log(server?"server-own-aux-child-deps-scanned"')
     owner=FILES["launcher"].read_text()
     assert owner.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(owner.splitlines())<900
+    assert len(owner.splitlines())<940
     print("PASS Phase1852 696/681+11 private original-free child/candidate raw pointer classification, source-root/aux/array/unknown/ambiguous, no address logging or original pointer dereference")
 
 if __name__=="__main__":

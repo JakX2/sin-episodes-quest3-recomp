@@ -773,6 +773,28 @@ if ($InitWitness) {
         }
       }
     }
+    if ($CaptureOwnedNetworkProperties) {
+      # Phase1853 guarded read-only second-hop header metadata: counts only.
+      foreach ($role in @('client','server')) {
+        $parts=@('ready','tables','table-unique','table-valid',
+                 'table-rejected','table-props','array-edges',
+                 'array-unique','array-valid','array-rejected')
+        $next=@{}
+        foreach ($part in $parts) {
+          $hits=@($logLines | Where-Object {
+            $_.Contains("role=$role phase=$role-own-next-hop-$part") } | Select-Object -Last 1)
+          if ($hits.Count -gt 0 -and $hits[0] -match 'detail=([0-9]+)') {
+            $next[$part]=[int]$Matches[1]
+          }
+        }
+        if ($next.Count -eq $parts.Count -and $next['ready'] -eq 1) {
+          Write-Output ("ORIGINAL_{0}_PRIVATE_NEXT_HOP_NETWORK_SURVEY: pid={1} table_edges={2} table_unique={3} table_valid={4} table_rejected={5} table_declared_props={6} array_edges={7} array_unique={8} array_valid={9} array_rejected={10}; guarded fixed-size metadata only, original networking retained" -f $role.ToUpperInvariant(),$witnessPid,$next['tables'],$next['table-unique'],$next['table-valid'],$next['table-rejected'],$next['table-props'],$next['array-edges'],$next['array-unique'],$next['array-valid'],$next['array-rejected'])
+        } elseif (@($logLines | Where-Object {
+          $_.Contains("role=$role phase=$role-own-next-hop-unavailable") }).Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_PRIVATE_NEXT_HOP_SURVEY_UNAVAILABLE: pid={1}; earlier verified private source metadata preserved" -f $role.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
     if ($BuildOwnedNetworkTableRoots) {
       # Phase1842 private 20B RecvTable/SendTable root metadata headers.
       # These contain copied names and SOURCE DECLARED prop counts;
