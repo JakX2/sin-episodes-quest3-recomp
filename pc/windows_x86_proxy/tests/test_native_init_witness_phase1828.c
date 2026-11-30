@@ -354,8 +354,8 @@ int main(void) {
               "bad original SHA test mutated test object's vptr"))
         return 3;
     if(!TestClient())return 4;
-    if(!TestServer())return 5;
     if(!TestClientSlot29Recompile())return 12;
+    if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
     // In production, 15 original server and 8 original client
