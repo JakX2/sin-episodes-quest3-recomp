@@ -83,6 +83,16 @@ static int __fastcall SyntheticUnchangedSlot1(
     ++s->other_calls;
     return 821;
 }
+/* Phase1835 original-free stand-in. The authenticated retail function
+ * instead returns 0x30 without touching self or memory.
+ */
+static int __fastcall SyntheticOriginalClientSlot29(
+    void *self,void *unused_edx) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->other_calls;
+    return -29;
+}
 static void **MakeClientTable(void **table) {
     size_t i;
     int (__fastcall *fn)(void*,void*,void*,void*,void*)=SyntheticClientInit;
@@ -186,6 +196,90 @@ static int TestClient(void) {
               "unhooked client Init incorrectly traced"))return 0;
     return 1;
 }
+static int TestClientSlot29Recompile(void) {
+    void *table[48];
+    void *original[48];
+    SyntheticGameDLL object;
+    int (__fastcall *old_slot)(void*,void*)=SyntheticOriginalClientSlot29;
+    int result;
+    size_t i;
+    void *engine=(void*)0x11001000u;
+    void *second=(void*)0x12002000u;
+    void *globals=(void*)0x13003000u;
+    MakeClientTable(table);
+    memcpy(&table[29],&old_slot,sizeof(old_slot));
+    memcpy(original,table,sizeof(table));
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    object.expected_engine=engine;
+    object.expected_second=second;
+    object.expected_globals=globals;
+    object.forced_result=1u;
+    ResetLogs();
+
+    if(!Check(!sin_phase1835_install_synthetic_client_slot29(
+           &object,table,table[0],table[1],Observe),
+           "incorrect original client slot29 accepted"))return 0;
+    if(!Check(object.vptr==table && observed==0u,
+           "rejected slot29 opt-in mutated original singleton"))return 0;
+    if(!Check(!sin_phase1835_install_synthetic_client_slot29(
+           &object,table,table[1],table[29],Observe),
+           "incorrect slot0 accepted during slot29 opt-in"))return 0;
+    if(!Check(sin_phase1835_install_synthetic_client_slot29(
+           &object,table,table[0],table[29],Observe),
+           "authenticated synthetic client slot29 opt-in rejected"))return 0;
+    if(!Check(!sin_phase1835_install_synthetic_client_slot29(
+           &object,table,table[0],table[29],Observe),
+           "re-entrant slot29 install accepted"))return 0;
+    if(!Check(object.vptr!=table &&
+              object.vptr[0]!=table[0] &&
+              object.vptr[29]!=table[29],
+           "client vptr slot0 or slot29 not replaced"))return 0;
+    for(i=1u;i<48u;++i) {
+        if(i==29u)continue;
+        if(!Check(object.vptr[i]==original[i],
+             "unexpected client vtable slot changed"))return 0;
+    }
+    if(!Check(table[29]==original[29],
+              "original client vtable memory modified"))return 0;
+    if(!Check(OtherMethod(object.vptr)(&object)==821 &&
+              object.other_calls==1u,
+              "unmodified virtual slot1 not forwarded"))return 0;
+
+    /* Native THISCALL virtual call through ACTUAL shadow table function.
+     * Returning 48 requires independent proxy code, not original code.
+     */
+    result=((OtherSlotCall)object.vptr[29])(&object);
+    if(!Check(result==48 && observed==1u &&
+              strcmp(observations[0],"client-slot29-recompiled-called")==0 &&
+              results[0]==48u && object.other_calls==1u,
+              "native recompiled slot29 incorrect return or witness"))return 0;
+    result=((OtherSlotCall)object.vptr[29])(&object);
+    if(!Check(result==48 && observed==1u,
+              "slot29 repeat call changed behavior or spammed log"))return 0;
+    result=ClientMethod(object.vptr)(&object,engine,second,globals);
+    if(!Check(result==1 && object.init_calls==1u &&
+              object.arg_mismatches==0u && observed==3u,
+              "client original Init broken by independent slot29"))return 0;
+
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table &&
+              ((OtherSlotCall)object.vptr[29])(&object)==-29 &&
+              object.other_calls==2u &&
+              observed==3u,
+              "slot29 restore did not reinstate original behavior"))return 0;
+    ResetLogs();
+    if(!Check(sin_phase1828_install_synthetic(
+          &object,table,table[0],0,Observe),
+          "default no-recompile witness refused"))return 0;
+    if(!Check(object.vptr[29]==table[29] &&
+              ((OtherSlotCall)object.vptr[29])(&object)==-29 &&
+              observed==0u,
+              "default opt-out altered slot29"))return 0;
+    sin_phase1828_restore();
+    return Check(object.vptr==table,
+                 "default client original vptr not restored");
+}
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -260,6 +354,7 @@ int main(void) {
               "bad original SHA test mutated test object's vptr"))
         return 3;
     if(!TestClient())return 4;
+    if(!TestClientSlot29Recompile())return 12;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
@@ -291,6 +386,6 @@ int main(void) {
         if(!Check(observed==4u,
                 "synthetic host memory probe emitted forbidden original source events"))return 11;
     }
-    puts("PASS Phase1828 native Win32 x86 original Init witness: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
+    puts("PASS Phase1828 + Phase1835 native Win32 x86 original Init witness and opt-in independently recompiled client slot29: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
     return 0;
 }

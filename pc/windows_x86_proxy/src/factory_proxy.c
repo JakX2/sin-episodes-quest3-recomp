@@ -390,10 +390,23 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
         const int server_role=0;
 #endif
         if(match) {
-            const int installed=sin_phase1828_install_original(
-                instance,sin_original,server_role,sin_proxy_log_original_init);
+            /* Phase1835: independently reconstructed six-byte original
+             * client slot29. The separate opt-in is accepted only with
+             * the original Init witness, exact SHA, object, table, and
+             * native original slot29 RVA authenticated in the bridge.
+             * Server and default proxy behavior remain unchanged.
+             */
+            const int recompile_slot29=!server_role &&
+                sin_trace_enabled("SIN_PC_RECOMPILE_CLIENT_SLOT29");
+            const int installed=sin_phase1835_install_original(
+                instance,sin_original,server_role,sin_proxy_log_original_init,
+                recompile_slot29);
             sin_trace_event(installed?"init-witness-armed":
                 "init-witness-unavailable",name,(DWORD)(installed?0u:1u));
+            if(recompile_slot29)
+                sin_trace_event(installed?"client-slot29-recompiled-armed":
+                    "client-slot29-recompiled-unavailable",name,
+                    installed?48u:1u);
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",
