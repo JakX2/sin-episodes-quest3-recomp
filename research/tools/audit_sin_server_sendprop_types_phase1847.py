@@ -58,7 +58,7 @@ REQUIRED={
     "launcher":(
         "ORIGINAL_SERVER_PROP_CAPTURE_FAILURE_SITE:",
         "type_enum_bucket={4}",
-        "ORIGINAL_SERVER_OWN_PROP_DESCRIPTORS_REJECTED:",
+        "ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_REJECTED:",
     ),
     "workflow":(
         "audit_sin_server_sendprop_types_phase1847.py",
