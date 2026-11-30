@@ -210,14 +210,15 @@ inline PairReport PairCatalogs(const sin_phase1839::Snapshot& client,
     bool usedClient[cat::kClientRoots]={};
     for(std::size_t i=0u;i<cat::kServerRoots;++i) {
         std::size_t found=cat::kClientRoots;
+        bool ambiguous=false;
         for(std::size_t j=0u;j<cat::kClientRoots;++j) {
             if(sin_phase1841::EqFoldAscii(
                 server.rows[i].name,client.rows[j].name)) {
-                if(found<cat::kClientRoots){++out.incompatible;break;}
+                if(found<cat::kClientRoots){ambiguous=true;break;}
                 found=j;
             }
         }
-        if(found==cat::kClientRoots || out.incompatible) {
+        if(found==cat::kClientRoots || ambiguous) {
             ++out.incompatible;
             continue;
         }
