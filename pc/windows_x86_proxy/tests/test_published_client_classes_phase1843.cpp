@@ -41,7 +41,7 @@ void Setup() {
     for(std::size_t i=0u;i<sin_phase1841::kClients;++i) {
         const char* className=sin_phase1839_test_manifest::kClientNames[i];
         const char* tableName=sin_phase1842_catalog::kRecvRoots[i].name;
-        std::strcpy(source.rows[i].name,className);
+        std::memcpy(source.rows[i].name,className,std::strlen(className)+1u);
         source.rows[i].classId=-1;
         const std::uint32_t nodeAddress=kBase+kNodes+
             static_cast<std::uint32_t>(i*sizeof(sin_phase1841::ClientClass32));
