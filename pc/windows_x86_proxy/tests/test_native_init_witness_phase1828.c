@@ -22,6 +22,7 @@ typedef int (__thiscall *ClientInitCall)(
 typedef unsigned char (__thiscall *ServerInitCall)(
     void *self,void *engine,void *second,void *filesystem,void *globals);
 typedef int (__thiscall *OtherSlotCall)(void *self);
+typedef void* (__thiscall *ClientClassGetterCall)(void *self);
 
 typedef struct SyntheticGameDLL {
     void **vptr;
@@ -86,6 +87,17 @@ static int __fastcall SyntheticUnchangedSlot1(
 /* Phase1835 original-free stand-in. The authenticated retail function
  * instead returns 0x30 without touching self or memory.
  */
+static void* __fastcall SyntheticOriginalClientGetAllClasses(
+    void *self,void *unused_edx) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->other_calls;
+    /* Distinct value returned by the fake original implementation:
+     * if the rebuilt native getter returns the fake BSS test pointer,
+     * it did NOT forward into this old virtual method.
+     */
+    return s->expected_engine;
+}
 static int __fastcall SyntheticOriginalClientSlot29(
     void *self,void *unused_edx) {
     SyntheticGameDLL *s=(SyntheticGameDLL*)self;
@@ -120,6 +132,11 @@ static ClientInitCall ClientMethod(void **vtable) {
 static ServerInitCall ServerMethod(void **vtable) {
     ServerInitCall fn=NULL;
     memcpy(&fn,&vtable[0],sizeof(fn));
+    return fn;
+}
+static ClientClassGetterCall ClientGetClassesMethod(void **vtable) {
+    ClientClassGetterCall fn=NULL;
+    memcpy(&fn,&vtable[5],sizeof(fn));
     return fn;
 }
 static OtherSlotCall OtherMethod(void **vtable) {
@@ -280,6 +297,119 @@ static int TestClientSlot29Recompile(void) {
     return Check(object.vptr==table,
                  "default client original vptr not restored");
 }
+/* Phase1836 synthetic BSS global read via independent x86 virtual slot5. */
+static int TestClientGetAllClassesRecompiled(void) {
+    void *table[48];
+    void *original[48];
+    SyntheticGameDLL object;
+    void *fake_global=(void*)0x33550000u;
+    void *fake_original_result=(void*)0x44770000u;
+    void *second=(void*)0x12002000u;
+    void *globals=(void*)0x13003000u;
+    void *result;
+    void* (__fastcall *old_slot5)(void*,void*)=
+        SyntheticOriginalClientGetAllClasses;
+    int (__fastcall *old_slot29)(void*,void*)=
+        SyntheticOriginalClientSlot29;
+    size_t i;
+    MakeClientTable(table);
+    memcpy(&table[5],&old_slot5,sizeof(old_slot5));
+    memcpy(&table[29],&old_slot29,sizeof(old_slot29));
+    memcpy(original,table,sizeof(table));
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    object.expected_engine=fake_original_result;
+    object.expected_second=second;
+    object.expected_globals=globals;
+    object.forced_result=1u;
+    ResetLogs();
+
+    /* Invalid original method pointer, wrong Init slot, or unmapped
+     * source-global must reject WITHOUT touching the object's vptr.
+     */
+    if(!Check(!sin_phase1836_install_synthetic_client_slot5(
+            &object,table,table[0],table[1],&fake_global,
+            0,NULL,Observe),"wrong original slot5 accepted"))return 0;
+    if(!Check(!sin_phase1836_install_synthetic_client_slot5(
+            &object,table,table[1],table[5],&fake_global,
+            0,NULL,Observe),"wrong original slot0 for slot5 accepted"))return 0;
+    if(!Check(!sin_phase1836_install_synthetic_client_slot5(
+            &object,table,table[0],table[5],(void*)1,
+            0,NULL,Observe),"unreadable original global accepted"))return 0;
+    if(!Check(object.vptr==table && observed==0u,
+              "rejected native GetAllClasses mutated source vptr"))return 0;
+
+    /* Upgrade ONLY slot5: slot29 must continue forwarding to original. */
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+           &object,table,table[0],table[5],&fake_global,
+           0,NULL,Observe),
+           "valid independent GetAllClasses slot5 rejected"))return 0;
+    if(!Check(object.vptr!=table &&
+              object.vptr[0]!=table[0] &&
+              object.vptr[5]!=table[5] &&
+              object.vptr[29]==table[29],
+              "slot5 opt-in affected original slot29 or missed Init"))return 0;
+    for(i=1u;i<48u;++i) {
+        if(i==5u)continue;
+        if(!Check(object.vptr[i]==original[i],
+             "unexpected original client virtual pointer changed"))return 0;
+    }
+    result=ClientGetClassesMethod(object.vptr)(&object);
+    if(!Check(result==fake_global && result!=fake_original_result &&
+              object.other_calls==0u && observed==1u &&
+              strcmp(observations[0],"client-slot5-recompiled-called")==0 &&
+              results[0]==1u,
+              "native recompiled GetAllClasses did not read fake BSS"))return 0;
+    fake_global=(void*)0x33660000u;
+    if(!Check(ClientGetClassesMethod(object.vptr)(&object)==fake_global &&
+              object.other_calls==0u && observed==1u,
+              "GetAllClasses failed to read newly updated global"))return 0;
+    fake_global=NULL;
+    if(!Check(ClientGetClassesMethod(object.vptr)(&object)==NULL &&
+              observed==1u,"GetAllClasses did not preserve original NULL"))return 0;
+    if(!Check(ClientMethod(object.vptr)(
+          &object,fake_original_result,second,globals)==1 &&
+          object.init_calls==1u && object.arg_mismatches==0u &&
+          observed==3u,"original client Init was altered by slot5"))return 0;
+
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table &&
+              ClientGetClassesMethod(object.vptr)(&object)==fake_original_result &&
+              object.other_calls==1u && observed==3u,
+              "GetAllClasses restore did not reinstate original function"))return 0;
+
+    /* Both reconstructed methods coexist: only slots 0, 5 and 29
+     * may differ from original. The real original vtable is unmodified.
+     */
+    ResetLogs();
+    fake_global=(void*)0x33550000u;
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+           &object,table,table[0],table[5],&fake_global,
+           1,table[29],Observe),
+           "combined GetAllClasses/GetSpriteSize native mode rejected"))return 0;
+    for(i=0u;i<48u;++i) {
+        if(i==0u || i==5u || i==29u) {
+            if(!Check(object.vptr[i]!=original[i],
+                      "combined independent client slot not replaced"))return 0;
+        } else if(!Check(object.vptr[i]==original[i],
+                         "combined mode changed unrelated client method"))
+            return 0;
+    }
+    if(!Check(table[0]==original[0] && table[5]==original[5] &&
+              table[29]==original[29],
+              "original client vtable modified instead of shadow clone"))return 0;
+    if(!Check(ClientGetClassesMethod(object.vptr)(&object)==fake_global &&
+              ((OtherSlotCall)object.vptr[29])(&object)==48 &&
+              observed==2u &&
+              strcmp(observations[0],"client-slot5-recompiled-called")==0 &&
+              strcmp(observations[1],"client-slot29-recompiled-called")==0 &&
+              object.other_calls==1u,
+              "combined native client methods did not execute independently"))
+        return 0;
+    sin_phase1828_restore();
+    return Check(object.vptr==table,
+                 "combined native client vptr was not restored");
+}
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -355,6 +485,7 @@ int main(void) {
         return 3;
     if(!TestClient())return 4;
     if(!TestClientSlot29Recompile())return 12;
+    if(!TestClientGetAllClassesRecompiled())return 13;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
