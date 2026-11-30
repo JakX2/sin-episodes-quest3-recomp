@@ -113,6 +113,25 @@ inline bool Relocated(std::uint32_t base,std::size_t whole,
     result=base+static_cast<std::uint32_t>(off);
     return true;
 }
+inline std::uint64_t HashOwnedNames(
+    const char (*names)[sin_phase1839::kNameBytes],
+    std::size_t count) noexcept {
+    auto hash=sin_phase1839::kFNVOffset;
+    for(std::size_t i=0u;i<count;++i) {
+        const char* name=names[i];
+        if(name[0]=='\0')return 0u;
+        bool terminated=false;
+        for(std::size_t j=0u;j<sin_phase1839::kNameBytes;++j) {
+            const unsigned char ch=static_cast<unsigned char>(name[j]);
+            if(ch==0u){terminated=true;break;}
+            if(ch<33u || ch>126u)return 0u;
+            hash=sin_phase1839::Mix(hash,ch);
+        }
+        if(!terminated)return 0u;
+        hash=sin_phase1839::Mix(hash,static_cast<unsigned char>('\n'));
+    }
+    return hash;
+}
 inline bool ValidName(const char* name) noexcept {
     for(std::size_t i=0u;i<sin_phase1839::kNameBytes;++i) {
         const auto ch=static_cast<unsigned char>(name[i]);
@@ -239,7 +258,9 @@ inline bool ValidateClient(const ClientImage& image,
                            std::uint32_t base32) noexcept {
     if(!image.ready || image.sourceNameOrderHash!=
                        sin_phase1839::kSourceClientNameHash ||
-       image.candidateMatched!=kServers)return false;
+       image.candidateMatched!=kServers ||
+       HashOwnedNames(image.names,kClients)!=
+         sin_phase1839::kSourceClientNameHash)return false;
     std::size_t paired=0u;
     for(std::size_t i=0u;i<kClients;++i) {
         std::uint32_t expectedName=0u,expectedNext=0u;
@@ -264,7 +285,9 @@ inline bool ValidateClient(const ClientImage& image,
 inline bool ValidateServer(const ServerImage& image,
                            std::uint32_t base32) noexcept {
     if(!image.ready || image.sourceNameOrderHash!=
-                       sin_phase1839::kSourceServerNameHash)return false;
+                       sin_phase1839::kSourceServerNameHash ||
+       HashOwnedNames(image.names,kServers)!=
+         sin_phase1839::kSourceServerNameHash)return false;
     for(std::size_t i=0u;i<kServers;++i) {
         std::uint32_t expectedName=0u,expectedNext=0u;
         if(!Relocated(base32,sizeof(image),
