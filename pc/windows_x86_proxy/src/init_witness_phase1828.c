@@ -23,6 +23,7 @@
 #include "server_classid_mirror_phase1845.hpp"
 #include "owned_network_properties_phase1846.hpp"
 #include "network_prop_dependency_inventory_phase1849.hpp"
+#include "auxiliary_network_node_survey_phase1850.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -915,6 +916,71 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
         else
             sin_log(server?"server-own-root-deps-unavailable":
                            "client-own-root-deps-unavailable",1u);
+        /* Phase1850: deduplicate only external raw pointer words,
+         * inspect their first 20B table or 60B/76B array descriptor
+         * through the ORIGINAL read-only VirtualQuery guard. No
+         * recursive dereference, no writes, and no engine publication.
+         * A failed auxiliary survey cannot invalidate Phase1848's
+         * complete, verified 939/858 property copy.
+         */
+        sin_phase1850::Report aux{};
+        bool surveyed=false;
+        if(server) {
+            const auto base=(uintptr_t)&g_private_sendprop_image;
+            if(base<=UINT32_MAX)
+                surveyed=sin_phase1850::SurveyServer(
+                    g_private_sendprop_image,(std::uint32_t)base,
+                    sin_phase1839_read_original,NULL,aux);
+        } else {
+            const auto base=(uintptr_t)&g_private_recvprop_image;
+            if(base<=UINT32_MAX)
+                surveyed=sin_phase1850::SurveyClient(
+                    g_private_recvprop_image,(std::uint32_t)base,
+                    sin_phase1839_read_original,NULL,aux);
+        }
+        if(surveyed) {
+            sin_log(server?"server-own-aux-nodes-scanned":
+                           "client-own-aux-nodes-scanned",aux.scanned);
+            sin_log(server?"server-own-aux-table-edges":
+                           "client-own-aux-table-edges",
+                    aux.externalTableEdges);
+            sin_log(server?"server-own-aux-table-unique":
+                           "client-own-aux-table-unique",
+                    aux.externalTableUnique);
+            sin_log(server?"server-own-aux-table-valid":
+                           "client-own-aux-table-valid",
+                    aux.externalTableHeadersValid);
+            sin_log(server?"server-own-aux-table-rejected":
+                           "client-own-aux-table-rejected",
+                    aux.externalTableHeadersRejected);
+            sin_log(server?"server-own-aux-table-declared-props":
+                           "client-own-aux-table-declared-props",
+                    aux.externalTableDeclaredProps);
+            sin_log(server?"server-own-aux-table-max-props":
+                           "client-own-aux-table-max-props",
+                    aux.externalTableMaxProps);
+            sin_log(server?"server-own-aux-table-type5-edges":
+                           "client-own-aux-table-type5-edges",
+                    aux.type5TableEdges);
+            sin_log(server?"server-own-aux-array-edges":
+                           "client-own-aux-array-edges",
+                    aux.externalArrayEdges);
+            sin_log(server?"server-own-aux-array-unique":
+                           "client-own-aux-array-unique",
+                    aux.externalArrayUnique);
+            sin_log(server?"server-own-aux-array-valid":
+                           "client-own-aux-array-valid",
+                    aux.externalArrayDescriptorsValid);
+            sin_log(server?"server-own-aux-array-rejected":
+                           "client-own-aux-array-rejected",
+                    aux.externalArrayDescriptorsRejected);
+            sin_log(server?"server-own-aux-array-type4-edges":
+                           "client-own-aux-array-type4-edges",
+                    aux.type4ArrayEdges);
+        } else {
+            sin_log(server?"server-own-aux-survey-unavailable":
+                           "client-own-aux-survey-unavailable",1u);
+        }
         InterlockedExchange(&g_private_prop_state,2L);
     } else {
         sin_log(server?"server-own-root-prop-image-rejected":

@@ -695,6 +695,30 @@ if ($InitWitness) {
         }
       }
     }
+    if ($CaptureOwnedNetworkProperties) {
+      # Phase1850: deduplicated ONE-HOP headers and array descriptors;
+      # no original callback, source names, pointers or table data emitted.
+      foreach ($role in @('client','server')) {
+        $parts=@('nodes-scanned','table-edges','table-unique','table-valid',
+                 'table-rejected','table-declared-props','table-max-props',
+                 'table-type5-edges','array-edges','array-unique',
+                 'array-valid','array-rejected','array-type4-edges')
+        $aux=@{}
+        foreach ($part in $parts) {
+          $hits=@($logLines | Where-Object {
+            $_.Contains("role=$role phase=$role-own-aux-$part") } | Select-Object -Last 1)
+          if ($hits.Count -gt 0 -and $hits[0] -match '(?:^|\s)detail=(\d+)\s*$') {
+            $aux[$part]=[int]$Matches[1]
+          }
+        }
+        if ($aux.Count -eq $parts.Count) {
+          Write-Output ("ORIGINAL_{0}_PRIVATE_AUX_NETWORK_SURVEY: pid={1} scanned={2} table_edges={3} table_unique={4} table_valid={5} table_rejected={6} table_declared_props={7} table_max_props={8} table_type5_edges={9} array_edges={10} array_unique={11} array_valid={12} array_rejected={13} array_type4_edges={14}; private first-hop metadata only, original networking retained" -f $role.ToUpperInvariant(),$witnessPid,$aux['nodes-scanned'],$aux['table-edges'],$aux['table-unique'],$aux['table-valid'],$aux['table-rejected'],$aux['table-declared-props'],$aux['table-max-props'],$aux['table-type5-edges'],$aux['array-edges'],$aux['array-unique'],$aux['array-valid'],$aux['array-rejected'],$aux['array-type4-edges'])
+        } elseif (@($logLines | Where-Object {
+          $_.Contains("role=$role phase=$role-own-aux-survey-unavailable") }).Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_PRIVATE_AUX_NETWORK_SURVEY_UNAVAILABLE: pid={1}; earlier property capture unaffected" -f $role.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
     if ($BuildOwnedNetworkTableRoots) {
       # Phase1842 private 20B RecvTable/SendTable root metadata headers.
       # These contain copied names and SOURCE DECLARED prop counts;
