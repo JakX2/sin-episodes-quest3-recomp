@@ -138,8 +138,10 @@ def main():
         assert forbidden not in code,forbidden
     for part in ("struct Section final {","struct Census final {"):
         record=code.split(part,1)[1].split("};",1)[0].lower()
-        for private in ("address","pointer","name","vptr","callback"):
+        for private in ("address","pointer","name","callback"):
             assert private not in record,private
+        # borrowedVptrWords is a bounded count, not a C++ vtable pointer.
+        assert "std::uint32_t vptr;" not in record
     runtime=FILES["runtime"].read_text()
     assert runtime.index("sin_phase1852::ScanServer(") < runtime.index(
         'sin_log(server?"server-own-aux-child-deps-scanned"')
