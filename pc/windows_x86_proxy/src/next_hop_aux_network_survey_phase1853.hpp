@@ -67,11 +67,16 @@ inline bool Survey(
     /* PRIVATE, bounded dedup address sets. Never emit addresses or
      * store them in the count-only Report.
      */
-    std::uint32_t seenTables[kMaxUnique]{};
-    std::uint32_t seenArrays[kMaxUnique]{};
-    std::size_t nt=0u,na=0u;
+    std::uint32_t seenChildTables[kMaxUnique]{};
+    std::uint32_t seenChildArrays[kMaxUnique]{};
+    std::uint32_t seenCandidateTables[kMaxUnique]{};
+    std::uint32_t seenCandidateArrays[kMaxUnique]{};
+    std::size_t nct=0u,nca=0u,ndt=0u,nda=0u;
     const auto inspect=[&](
-       const std::uint8_t* bytes,std::size_t size,Section& output)->bool {
+       const std::uint8_t* bytes,std::size_t size,Section& output,
+       std::uint32_t (&seenTables)[kMaxUnique],
+       std::uint32_t (&seenArrays)[kMaxUnique],
+       std::size_t& nt,std::size_t& na)->bool {
         const auto readWord=[&](std::size_t offset)->std::uint32_t {
             if(offset+sizeof(std::uint32_t)>size)return 0u;
             std::uint32_t v=0u;
@@ -135,10 +140,13 @@ inline bool Survey(
     };
     for(std::size_t i=0u;i<image.childCount;++i)
         if(!inspect(image.children[i],sizeof(image.children[i]),
-                    result.children))return false;
+                    result.children,seenChildTables,seenChildArrays,
+                    nct,nca))return false;
     for(std::size_t i=0u;i<image.arrayCount;++i)
         if(!inspect(image.arrays[i],sizeof(image.arrays[i]),
-                    result.candidateDescriptors))return false;
+                    result.candidateDescriptors,
+                    seenCandidateTables,seenCandidateArrays,
+                    ndt,nda))return false;
     const auto consistent=[](const Section& s)->bool {
         return s.tableUnique==s.tableValid+s.tableRejected &&
             s.tableEdges==s.tableUnique+s.tableRepeated &&
