@@ -173,6 +173,15 @@ def self_test() -> None:
         corrupted=bytearray(b)
         corrupted[at]=byte
         must_fail(bytes(corrupted),digest(bytes(corrupted)))
+    # A RET 8 in a different virtual method must not be accepted as
+    # ClientActive's own epilogue even when it lies within 128 bytes.
+    wrong_method=bytearray(b)
+    wrong_method[0x580+32]=0x90
+    wrong_method[0x5c0:0x5c4]=b'\xc2\x08\x00\xcc'
+    must_fail(bytes(wrong_method),digest(bytes(wrong_method)))
+    aliased_next=bytearray(b)
+    struct.pack_into('<I',aliased_next,0x860+12,0x10000000+0x1180)
+    must_fail(bytes(aliased_next),digest(bytes(aliased_next)))
     print('PASS owner-original ClientActive PE32 read-only preflight synthetic negatives')
 
 
