@@ -98,3 +98,36 @@ then move from this synthetic boundary to an independently owned
 base ClientActive player-activation leaf or a strictly read-only owner-original
 callback witness. Do not equate any synthetic test with playable Windows,
 Android or Quest execution.
+
+## Retail-static owner-only preflight (no game execution)
+
+The original-free Python tool at
+'pc/independent_slot0/Owner-ClientActiveReadonlyPreflight.py' accepts an
+owner-local original 'server.dll' path and an independently known expected
+SHA-256. It parses PE32 headers, requires unique 'ServerGameClients003'
+registration, follows the factory's constant singleton pointer and the
+object's vtable through mapped sections, and validates that virtual slot2
+targets an executable method with the expected two-argument x86 epilogue.
+
+It **does not** load, call, disassemble, patch, upload, or copy any game DLL,
+and does not emit original addresses or bytes. The script embeds **no
+binary-derived RVA**. It finds the interface using publicly known interface
+name and generic x86 PE32 registration conventions. The built-in
+'--self-test' uses a wholly synthetic 3-section PE fixture, with deliberate
+bad digests, missing names/registration, corrupt factory, invalid slot2 and
+bad epilogue rejected.
+
+Locally, both the synthetic preflight self-test and a private owner-only
+read-only check against the SHA-authenticated retail 2006 PE32 'server.dll'
+passed. No original DLL was added to the repository or CI. The focused
+Win32 workflow runs **only** the synthetic self-test, never the owner's DLL.
+
+To reproduce privately after obtaining the authorized original DLL and
+expected whole-file digest independently:
+
+    python pc/independent_slot0/Owner-ClientActiveReadonlyPreflight.py --server PRIVATE_SERVER_DLL_PATH --sha256 EXPECTED_64_HEX
+
+A passing static ABI preflight does **not** establish that the engine
+actually invoked slot2, that the player/edict lifetimes match, or that
+the independent replacement can be safely installed. Those are separate
+retail executable validation gates.
