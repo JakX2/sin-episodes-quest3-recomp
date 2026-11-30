@@ -406,9 +406,16 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
              */
             const int recompile_server_slot10=server_role &&
                 sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES");
-            const int installed=sin_phase1837_install_original(
+            /* Phase1838: original-authenticated native server slot9
+             * tick interval, separately opted in. Default server and
+             * both prior independent client methods unchanged.
+             */
+            const int recompile_server_slot9=server_role &&
+                sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL");
+            const int installed=sin_phase1838_install_original(
                 instance,sin_original,server_role,sin_proxy_log_original_init,
-                recompile_slot29,recompile_slot5,recompile_server_slot10);
+                recompile_slot29,recompile_slot5,
+                recompile_server_slot10,recompile_server_slot9);
             sin_trace_event(installed?"init-witness-armed":
                 "init-witness-unavailable",name,(DWORD)(installed?0u:1u));
             if(recompile_slot29)
@@ -423,6 +430,10 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                 sin_trace_event(installed?"server-slot10-recompiled-armed":
                     "server-slot10-recompiled-unavailable",name,
                     installed?10u:1u);
+            if(recompile_server_slot9)
+                sin_trace_event(installed?"server-slot9-recompiled-armed":
+                    "server-slot9-recompiled-unavailable",name,
+                    installed?9u:1u);
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",
