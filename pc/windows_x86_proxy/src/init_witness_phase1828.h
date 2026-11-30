@@ -136,6 +136,11 @@ int sin_phase1843_enable_published_client_classes(void);
  * Requires the same registry/descriptors/root source validation chain.
  */
 int sin_phase1844_enable_published_server_classes(void);
+/* Phase1845: separate explicit SHA-gated compatibility switch. Once
+ * engine assigns 0..163 to OWN ServerClass nodes, validate and mirror
+ * ONLY the IDs back to the original static ServerClass descriptors.
+ */
+int sin_phase1845_enable_server_classid_mirror(void);
 
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
@@ -198,6 +203,7 @@ int sin_phase1842_enable_owned_network_roots_test(void);
 /* Native fake-original Win32 test only, never production SHA bypass. */
 int sin_phase1843_enable_published_client_classes_test(void);
 int sin_phase1844_enable_published_server_classes_test(void);
+int sin_phase1845_enable_server_classid_mirror_test(void);
 #endif
 
 #ifdef __cplusplus

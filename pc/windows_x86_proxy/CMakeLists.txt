@@ -128,6 +128,17 @@ sin_pc_configure(sin_phase1842_owned_network_roots_test
 add_test(NAME sin_phase1842_originalfree_owned_network_root_abi
   COMMAND $<TARGET_FILE:sin_phase1842_owned_network_roots_test>)
 
+# Phase1845: 164-ID mirror from engine-owned ServerClass nodes to exact validated
+# original static ServerClass::m_ClassID words, opt-in and preflight-gated.
+add_executable(sin_phase1845_server_classid_mirror_test
+  tests/test_server_classid_mirror_phase1845.cpp)
+set_target_properties(sin_phase1845_server_classid_mirror_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+sin_pc_configure(sin_phase1845_server_classid_mirror_test
+  sin_phase1845_server_classid_mirror_test)
+add_test(NAME sin_phase1845_originalfree_164_server_static_id_mirror
+  COMMAND $<TARGET_FILE:sin_phase1845_server_classid_mirror_test>)
+
 # Phase1844: server class 20B nodes, borrowed original SendTables, engine-written class IDs.
 add_executable(sin_phase1844_published_server_classes_test
   tests/test_published_server_classes_phase1844.cpp)

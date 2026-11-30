@@ -23,6 +23,7 @@ param(
   [switch]$BuildOwnedNetworkTableRoots,
   [switch]$PublishClientClassList,
   [switch]$PublishServerClassList,
+  [switch]$MirrorServerClassIds,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -47,6 +48,9 @@ function Format-SiNOwnerExitDiagnostic {
     $LaunchedPid,$ExitCode,$hex,$classification)
 }
 
+if ($MirrorServerClassIds -and -not $PublishServerClassList) {
+  throw 'MirrorServerClassIds requires PublishServerClassList and the authenticated original server 164-class source'
+}
 if ($PublishServerClassList -and -not $BuildOwnedNetworkTableRoots) {
   throw 'PublishServerClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
 }
@@ -230,6 +234,7 @@ $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CL
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
 $previousPublishedClient = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES','Process')
 $previousPublishedServer = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES','Process')
+$previousMirrorServerIds = [Environment]::GetEnvironmentVariable('SIN_PC_MIRROR_SERVER_CLASSIDS','Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -254,6 +259,8 @@ $publishedClientSetting='0'
 if ($PublishClientClassList) { $publishedClientSetting='1' }
 $publishedServerSetting='0'
 if ($PublishServerClassList) { $publishedServerSetting='1' }
+$mirrorServerIdSetting='0'
+if ($MirrorServerClassIds) { $mirrorServerIdSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -268,6 +275,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $publishedClientSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $publishedServerSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_MIRROR_SERVER_CLASSIDS', $mirrorServerIdSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -369,6 +377,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $previousPublishedClient, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $previousPublishedServer, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_MIRROR_SERVER_CLASSIDS', $previousMirrorServerIds, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -598,6 +607,24 @@ if ($InitWitness) {
         $_.Contains('role=server phase=server-published-assigned-ids-observed') -and
         $_ -match '(?:^|\s)detail=164\s*$' }).Count -gt 0) {
         Write-Output ("ORIGINAL_SERVER_OWN_CLASS_IDS_SEQUENTIAL_ON_GETTER: pid={0} class_ids=0..163; observed only if server getter called again after assignment" -f $witnessPid)
+      }
+    }
+    if ($MirrorServerClassIds) {
+      # Repaired Phase1844 compatibility: after the engine assigns IDs to
+      # OWN nodes, mirror ONLY 164 IDs into authenticated original static
+      # ServerClass records, leaving SendTables and other fields unchanged.
+      $armed=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-source-classid-mirror-armed') }).Count -gt 0
+      $mirrored=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-source-ids-mirrored') -and
+        $_ -match '(?:^|\s)detail=164\s*$' }).Count -gt 0
+      if ($armed -and $mirrored) {
+        Write-Output ("ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRRORED: pid={0} ids=164; original static m_ClassID fields now match engine-owned 0..163, original SendTables and baseline indices retained" -f $witnessPid)
+      } elseif (@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-source-ids-mirror-rejected') }).Count -gt 0) {
+        Write-Warning ("ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRROR_REJECTED: pid={0}; source mismatch or write gate rejected; do NOT claim synchronized server IDs" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRROR_UNPROVEN: pid={0}; engine-owned IDs may be assigned but original static class IDs were not verified" -f $witnessPid)
       }
     }
     if ($BuildOwnedNetworkTableRoots) {

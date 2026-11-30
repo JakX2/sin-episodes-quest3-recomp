@@ -11,6 +11,7 @@
 #include "class_registry_manifest_phase1839.hpp"
 #include "../src/published_client_classes_phase1843.hpp"
 #include "../src/published_server_classes_phase1844.hpp"
+#include "../src/server_classid_mirror_phase1845.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1245,6 +1246,132 @@ static int TestPhase1844NativeLiveServerRegistry(void) {
                  "Phase1844 negative case failed vtable restoration");
 }
 
+
+/*
+ * Phase1845 native Win32 end-to-end ID compatibility:
+ * Source engine assigns IDs to OWNED ServerClass nodes, then the
+ * next native getter mirrors those 164 IDs into ORIGINAL static
+ * source nodes whose addresses are returned by GetServerClass().
+ * No source SendTables, names, linked-list topology or baseline
+ * string-table index are changed by the mirror.
+ */
+static int TestPhase1845NativeClassIdMirror(void) {
+    static SyntheticServerClassNodePhase1839 classes[164];
+    static sin_phase1842::SendTable32 tables[164];
+    void *server_table[31];
+    SyntheticGameDLL server;
+    void *server_global=NULL;
+    void* (__fastcall *old_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    size_t i;
+    for(i=0u;i<164u;++i) {
+        memset(&classes[i],0,sizeof(classes[i]));
+        memset(&tables[i],0,sizeof(tables[i]));
+        classes[i].networkName=sin_phase1839_test_manifest::kServerNames[i];
+        classes[i].next=i+1u<164u?(void*)&classes[i+1u]:NULL;
+        classes[i].classId=-1;
+        classes[i].initialized=-1; // instance baseline string-table index
+        classes[i].sendTable=&tables[i];
+        tables[i].name=(std::uint32_t)(uintptr_t)
+            sin_phase1842_catalog::kSendRoots[i].name;
+        tables[i].propCount=sin_phase1842_catalog::kSendRoots[i].declaredProps;
+        tables[i].props=tables[i].propCount>0?0x10101010u:0u;
+    }
+    MakeServerTable(server_table);
+    memcpy(&server_table[10],&old_slot10,sizeof(old_slot10));
+    memset(&server,0,sizeof(server));
+    server.vptr=server_table;
+    server_global=&classes[0];
+    ResetLogs();
+    if(!Check(!sin_phase1845_enable_server_classid_mirror() &&
+              !sin_phase1845_enable_server_classid_mirror_test(),
+              "Phase1845 mirror enabled without installed server proxy"))
+        return 0;
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe),
+          "Phase1845 server native proxy installation failed"))return 0;
+    if(!Check(!sin_phase1845_enable_server_classid_mirror_test() &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              !sin_phase1845_enable_server_classid_mirror_test() &&
+              sin_phase1844_enable_published_server_classes_test() &&
+              !sin_phase1845_enable_server_classid_mirror() &&
+              sin_phase1845_enable_server_classid_mirror_test(),
+              "Phase1845 mirror bypassed full owned publication source gates"))
+        return 0;
+    auto* head=(SyntheticServerClassNodePhase1839*)
+        ServerGetClassesMethod(server.vptr)(&server);
+    if(!Check(head!=NULL && head!=classes && head[0].classId==-1 &&
+              classes[0].classId==-1 &&
+              head[163].next==NULL,
+              "native server getter did not publish independent 164-node list"))
+        return 0;
+    // Premature second getter must not write partially assigned IDs.
+    head[0].classId=0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==head &&
+              classes[0].classId==-1 &&
+              classes[163].classId==-1,
+              "server original ID write happened before full assignment"))
+        return 0;
+    for(i=0u;i<164u;++i)head[i].classId=(int)i;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==head,
+              "native getter lost the owned class list after assignment"))
+        return 0;
+    for(i=0u;i<164u;++i) {
+        if(!Check(classes[i].classId==(int)i &&
+                  classes[i].initialized==-1 &&
+                  classes[i].sendTable==&tables[i] &&
+                  classes[i].next==(i+1u<164u?(void*)&classes[i+1u]:NULL),
+                  "original source class was not ID-mirrored or other fields changed"))
+            return 0;
+    }
+    bool sawMirror=false, sawWriteCount=false;
+    for(i=0u;i<observed;++i) {
+        if(strcmp(observations[i],"server-published-source-ids-mirrored")==0 &&
+           results[i]==164u)sawMirror=true;
+        if(strcmp(observations[i],"server-published-source-id-writes")==0 &&
+           results[i]==164u)sawWriteCount=true;
+    }
+    if(!Check(sawMirror && sawWriteCount,
+              "native full original static class-ID mirror witness absent"))
+        return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==head &&
+              classes[163].classId==163,
+              "source class mirror repeated or pointer changed on later getter"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(server.vptr==server_table,
+              "Phase1845 original singleton vptr not restored"))
+        return 0;
+
+    // If source metadata fails validation, never modify a source ID.
+    for(i=0u;i<164u;++i)classes[i].classId=-1;
+    tables[0].propCount+=1;
+    memset(&server,0,sizeof(server));
+    server.vptr=server_table;
+    ResetLogs();
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe) &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              sin_phase1844_enable_published_server_classes_test() &&
+              sin_phase1845_enable_server_classid_mirror_test(),
+              "Phase1845 invalid source negative case not armed"))
+        return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&classes[0] &&
+              classes[0].classId==-1 &&
+              classes[163].classId==-1,
+              "invalid source returned OWN server list or wrote original IDs"))
+        return 0;
+    sin_phase1828_restore();
+    return Check(server.vptr==server_table,
+                 "Phase1845 rejected-source case failed to restore vptr");
+}
+
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -1327,6 +1454,7 @@ int main(void) {
     if(!TestPhase1841NativeOwnedClassDescriptors())return 17;
     if(!TestPhase1843NativeLiveClientRegistry())return 18;
     if(!TestPhase1844NativeLiveServerRegistry())return 19;
+    if(!TestPhase1845NativeClassIdMirror())return 20;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
