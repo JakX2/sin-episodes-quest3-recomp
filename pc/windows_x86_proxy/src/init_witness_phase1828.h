@@ -43,6 +43,18 @@ int sin_phase1828_install_original(
     int server_role,
     SinPhase1828Trace observer);
 
+/* Phase1835: independently recompile ORIGINAL VClient011 vtable slot29
+ * only when enable_client_slot29=1, original whole-DLL SHA matches, and
+ * the complete original singleton/vtable/slot29 address checks pass.
+ * The default older API still changes ONLY slot0, unchanged.
+ */
+int sin_phase1835_install_original(
+    void *actual_original_interface,
+    HMODULE original_module,
+    int server_role,
+    SinPhase1828Trace observer,
+    int enable_client_slot29);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -63,6 +75,12 @@ DWORD sin_phase1831_test_source_flag(
 int sin_phase1828_install_synthetic(
     void *test_object,void **expected_test_vtable,
     void *expected_test_slot_zero,int server_role,
+    SinPhase1828Trace observer);
+
+/* Original-free native ABI regression; production never calls this. */
+int sin_phase1835_install_synthetic_client_slot29(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot29,
     SinPhase1828Trace observer);
 #endif
 
