@@ -33,6 +33,14 @@ int main(int argc,char** argv) {
     classes::Catalog source;
     assert(source.Load(input)&&source.Size()==191u);
     auto image=native::Image::Build(source);
+    // Before traversal, the native32 arena constructor zero-initializes
+    // both the auxiliary DWORD and the two state bytes on each generated
+    // RecvTable. WalkRoots intentionally marks +17 once a table is visited.
+    for(const auto table:image.dynamicTableTokens) {
+        assert(image.arena.Read32(table+8u)==0u &&
+               image.arena.Read8(table+16u)==0u &&
+               image.arena.Read8(table+17u)==0u);
+    }
     // Original Phase1700 defaults to one blocked overlay child.
     const auto old=image.WalkFromClientClassRoots();
     assert(old.visitedTables==224u&&old.visitedProperties==1796u &&
@@ -58,9 +66,11 @@ int main(int argc,char** argv) {
         assert(nativeName>=native::kArenaBaseVA &&
                nativeName<0x24300000u && // host token, not original DLL VA
                image.arena.ReadString(nativeName)==originalName);
+        // WalkFromClientClassRoots() marks every reached table visited.
+        // This is a POST-walk assertion; +17 must be 1, not ctor-zero.
         assert(image.arena.Read32(table+8u)==0u &&
                image.arena.Read8(table+16u)==0u &&
-               image.arena.Read8(table+17u)==0u);
+               image.arena.Read8(table+17u)==1u);
         const auto parent=image.staticPropArrayTokens[route.parentTableOrdinal]+
             static_cast<std::uint32_t>(route.parentSlot*60u);
         assert(image.arena.Read32(parent+4u)==5u &&
