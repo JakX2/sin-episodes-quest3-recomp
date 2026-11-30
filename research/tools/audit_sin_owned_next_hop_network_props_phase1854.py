@@ -3,10 +3,11 @@
 
 The Phase1852 owner Windows trace measured 4 client + 4 server raw second-hop
 nested table links and 2 server raw array-candidate links, NOT original
-network execution edges. The Phase1853 bounded header survey is CI-proven
-but is awaiting its own original-game owner test. Phase1854 is a portable
-private image-builder library and synthetic test only: no game-facing
-code path, original code, or provenance pointers are emitted.
+network execution edges. The Phase1853 bounded header survey was subsequently owner-tested in the
+original commercial game: 4 client tables with 145 children, 4 server
+tables with 144 children, plus 2 server array descriptors, zero rejects.
+Phase1855 now integrates the independently tested Phase1854 builder behind
+that strict source shape; its copied graphs remain PRIVATE only.
 """
 import argparse
 from pathlib import Path
@@ -96,12 +97,23 @@ def main():
         "GetProcAddress(","WriteProp(","InvokeOriginal(","std::fwrite(",
         "PublishClient","PublishServer","GetAllClasses("):
         assert forbidden not in code,forbidden
-    # Deliberately keep this untrusted original-memory reader OFF
-    # the real Windows-game path until Phase1853's owner header
-    # survey determines the actual Source table fan-outs.
-    assert "owned_next_hop_network_props_phase1854.hpp" not in FILES[
-        "production"].read_text()
-    print("PASS Phase1854 original-free source-only private second-hop RecvProp60/SendProp76 image builder; separate test-only untrusted Source reader, bounded source names/children, invalid/unreadable/overflow rejection, no game engine publication")
+    # Phase1853 original-game owner evidence now authenticates the
+    # exact 4+4 second-hop tables, 145+144 declared child slots and
+    # 2 valid external server candidate array descriptors. The
+    # Phase1855 live integration is restricted to that original
+    # observed shape, and does NOT publish the copy to Source.
+    production=FILES["production"].read_text()
+    assert '#include "owned_next_hop_network_props_phase1854.hpp"' in production
+    assert "second.children.tableUnique==4u" in production
+    assert "server?144u:145u" in production
+    assert "server?2u:0u" in production
+    assert "sin_phase1854::BuildClient(" in production
+    assert "sin_phase1854::BuildServer(" in production
+    assert "sin_phase1851::ValidateClient(" in production
+    assert "sin_phase1851::ValidateServer(" in production
+    assert "client-own-second-props-rejected" in production
+    assert "server-own-second-props-skipped" in production
+    print("PASS Phase1854/1855 original-free strict owner-verified 4+4 table and 145+144 child gate, guarded read-only second-hop RecvProp60/SendProp76 private image builder, no engine network graph publication")
 
 if __name__=="__main__":
     main()
