@@ -92,6 +92,8 @@ def source_check():
     ):
         if marker not in bridge:
             raise ValueError("production GetTickInterval missing "+marker)
+    if bridge.count("commandline=accessor();")!=2:
+        raise ValueError("native implementation must call engine CommandLine twice as original method does")
     for marker in (
         'sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL")',
         "sin_phase1838_install_original(",
@@ -114,6 +116,7 @@ def source_check():
         "TestServerTickIntervalRecompiled()",
         "SyntheticCheckParm(",
         "SyntheticParmValueInt(",
+        "g_synthetic_commandline_accessor_calls==9u",
         "-tickrate 10 must use 0.015 default",
         "-tickrate 60 engine interface",
         "default opt-out altered original tick interval",
