@@ -220,6 +220,86 @@ int main(int argc,char** argv){
            duplicated_out.systems_restored==1&&
            duplicated.seq=="(r)(r)(o)Dw(A)(Y)ZEHVG");
 
+    // The entity callback can append an owned game system. The snapshot for
+    // OnRestore must be taken only AFTER entity restoration, not at entry.
+    Fixture appended;appended.transition=true;appended.state.level_ready=true;
+    appended.storage=0x5000u;
+    appended.state.transition_vector=&appended.storage;
+    appended.state.transition_cache=&appended.storage;
+    appended.state.transition_count=appended.state.transition_capacity=1;
+    appended.state.transition_grow=-1;
+    sin_independent::EntityHandleEntry appended_entries[1]{};
+    appended_entries[0].serial=5;
+    appended_entries[0].entity=reinterpret_cast<CBaseEntity*>(appended.actor);
+    rc::Bindings appended_bind{};
+    appended_bind.context=&appended;appended_bind.entries=appended_entries;
+    appended_bind.entry_count=1;
+    appended_bind.restore_entity=[](void* p,void* entity) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.transition&&entity==f.actor&&f.startup.registry.count==1);
+        f.seq+='r';
+        f.startup.registry.systems[1]=&f.manager;
+        f.startup.registry.count=2;
+        return 1;
+    };
+    appended_bind.restore_system=[](void* p,void* system) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.transition&&f.startup.registry.count==2);
+        if(system==&f.system)f.seq+='o';
+        else if(system==&f.manager)f.seq+='p';
+        else assert(false);
+        return 1;
+    };
+    b=appended.bind();
+    b.system_activate=[](void* p,void* system) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(!f.transition);
+        if(system==&f.system)f.seq+='Y';
+        else if(system==&f.manager)f.seq+='y';
+        else assert(false);
+        return 1;
+    };
+    rc::Result appended_out{};
+    assert(finish_restore(&appended.state,&b,&appended_bind,&appended_out)&&
+           appended_out.completed&&appended_out.entities_restored==1&&
+           appended_out.systems_restored==2&&appended_out.activation.systems==2&&
+           appended_out.scopes_entered==3&&appended_out.scopes_closed==3&&
+           appended.seq=="(r)(o)(p)Dw(A)(Y)(y)ZEHVG");
+
+    // A vector-release callback can likewise add a system. The count must
+    // be captured after release, and the callback order remains observable.
+    Fixture release_added;release_added.transition=true;release_added.state.level_ready=true;
+    release_added.state.transition_vector=&release_added.storage;
+    release_added.state.transition_cache=&release_added.storage;
+    release_added.state.transition_count=0;release_added.state.transition_capacity=1;
+    release_added.state.transition_grow=0;
+    rc::Bindings release_added_bind=appended_bind;
+    release_added_bind.context=&release_added;
+    release_added_bind.entries=nullptr;release_added_bind.entry_count=0;
+    release_added_bind.restore_entity=[](void*,void*) noexcept ->int{
+        assert(false);return 0;
+    };
+    b=release_added.bind();
+    b.release=[](void* p,void* addr) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(addr==&f.storage&&f.transition);
+        f.seq+='F';
+        f.startup.registry.systems[1]=&f.manager;
+        f.startup.registry.count=2;
+        return 1;
+    };
+    b.system_activate=[](void* p,void* system) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition);
+        if(system==&f.system)f.seq+='Y';
+        else if(system==&f.manager)f.seq+='y';
+        else assert(false);
+        return 1;
+    };
+    rc::Result release_added_out{};
+    assert(finish_restore(&release_added.state,&b,&release_added_bind,&release_added_out)&&
+           release_added_out.completed&&release_added_out.vector_released&&
+           release_added_out.systems_restored==2&&release_added_out.activation.systems==2&&
+           release_added.seq=="F(o)(p)Dw(A)(Y)(y)ZEHVG");
+
     // A restoration callback failure is not a successful load; its engine
     // scope is still closed, state stays active, and repeated delivery fails.
     Fixture rejected;rejected.transition=true;rejected.state.level_ready=true;
