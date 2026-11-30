@@ -134,9 +134,11 @@ inline Status CaptureProp(sin_phase1839::ReadFn read,void* context,
     /* Do not accidentally treat a Source SendProp vtable as a name:
      * all real original SendProps have a C++ virtual destructor.
      */
-    if(send && (ReadWord(data,sin_phase1848_abi::kVptrOffset)<0x10000u ||
-                (ReadWord(data,sin_phase1848_abi::kVptrOffset)&3u)!=0u))
-        return Status::PropMismatch;
+    if constexpr(send) {
+        const auto vptr=ReadWord(data,sin_phase1848_abi::kVptrOffset);
+        if(vptr<0x10000u || (vptr&3u)!=0u)
+            return Status::PropMismatch;
+    }
     if(type>maxType || (expectedType<=5u && type!=expectedType) ||
        !ReadPropName(read,context,ReadWord(data,nameOffset),name))
         return Status::PropMismatch;
@@ -310,9 +312,11 @@ inline bool ValidateImage(const Image& image,std::uint32_t base,
              offsetof(Image,names)+i*kPropNameBytes,expected) ||
            ReadWord(image.data[i],nameOffset)!=expected)
             return false;
-        if(isSend && (ReadWord(image.data[i],0u)<0x10000u ||
-                      (ReadWord(image.data[i],0u)&3u)!=0u))
-            return false;
+        if constexpr(isSend) {
+            const auto vptr=ReadWord(image.data[i],0u);
+            if(vptr<0x10000u || (vptr&3u)!=0u)
+                return false;
+        }
         const auto type=ReadWord(image.data[i],typeOffset);
         if(type>(checkClientTypes?5u:7u) ||
            (checkClientTypes && type!=sin_phase1846_types::Type(i)))
