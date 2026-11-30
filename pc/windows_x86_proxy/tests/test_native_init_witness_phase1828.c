@@ -37,8 +37,8 @@ typedef struct SyntheticGameDLL {
     unsigned arg_mismatches;
 } SyntheticGameDLL;
 
-static char observations[8][72];
-static DWORD results[8];
+static char observations[16][72];
+static DWORD results[16];
 static size_t observed=0;
 
 static void __cdecl Observe(const char *event,DWORD outcome) {
@@ -903,21 +903,27 @@ static int TestPhase1841NativeOwnedClassDescriptors(void) {
     client_global=&clientNodes[0];
     ResetLogs();
     if(!Check(!sin_phase1841_enable_owned_class_descriptors() &&
-              !sin_phase1841_enable_owned_class_descriptors_test(),
+              !sin_phase1841_enable_owned_class_descriptors_test() &&
+              !sin_phase1842_enable_owned_network_roots() &&
+              !sin_phase1842_enable_owned_network_roots_test(),
               "Phase1841 native descriptor builder enabled before authenticated class getters"))return 0;
     if(!Check(sin_phase1836_install_synthetic_client_slot5(
           &client,client_table,client_table[0],client_table[5],
           &client_global,0,NULL,Observe),
           "Phase1841 native client class getter not installed"))return 0;
-    if(!Check(!sin_phase1841_enable_owned_class_descriptors_test(),
-              "Phase1841 descriptor build allowed without class snapshot"))return 0;
+    if(!Check(!sin_phase1841_enable_owned_class_descriptors_test() &&
+              !sin_phase1842_enable_owned_network_roots_test(),
+              "Phase1841/1842 descriptor and root build allowed without class snapshot"))return 0;
     if(!Check(sin_phase1839_enable_registry_snapshot_test(),
               "Phase1841 client metadata census could not be armed"))return 0;
-    if(!Check(!sin_phase1841_enable_owned_class_descriptors() &&
-              sin_phase1841_enable_owned_class_descriptors_test(),
+    if(!Check(!sin_phase1842_enable_owned_network_roots_test() &&
+              !sin_phase1841_enable_owned_class_descriptors() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              !sin_phase1842_enable_owned_network_roots() &&
+              sin_phase1842_enable_owned_network_roots_test(),
               "Phase1841 client builder not restricted to original SHA or fake-source test"))return 0;
     if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&clientNodes[0] &&
-              client.other_calls==0u && observed==7u &&
+              client.other_calls==0u && observed==10u &&
               strcmp(observations[0],"client-registry-snapshot-count")==0 &&
               results[0]==191u &&
               strcmp(observations[1],"client-registry-snapshot-source-match")==0 &&
@@ -930,14 +936,20 @@ static int TestPhase1841NativeOwnedClassDescriptors(void) {
               results[4]==27u &&
               strcmp(observations[5],"client-own-descriptor-unresolved-recvtables")==0 &&
               results[5]==191u &&
-              strcmp(observations[6],"client-slot5-recompiled-called")==0,
+              strcmp(observations[6],"client-own-network-roots-count")==0 &&
+               results[6]==191u &&
+               strcmp(observations[7],"client-own-network-roots-declared-recvprops")==0 &&
+               results[7]==939u &&
+               strcmp(observations[8],"client-own-network-roots-unresolved-recvprops")==0 &&
+               results[8]==939u &&
+               strcmp(observations[9],"client-slot5-recompiled-called")==0,
               "native client getter failed exact 191/164/27 independently owned descriptor construction"))return 0;
     if(!Check(strcmp(clientNodes[0].networkName,clientFirst)==0 &&
               clientNodes[0].next==&clientNodes[1] &&
               clientNodes[0].classId==-1,
               "client original fake source descriptor was modified"))return 0;
     if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&clientNodes[0] &&
-              observed==7u,
+              observed==10u,
               "client independent owned descriptors rebuilt twice"))return 0;
     sin_phase1828_restore();
     if(!Check(client.vptr==client_table,
@@ -954,11 +966,14 @@ static int TestPhase1841NativeOwnedClassDescriptors(void) {
           &server_global,Observe),
           "Phase1841 server original fake class getter not installed"))return 0;
     if(!Check(sin_phase1839_enable_registry_snapshot_test() &&
+              !sin_phase1842_enable_owned_network_roots_test() &&
               !sin_phase1841_enable_owned_class_descriptors() &&
-              sin_phase1841_enable_owned_class_descriptors_test(),
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              !sin_phase1842_enable_owned_network_roots() &&
+              sin_phase1842_enable_owned_network_roots_test(),
               "Phase1841 server owned-descriptor build arm not isolated to authenticated originals"))return 0;
     if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&serverNodes[0] &&
-              server.other_calls==0u && observed==7u &&
+              server.other_calls==0u && observed==10u &&
               strcmp(observations[0],"server-registry-snapshot-count")==0 &&
               results[0]==164u &&
               strcmp(observations[1],"server-registry-snapshot-source-match")==0 &&
@@ -971,14 +986,20 @@ static int TestPhase1841NativeOwnedClassDescriptors(void) {
               results[4]==164u &&
               strcmp(observations[5],"server-own-descriptor-unresolved-sendtables")==0 &&
               results[5]==164u &&
-              strcmp(observations[6],"server-slot10-recompiled-called")==0,
+              strcmp(observations[6],"server-own-network-roots-count")==0 &&
+               results[6]==164u &&
+               strcmp(observations[7],"server-own-network-roots-declared-sendprops")==0 &&
+               results[7]==858u &&
+               strcmp(observations[8],"server-own-network-roots-unresolved-sendprops")==0 &&
+               results[8]==858u &&
+               strcmp(observations[9],"server-slot10-recompiled-called")==0,
               "native server getter failed independently owned 164-node source ID descriptors"))return 0;
     if(!Check(strcmp(serverNodes[0].networkName,serverFirst)==0 &&
               serverNodes[0].next==&serverNodes[1] &&
               serverNodes[0].classId==-1,
               "server original preassignment nodes modified by independent builder"))return 0;
     if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&serverNodes[0] &&
-              observed==7u,
+              observed==10u,
               "server native descriptor source getter rebuilt snapshot twice"))return 0;
     sin_phase1828_restore();
     return Check(server.vptr==server_table,
