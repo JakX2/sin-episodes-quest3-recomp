@@ -14,7 +14,8 @@ Phase1835 moves one original game interface function into our independently comp
 - Original vtable full 192-byte SHA256: 9d28eccf91315f7a6ecc2394386d7b4077919d8649d34297a951eb7a1cafa664.
 - Exact original virtual SLOT INDEX 29 (zero based) points to VA 0x240FDC70, RVA 0x0FDC70.
 - The complete 6-byte x86 function body SHA256 is 4dfa65851b94f5b9cbe06a21f716647003f4eb072bbae0a8d0309576e6b94f32.
-- Six-byte disassembly semantics: MOV EAX,0x30; RET. No memory writes, engine query, original method call, stack parameters, or this-pointer dereference. The native method returns integer 48, with zero stack cleanup. Its semantic class name is NOT inferred from this evidence alone.
+- Six-byte disassembly semantics: MOV EAX,0x30; RET. No memory writes, engine query, original method call, stack parameters, or this-pointer dereference. The native method returns integer 48, with zero stack cleanup.
+- Additional matching SDK evidence: the user-provided original-era source-sdk-2004-master.zip contains src_mod/public/cdll_int.h, whose IBaseClientDLL class declares CLIENT_DLL_INTERFACE_VERSION "VClient011", with virtual slot index 29 (zero-based) named GetSpriteSize() const. Its comment states the engine uses the returned sizeof(CEngineSprite) to allocate sprite memory. Original binary return 0x30 confirms size 48 for this exact 2006 game build. Method name comes from the matching SDK ABI; original VA, slot and exact return come from the SHA-pinned SiN binary.
 
 All primary checks can be repeated locally against the unchanged original file. Never upload the original client.dll to GitHub:
 
@@ -24,7 +25,7 @@ The source auditor does not log raw original game bytes, only addresses and dige
 
 ## Actual independent Windows implementation
 
-Production pc/windows_x86_proxy/src/init_witness_phase1828.c, built as Win32 C++ for native x86 THISCALL-compatible bridging, now contains sin_client_slot29_recompiled and the explicit opt-in sin_phase1835_install_original entry. It returns independently constructed integer 48, never calls original slot29, and emits a bounded one-time event "client-slot29-recompiled-called" ONLY when the native game engine actually invokes that replacement.
+Production pc/windows_x86_proxy/src/init_witness_phase1828.c, built as Win32 C++ for native x86 THISCALL-compatible bridging, now contains sin_client_get_sprite_size_recompiled (IBaseClientDLL::GetSpriteSize) and the explicit opt-in sin_phase1835_install_original entry. It returns independently constructed integer 48, never calls original slot29, and emits a bounded one-time event "client-slot29-recompiled-called" ONLY when the native game engine actually invokes that replacement.
 
 The optional replacement is installed in the existing shadow vtable using one atomic singleton vptr swap. Every other original game-client virtual function pointer besides slot0 (Init witness) and slot29 is preserved exactly. The full original client module SHA, object singleton, full vtable address and exact slot29 function RVA must match before this change. Server proxy remains unchanged. The ordinary owner diagnostic leaves slot29 original: SIN_PC_RECOMPILE_CLIENT_SLOT29 is OFF by default.
 
