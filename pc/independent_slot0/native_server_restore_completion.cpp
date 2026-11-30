@@ -18,7 +18,11 @@ int complete(native_level::State* state,const native_level::Bindings* owner,
     if(!output)return 0;
     *output={};
     if(!state||!state->transition)return 0;
-    // The original completion helper is idempotent when not restoring.
+    // A previous partial completion may have cleared the restore bit before
+    // cleanup/activation failed. Never convert that failed state into success.
+    // Reentrant callers are likewise refused, including the inactive path.
+    if(state->busy||state->failed)return 0;
+    // The original completion helper is idempotent only for a healthy owner.
     if(!*state->transition){output->inactive=output->completed=1;return 1;}
     if(!owner||!hooks||!state->startup||!state->startup->game_init_complete||
        !state->level_ready||state->busy||state->failed||state->activation_attempted||
@@ -31,12 +35,10 @@ int complete(native_level::State* state,const native_level::Bindings* owner,
        (state->transition_count&&!state->transition_vector)||
        hooks->entry_count>sin_independent::kEntityHandleCapacity||
        (!hooks->entries&&hooks->entry_count)||
-       state->startup->registry.count>native_server_startup::registry_limit||
        (state->transition_vector&&state->transition_grow!=-1&&!owner->release))
         return 0;
 
     const unsigned initial_count=static_cast<unsigned>(state->transition_count);
-    const unsigned system_count=state->startup->registry.count;
     const sin_independent::EntityHandleView registry(hooks->entries,hooks->entry_count);
     state->busy=true;
     auto abort=[&]() noexcept -> int {
@@ -91,7 +93,12 @@ int complete(native_level::State* state,const native_level::Bindings* owner,
     }
     state->transition_cache=state->transition_vector;
 
-    // Live forward iteration through the initialized system registry.
+    // The original takes the system-count snapshot only when dispatch
+    // starts. Entity restoration and vector release callbacks can register
+    // systems; a count captured before them silently drops notifications.
+    // Freeze the count for the loop, but keep the entries live.
+    const unsigned system_count=state->startup->registry.count;
+    if(system_count>native_server_startup::registry_limit)return abort();
     // OnRestore must observe the restore byte still set.
     for(unsigned i=0;i<system_count;++i) {
         void* system=state->startup->registry.systems[i];
