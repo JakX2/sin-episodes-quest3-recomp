@@ -1,0 +1,50 @@
+name: Quest Q0 ARM64 module compile-only proof
+on:
+  push:
+    paths:
+      - "src/engine_probe.cpp"
+      - "include/sin_compat/engine_probe.h"
+      - "research/quest/probe/**"
+      - ".github/workflows/sin-quest-arm64-probe.yml"
+  pull_request:
+    paths:
+      - "src/engine_probe.cpp"
+      - "include/sin_compat/engine_probe.h"
+      - "research/quest/probe/**"
+      - ".github/workflows/sin-quest-arm64-probe.yml"
+
+jobs:
+  ndk-arm64-compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm locally available Android NDK toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          test -f "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+      - name: Configure isolated original-free arm64-v8a module
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S research/quest/probe -B build-quest-arm64 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26
+      - name: Compile
+        run: cmake --build build-quest-arm64 --parallel
+      - name: Verify the native ELF machine and exported original-free symbol
+        shell: bash
+        run: |
+          set -euo pipefail
+          module=build-quest-arm64/libsin_engine_probe.so
+          test -f "$module"
+          file "$module"
+          file "$module" | grep -Eq 'ELF 64-bit.*(ARM aarch64|aarch64)'
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$bin/llvm-readelf" -h "$module" | grep 'Machine:.*AArch64'
+          "$bin/llvm-nm" -D --defined-only "$module" | grep -E ' T sin_engine_probe_handshake_v1$'
+          echo 'PASS: compiled Android arm64-v8a shared module. No Android engine or Quest game-code callback was executed.'
