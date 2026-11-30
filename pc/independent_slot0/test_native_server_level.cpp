@@ -12,13 +12,28 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <memory>
+#include <cstdio>
 using namespace sin_port::native_level;
 template<class T>void put(void* a,unsigned off,T v){std::memcpy(static_cast<unsigned char*>(a)+off,&v,sizeof(v));}
+static void checkpoint(const char* label) noexcept {
+    std::fprintf(stderr,"level-test: %s\n",label);
+    std::fflush(stderr);
+}
 struct Fixture{
-    Startup startup;bool transition=false,finalize=true,load=false,autosave=true,activation_value=false;
+    // Startup contains ~34 KiB of math arrays plus registry state. This
+    // test retains many independent fixtures in main's scope; do not put
+    // every copy on the default PE32 thread stack.
+    std::unique_ptr<Startup> startup_storage=std::make_unique<Startup>();
+    Startup& startup=*startup_storage;
+    bool transition=false,finalize=true,load=false,autosave=true,activation_value=false;
     int kind=-1;const char* map="SE1_docks01";unsigned words[4]{1,2,3,4},storage=0,system=0,manager=0;
     State state{};std::string seq;unsigned events=0;void* mutate_hooks=nullptr;
     alignas(4) unsigned char actor[0x3b0]{},removed[0xbc]{},player[0xa0]{};
+    Fixture(const Fixture&)=delete;
+    Fixture& operator=(const Fixture&)=delete;
+    Fixture(Fixture&&)=delete;
+    Fixture& operator=(Fixture&&)=delete;
     Fixture(){startup.game_init_complete=true;startup.registry.count=1;startup.registry.systems[0]=&system;
         state.startup=&startup;state.transition=&transition;state.restore_finalize=&finalize;state.load_kind=&kind;state.current_map=&map;state.map_pair_words=words;
         state.transition_vector=&storage;state.transition_capacity=8;state.transition_count=3;state.transition_cache=&storage;
@@ -58,9 +73,12 @@ struct Fixture{
         return b;
     }
 };
+static_assert(sizeof(Fixture)<4096,"Level fixture must not embed the startup math tables");
 int main(int argc,char** argv){
+    checkpoint("entered main");
     assert(argc==3);auto client=LoadLibraryA(argv[1]),server=LoadLibraryA(argv[2]);assert(client&&server);
     auto get=reinterpret_cast<GetApi>(GetProcAddress(server,export_name));assert(get&&!GetProcAddress(client,export_name));const auto* api=get(1,sizeof(Api));assert(api);
+    checkpoint("loaded DLLs and level API");
     Fixture f;auto b=f.bind();Result o{};LevelArgs a{f.map,"entities",nullptr,nullptr,false,false};
     assert(api->level_init(&f.state,&a,&b,&o)&&o.completed&&o.descriptor==1&&o.parsed&&!o.load_called&&f.seq=="[PCENTMD]"&&!f.finalize&&f.words[1]==0xffffffffu);
     f.seq.clear();
@@ -442,6 +460,7 @@ int main(int argc,char** argv){
     const auto client_active=reinterpret_cast<ca::Invoke>(
         GetProcAddress(server,ca::export_name));
     assert(client_active&&!GetProcAddress(client,ca::export_name));
+    checkpoint("restore completion cases passed; ClientActive cases begin");
     Fixture outer;outer.transition=true;outer.load=true;
     b=outer.bind();a={outer.map,"entities","SE1_intro03","landmark",true,false};
     assert(api->level_init(&outer.state,&a,&b,&o)&&o.completed&&outer.transition);
@@ -955,6 +974,7 @@ int main(int argc,char** argv){
     // Connect the owned player activation leaf to real loaded-DLL restore
     // completion and the same owned identity graph used for later notices.
     // The test callbacks remain owner models, not retail player methods.
+    checkpoint("owned base ClientActive integration begins");
     Fixture integrated;integrated.transition=true;integrated.load=true;
     auto ib=integrated.bind();
     a={integrated.map,"entities","SE1_intro03","landmark",true,false};
@@ -1031,6 +1051,7 @@ int main(int argc,char** argv){
     assert(!client_active(&integrated_state,&integrated.state,&ib,integrated.player,false,
                           &integrated_bind,&integrated_result)&&
            integrated.seq.empty()&&integrated.transition&&!integrated_state.failed);
+    checkpoint("owned base admission refusal cases passed");
     // A restored game must skip the additional player operation.
     assert(client_active(&integrated_state,&integrated.state,&ib,integrated.player,true,
                          &integrated_bind,&integrated_result)&&
@@ -1042,6 +1063,7 @@ int main(int argc,char** argv){
            !ib.entity_scope&&!integrated_restore.restore_system&&
            integrated_result.restore.scopes_entered==2u&&
            integrated_result.restore.scopes_closed==2u);
+    checkpoint("saved-game activation and callback unregistration passed");
     ib.entity_scope=saved_scope;
     integrated_restore.restore_system=saved_system_restore;
     integrated_restore.restore_entity=outer_restore.restore_entity;
@@ -1070,6 +1092,7 @@ int main(int argc,char** argv){
     assert(!client_active(&integrated_state,&integrated.state,&ib,integrated.player,false,
                           &integrated_bind,&integrated_result)&&integrated.seq=="ca!");
 
+    checkpoint("owned base ClientActive integration passed");
     Fixture missing;b=missing.bind();a={missing.map,"entities",nullptr,nullptr,true,false};
     assert(api->level_init(&missing.state,&a,&b,&o)&&o.descriptor==2&&o.load_called&&!o.load_success&&o.parsed&&!o.restored&&!o.queued);
     Fixture background;b=background.bind();a={background.map,"entities",nullptr,nullptr,false,true};
@@ -1179,6 +1202,7 @@ int main(int argc,char** argv){
     // Native map pipeline is reachable from actual LevelInit slot2,
     // with no hosted parse_entities callback.
     namespace nm=sin_port::native_map;
+    checkpoint("level and event queue cases passed; map pipeline begins");
     Fixture pipeline_level;auto lb=pipeline_level.bind();lb.parse_entities=nullptr;
     nm::Bindings mp{};mp.context=&pipeline_level;
     mp.create=[](void* p,const char* cls,void** a) noexcept ->int{auto& f=*static_cast<Fixture*>(p);assert(!std::strcmp(cls,"item_dynamic_resupply"));*a=f.actor;return 1;};
@@ -1309,5 +1333,7 @@ int main(int argc,char** argv){
         assert(word(sl.scripts[0],0x3d4)==0x4001u&&word(sl.scripts[1],0x3d4)==0xffffffffu&&!word(sl.scripts[1],0x3a4)&&word(sl.npc,0x970)==0xffffffffu);
         assert(!activate_seq(&sl.state,nullptr,64,1,&level_b,&o,nullptr,&route,&summary)&&!summary.attempted);
     }
+    checkpoint("all level test cases passed");
     FreeLibrary(server);FreeLibrary(client);
+    checkpoint("DLL unload passed");
 }

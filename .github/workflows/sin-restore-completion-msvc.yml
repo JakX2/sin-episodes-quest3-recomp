@@ -65,6 +65,19 @@ jobs:
             throw 'Unexpected original-game DLL import'
           }
       - name: Execute actual Windows DLL loader, restore and GameFrame CTests
+        id: lifecycle_ctest
         run: >
           ctest --test-dir build-restore -C Release --output-on-failure
           --no-tests=error -R "^independent_server_(level|game_frame)_native$"
+
+      - name: Report native level test process exit code on failure
+        if: failure() && steps.lifecycle_ctest.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          & ./build-restore/Release/sin_server_level_test.exe ./build-restore/bin/Release/client.dll ./build-restore/bin/Release/server.dll
+          $code = $LASTEXITCODE
+          $unsignedCode = ([int64]$code -band 4294967295L)
+          Write-Host ('Level test exit: {0} (0x{1:X8})' -f $code, $unsignedCode)
+          exit $code
