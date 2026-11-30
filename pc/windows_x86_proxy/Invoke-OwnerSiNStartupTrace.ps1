@@ -21,6 +21,7 @@ param(
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
+  [switch]$CaptureOwnedNetworkProperties,
   [switch]$PublishClientClassList,
   [switch]$PublishServerClassList,
   [switch]$MirrorServerClassIds,
@@ -48,6 +49,9 @@ function Format-SiNOwnerExitDiagnostic {
     $LaunchedPid,$ExitCode,$hex,$classification)
 }
 
+if ($CaptureOwnedNetworkProperties -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'CaptureOwnedNetworkProperties requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
+}
 if ($MirrorServerClassIds -and -not $PublishServerClassList) {
   throw 'MirrorServerClassIds requires PublishServerClassList and the authenticated original server 164-class source'
 }
@@ -232,6 +236,7 @@ $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SI
 $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
+$previousOwnedPropImages = [Environment]::GetEnvironmentVariable('SIN_PC_COPY_OWN_NETWORK_PROPERTIES', 'Process')
 $previousPublishedClient = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES','Process')
 $previousPublishedServer = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES','Process')
 $previousMirrorServerIds = [Environment]::GetEnvironmentVariable('SIN_PC_MIRROR_SERVER_CLASSIDS','Process')
@@ -255,6 +260,8 @@ $ownedDescriptorSetting='0'
 if ($BuildOwnedClassDescriptors) { $ownedDescriptorSetting='1' }
 $ownedNetworkRootsSetting='0'
 if ($BuildOwnedNetworkTableRoots) { $ownedNetworkRootsSetting='1' }
+$ownedPropImageSetting='0'
+if ($CaptureOwnedNetworkProperties) { $ownedPropImageSetting='1' }
 $publishedClientSetting='0'
 if ($PublishClientClassList) { $publishedClientSetting='1' }
 $publishedServerSetting='0'
@@ -273,6 +280,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_COPY_OWN_NETWORK_PROPERTIES', $ownedPropImageSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $publishedClientSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $publishedServerSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_MIRROR_SERVER_CLASSIDS', $mirrorServerIdSetting, 'Process')
@@ -375,6 +383,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_COPY_OWN_NETWORK_PROPERTIES', $previousOwnedPropImages, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $previousPublishedClient, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $previousPublishedServer, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_MIRROR_SERVER_CLASSIDS', $previousMirrorServerIds, 'Process')
@@ -625,6 +634,27 @@ if ($InitWitness) {
         Write-Warning ("ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRROR_REJECTED: pid={0}; source mismatch or write gate rejected; do NOT claim synchronized server IDs" -f $witnessPid)
       } else {
         Write-Warning ("ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRROR_UNPROVEN: pid={0}; engine-owned IDs may be assigned but original static class IDs were not verified" -f $witnessPid)
+      }
+    }
+    if ($CaptureOwnedNetworkProperties) {
+      # Source-shape shallow property copies are PRIVATE; only property
+      # names are relocated to owned storage, all callbacks BORROWED.
+      foreach ($role in @('client','server')) {
+        $expected=if ($role -eq 'client') { 939 } else { 858 }
+        $built=@($logLines | Where-Object {
+          $_.Contains("role=$role phase=$role-own-root-prop-image-built") -and
+          $_ -match ("(?:^|\\s)detail={0}\\s*$" -f $expected) }).Count -gt 0
+        $names=@($logLines | Where-Object {
+          $_.Contains("role=$role phase=$role-own-root-prop-names-owned") -and
+          $_ -match ("(?:^|\\s)detail={0}\\s*$" -f $expected) }).Count -gt 0
+        if ($built -and $names) {
+          Write-Output ("ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_CAPTURED: pid={1} descriptors={2} own_property_names={2}; raw original callback/nested table pointers BORROWED; NOT engine-published" -f $role.ToUpperInvariant(),$witnessPid,$expected)
+        } elseif (@($logLines | Where-Object {
+          $_.Contains("role=$role phase=$role-own-root-prop-image-rejected") }).Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_REJECTED: pid={1}; source type/name/layout mismatch; game networking unchanged" -f $role.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_UNPROVEN: pid={1}; no complete private shallow property snapshot" -f $role.ToUpperInvariant(),$witnessPid)
+        }
       }
     }
     if ($BuildOwnedNetworkTableRoots) {
