@@ -4,6 +4,10 @@ on:
     paths:
       - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
       - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
+      - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'pc/windows_x86_proxy/src/published_client_classes_phase1843.hpp'
+      - 'pc/windows_x86_proxy/tests/test_published_client_classes_phase1843.cpp'
+      - 'research/tools/audit_sin_published_client_classes_phase1843.py'
       - 'pc/windows_x86_proxy/tests/test_native_init_witness_phase1828.c'
       - 'pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1'
       - 'pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1'
@@ -77,6 +81,12 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_owned_network_table_roots_phase1842.cpp -o /tmp/sin-phase1842-network-root
           /tmp/sin-phase1842-network-root
+      - name: Phase1843 real-engine-returnable client class list source integration, opt-in and guard checks
+        run: python3 research/tools/audit_sin_published_client_classes_phase1843.py --self-test
+      - name: Phase1843 source-derived 191 class node live publication test with borrowed RecvTables/creators
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_published_client_classes_phase1843.cpp -o /tmp/sin-phase1843-published
+          /tmp/sin-phase1843-published
       - name: Inherited whole-original client/server vtable and native Init witness source security
         run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
 
@@ -88,10 +98,10 @@ jobs:
         run: cmake -S pc/windows_x86_proxy -B build-phase1831 -G "Visual Studio 17 2022" -A Win32
       - name: Build BOTH independently compiled original-free game-named proxy DLLs, fake game siblings and native ABI boot witness
         run: |
-          cmake --build build-phase1831 --config Release --target sin_pc_client sin_pc_server sin_pc_fake_client sin_pc_fake_server sin_pc_proxy_tests sin_phase1828_win32_init_witness_test sin_phase1839_class_registry_snapshot_test sin_phase1840_server_classid_observer sin_phase1840_server_classid_lifecycle_test sin_phase1841_owned_class_descriptors_test sin_phase1842_owned_network_roots_test --parallel
+          cmake --build build-phase1831 --config Release --target sin_pc_client sin_pc_server sin_pc_fake_client sin_pc_fake_server sin_pc_proxy_tests sin_phase1828_win32_init_witness_test sin_phase1839_class_registry_snapshot_test sin_phase1840_server_classid_observer sin_phase1840_server_classid_lifecycle_test sin_phase1841_owned_class_descriptors_test sin_phase1842_owned_network_roots_test sin_phase1843_published_client_classes_test --parallel
       - name: Execute x86 actual production proxy GetProcAddress forwarding and original-free post-Init observer source-flag tests
         run: |
-          ctest --test-dir build-phase1831 -C Release --output-on-failure -R "sin_pc_win32_factory_forwarding|sin_phase1828_native_original_init_witness|sin_phase1839_native_client_server_owned_class_metadata|sin_phase1840_postassignment_server_classids_originalfree|sin_phase1841_originalfree_owned_descriptor_abi|sin_phase1842_originalfree_owned_network_root_abi"
+          ctest --test-dir build-phase1831 -C Release --output-on-failure -R "sin_pc_win32_factory_forwarding|sin_phase1828_native_original_init_witness|sin_phase1839_native_client_server_owned_class_metadata|sin_phase1840_postassignment_server_classids_originalfree|sin_phase1841_originalfree_owned_descriptor_abi|sin_phase1842_originalfree_owned_network_root_abi|sin_phase1843_originalfree_active_191_class_publication"
       - name: Parse owner reversible boot trial and staged-real-game launcher scripts with real PowerShell AST, NEVER run original retail code in CI
         shell: pwsh
         run: |
@@ -127,6 +137,8 @@ jobs:
         run: python research/tools/audit_sin_owned_class_descriptors_phase1841.py --self-test
       - name: Phase1842 independently reconstructed 20B RecvTable/SendTable root metadata sources, full 355/164/7 source checks
         run: python research/tools/audit_sin_owned_network_roots_phase1842.py --self-test
+      - name: Phase1843 authenticated client class-list ENGINE RETURN source audit (zero retail binaries)
+        run: python research/tools/audit_sin_published_client_classes_phase1843.py --self-test
       - name: Phase1835 atomic owner staged proxy upgrade test using fake SHA-pinned synthetic PE32 DLLs only
         shell: pwsh
         run: |
@@ -161,6 +173,7 @@ jobs:
             build-phase1831/bin/Release/sin_phase1840_server_classid_lifecycle_test.exe
             build-phase1831/bin/Release/sin_phase1841_owned_class_descriptors_test.exe
             build-phase1831/bin/Release/sin_phase1842_owned_network_roots_test.exe
+            build-phase1831/bin/Release/sin_phase1843_published_client_classes_test.exe
             pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1
             pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1
             pc/windows_x86_proxy/Prepare-SiNWin32ProxyTest.ps1
