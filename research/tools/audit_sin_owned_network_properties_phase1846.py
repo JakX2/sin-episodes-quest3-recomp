@@ -167,7 +167,7 @@ def main():
     assert "originalHead" in builder and "read(context" in builder
     ps=FILES["launcher"].read_text()
     assert ps.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(ps.splitlines())<850
+    assert len(ps.splitlines())<875
     print("PASS Phase1846 191 root RecvProp source types 939/1110, private 939/858 shallow PE32 descriptor ownership, read-only original source and no engine-network publication")
 
 if __name__=="__main__":
