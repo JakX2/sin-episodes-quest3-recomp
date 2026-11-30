@@ -1,17 +1,7 @@
 name: SiN restore completion Win32 integration
+# For feature branches with a PR, one PR test is enough. An isolated
+# manual dispatch remains available for reviewing a branch without a PR.
 on:
-  push:
-    paths:
-      - "pc/independent_slot0/native_server_restore_completion.*"
-      - "pc/independent_slot0/native_server_client_active.*"
-      - "pc/independent_slot0/native_server_client_player_resolve.*"
-      - "pc/independent_slot0/native_server_simthink_sort.*"
-      - "pc/independent_slot0/native_server_level.*"
-      - "pc/independent_slot0/native_server_game_frame.*"
-      - "pc/independent_slot0/test_native_server_level.cpp"
-      - "pc/independent_slot0/test_native_server_game_frame.cpp"
-      - "pc/independent_slot0/CMakeLists.txt"
-      - ".github/workflows/sin-restore-completion-msvc.yml"
   pull_request:
     paths:
       - "pc/independent_slot0/native_server_restore_completion.*"
@@ -28,6 +18,13 @@ on:
 
 permissions:
   contents: read
+
+# Cancel older queued/superseded runs of this *focused* diagnostic when
+# the same PR receives another source/test change. Never cancel a full
+# independent PE32 suite or another PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   restore-level-frame-win32:
