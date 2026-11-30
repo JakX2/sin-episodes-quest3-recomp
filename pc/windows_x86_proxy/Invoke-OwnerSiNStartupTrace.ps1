@@ -359,7 +359,7 @@ if ($InitWitness) {
         $_.Contains('role=server phase=server-slot10-recompiled-called') })
       if ($serverSlot10Armed -and $serverSlot10Calls.Count -gt 0) {
         $nonNullAtFirstServerCall = @($serverSlot10Calls | Where-Object {
-          $_ -match '(?:^|\\s)detail=1\\s*$' }).Count -gt 0
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
         Write-Output ("ORIGINAL_SERVER_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot10 verified; native method read the relocated original BSS server-class list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstServerCall)
       } elseif ($serverSlot10Armed) {
         Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
