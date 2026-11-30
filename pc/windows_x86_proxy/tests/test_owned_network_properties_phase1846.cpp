@@ -44,7 +44,10 @@ void WriteWord(std::uint32_t address,std::uint32_t value) {
     Write(address,&value,sizeof(value));
 }
 void Setup(bool server) {
-    std::memset(&fake,0,sizeof(fake));
+    /* Clear the byte buffer, not the nontrivial aggregate wrapper.
+     * GCC -Wclass-memaccess and native MSVC /W4 /WX both stay clean.
+     */
+    std::memset(fake.bytes,0,sizeof(fake.bytes));
     std::memset(&source,0,sizeof(source));
     denyRead=false;
     source.sourceManifestMatches=true;
