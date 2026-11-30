@@ -731,6 +731,135 @@ static int TestServerTickIntervalRecompiled(void) {
     return Check(object.vptr==table,
                  "server tick interval opt-out vptr not restored");
 }
+/* Phase1839: actually dispatch native original-free client/server
+ * class getters through BOTH shadow virtual tables. A separate
+ * observer clones the 24B ClientClass and 20B ServerClass records,
+ * stores names + classId in PROXY-owned memory, then returns the
+ * unchanged original class pointer to its synthetic Source caller.
+ */
+typedef struct SyntheticClientClassNodePhase1839 {
+    void *creator;
+    void *eventCreator;
+    const char *networkName;
+    void *recvTable;
+    void *next;
+    int classId;
+} SyntheticClientClassNodePhase1839;
+typedef struct SyntheticServerClassNodePhase1839 {
+    const char *networkName;
+    void *sendTable;
+    void *next;
+    int classId;
+    int initialized;
+} SyntheticServerClassNodePhase1839;
+static int TestPhase1839NativeRegistrySnapshot(void) {
+    void *client_table[48];
+    void *server_table[31];
+    SyntheticGameDLL client;
+    SyntheticGameDLL server;
+    void *client_global=NULL;
+    void *server_global=NULL;
+    void* (__fastcall *original_client_slot5)(void*,void*)=
+        SyntheticOriginalClientGetAllClasses;
+    void* (__fastcall *original_server_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    SyntheticClientClassNodePhase1839 client_class={
+        NULL,NULL,"CSyntheticClientClass",NULL,NULL,-1};
+    SyntheticServerClassNodePhase1839 server_class={
+        "CSyntheticServerClass",NULL,NULL,0,0};
+    SyntheticClientClassNodePhase1839 client_before=client_class;
+    SyntheticServerClassNodePhase1839 server_before=server_class;
+    static_assert(sizeof(SyntheticClientClassNodePhase1839)==24u,
+                  "Source 2006 PE32 client class record ABI changed");
+    static_assert(offsetof(SyntheticClientClassNodePhase1839,networkName)==8u,
+                  "ClientClass name offset must be +8");
+    static_assert(offsetof(SyntheticClientClassNodePhase1839,next)==16u,
+                  "ClientClass next offset must be +16");
+    static_assert(sizeof(SyntheticServerClassNodePhase1839)==20u,
+                  "Source 2006 PE32 server class record ABI changed");
+    static_assert(offsetof(SyntheticServerClassNodePhase1839,next)==8u,
+                  "ServerClass next offset must be +8");
+
+    if(!Check(!sin_phase1839_enable_registry_snapshot() &&
+              !sin_phase1839_enable_registry_snapshot_test(),
+              "native class snapshot enabled with no installed original Init"))
+        return 0;
+    MakeClientTable(client_table);
+    memcpy(&client_table[5],&original_client_slot5,
+           sizeof(original_client_slot5));
+    memset(&client,0,sizeof(client));
+    client.vptr=client_table;
+    client_global=&client_class;
+    ResetLogs();
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+              &client,client_table,client_table[0],client_table[5],
+              &client_global,0,NULL,Observe),
+              "synthetic native client class getter cannot install"))return 0;
+    if(!Check(!sin_phase1839_enable_registry_snapshot(),
+              "public retail-only registry enabled on fake client DLL"))
+        return 0;
+    if(!Check(sin_phase1839_enable_registry_snapshot_test(),
+              "synthetic test-only client class census refused"))return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&client_class &&
+              observed==3u &&
+              strcmp(observations[0],"client-registry-snapshot-count")==0 &&
+              results[0]==1u &&
+              strcmp(observations[1],
+                     "client-registry-snapshot-source-match")==0 &&
+              results[1]==0u &&
+              strcmp(observations[2],"client-slot5-recompiled-called")==0 &&
+              results[2]==1u,
+              "native client class snapshot did not preserve original class pointer or emit count/manifest"))return 0;
+    if(!Check(memcmp(&client_class,&client_before,sizeof(client_class))==0,
+              "native client registry changed the synthetic original class"))
+        return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&client_class &&
+              observed==3u,
+              "client source snapshot repeated on second getter invocation"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(client.vptr==client_table,
+              "native class census failed to restore client vptr"))return 0;
+
+    MakeServerTable(server_table);
+    memcpy(&server_table[10],&original_server_slot10,
+           sizeof(original_server_slot10));
+    memset(&server,0,sizeof(server));
+    server.vptr=server_table;
+    server_global=&server_class;
+    ResetLogs();
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+              &server,server_table,server_table[0],server_table[10],
+              &server_global,Observe),
+              "synthetic native server class getter cannot install"))return 0;
+    if(!Check(!sin_phase1839_enable_registry_snapshot() &&
+              sin_phase1839_enable_registry_snapshot_test(),
+              "server class snapshot not restricted to host-only synthetic tester"))return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&server_class &&
+              observed==4u &&
+              strcmp(observations[0],"server-registry-snapshot-count")==0 &&
+              results[0]==1u &&
+              strcmp(observations[1],
+                     "server-registry-snapshot-source-match")==0 &&
+              results[1]==0u &&
+              strcmp(observations[2],
+                     "server-registry-snapshot-ids-sequential")==0 &&
+              results[2]==1u &&
+              strcmp(observations[3],
+                     "server-slot10-recompiled-called")==0 &&
+              results[3]==1u,
+              "native server class snapshot did not preserve original class pointer or emit expected metadata"))return 0;
+    if(!Check(memcmp(&server_class,&server_before,sizeof(server_class))==0,
+              "server snapshot changed original fake source class"))return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&server_class &&
+              observed==4u,
+              "server registry capture duplicated its one-time snapshot"))
+        return 0;
+    sin_phase1828_restore();
+    return Check(server.vptr==server_table,
+                 "native server census failed to restore source virtual table");
+}
+
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -809,6 +938,7 @@ int main(void) {
     if(!TestClientGetAllClassesRecompiled())return 13;
     if(!TestServerGetAllClassesRecompiled())return 14;
     if(!TestServerTickIntervalRecompiled())return 15;
+    if(!TestPhase1839NativeRegistrySnapshot())return 16;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
