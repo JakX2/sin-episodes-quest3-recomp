@@ -117,9 +117,24 @@ void Setup(bool server) {
             std::uint8_t raw[sin_phase1846::kSendSize]{};
             std::uint32_t marker=0xabc00000u+
               static_cast<std::uint32_t>(ordinal);
-            std::memcpy(raw,&nameAddr,4u);
-            std::memcpy(raw+4u,&type,4u);
-            std::memcpy(raw+8u,&marker,4u);
+            if(server) {
+                /* Real early Source PE32 SendProp76, not RecvProp:
+                 * +0 virtual table, +4 matchingRecvProp, +8 type,
+                 * +12 nBits, +44 property name, rest borrowed.
+                 */
+                constexpr std::uint32_t fakeVptr=0x50070000u;
+                constexpr std::uint32_t fakeMatchedRecv=0x50071000u;
+                std::memcpy(raw,&fakeVptr,4u);
+                std::memcpy(raw+4u,&fakeMatchedRecv,4u);
+                std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+                std::memcpy(raw+12u,&marker,4u);
+                std::memcpy(raw+sin_phase1848_abi::kNameOffset,
+                            &nameAddr,4u);
+            } else {
+                std::memcpy(raw,&nameAddr,4u);
+                std::memcpy(raw+4u,&type,4u);
+                std::memcpy(raw+8u,&marker,4u);
+            }
             Write(propAddr,raw,propSize);
             Write(nameAddr,propname,std::strlen(propname)+1u);
             ++ordinal;
@@ -177,8 +192,10 @@ int main() {
             sin_phase1846::Status::Ok &&
           sin_phase1846::ValidateServer(servers,kOwnServer) &&
           servers.count==858u && servers.first[164]==858u &&
-          sin_phase1846::ReadWord(servers.data[857],8u)==
+          sin_phase1846::ReadWord(servers.data[857],12u)==
             0xabc00000u+857u &&
+          sin_phase1846::ReadWord(servers.data[0],0u)==0x50070000u &&
+          sin_phase1846::ReadWord(servers.data[0],4u)==0x50071000u &&
           std::memcmp(&fake,&originalServer,sizeof(fake))==0,
           "server 858 raw SendProps and own names not captured"))
         return 7;
@@ -186,18 +203,31 @@ int main() {
     // DataTable=6, Int64=7. Both must survive validation and copying.
     std::uint32_t serverType6=0u,serverType7=0u;
     for(std::size_t i=0u;i<sin_phase1846::kSendProps;++i) {
-        const auto type=sin_phase1846::ReadWord(servers.data[i],4u);
+        const auto type=sin_phase1846::ReadWord(
+            servers.data[i],sin_phase1848_abi::kTypeOffset);
         if(type==6u)++serverType6;
         if(type==7u)++serverType7;
     }
     if(!Check(serverType6>0u && serverType7>0u,
               "actual 6/7 Source SendProp types missing from native-owned image"))
         return 81;
-    // Preserve all unparsed callback/proxy/data table fields (+8 onward).
+    // Each owned SendProp relocates ONLY the actual +44 varName word.
+    // The +0 C++ virtual-table pointer and +4 matchingRecvProp remain
+    // borrowed original addresses, not renamed or reinterpreted.
     for(std::size_t i=0u;i<sin_phase1846::kSendProps;++i) {
-        if(!Check(sin_phase1846::ReadWord(servers.data[i],8u)==
-                  0xabc00000u+static_cast<std::uint32_t>(i),
-                  "server non-name descriptor field changed"))return 8;
+        std::uint32_t expected=0u;
+        if(!sin_phase1841::Relocated(
+            kOwnServer,sizeof(servers),
+            offsetof(sin_phase1846::ServerPropImage,names)+
+              i*sin_phase1846::kPropNameBytes,expected) ||
+           !Check(sin_phase1846::ReadWord(
+                   servers.data[i],sin_phase1848_abi::kNameOffset)==expected &&
+                   sin_phase1846::ReadWord(servers.data[i],0u)==0x50070000u &&
+                   sin_phase1846::ReadWord(servers.data[i],4u)==0x50071000u &&
+                   sin_phase1846::ReadWord(servers.data[i],12u)==
+                     0xabc00000u+static_cast<std::uint32_t>(i),
+                   "server original vptr/match/nBits changed or owned name not +44"))
+            return 8;
     }
 
     Setup(false);
@@ -212,22 +242,24 @@ int main() {
            "forged original client RecvProp type was accepted"))return 10;
     // Explicit server 6/7 acceptance (beyond the full 858 fixture).
     Setup(true);
-    WriteWord(kBase+kProps+4u,6u);
+    WriteWord(kBase+kProps+sin_phase1848_abi::kTypeOffset,6u);
     if(!Check(sin_phase1846::BuildServer(
          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
            sin_phase1846::Status::Ok &&
          sin_phase1846::ValidateServer(servers,kOwnServer) &&
-         sin_phase1846::ReadWord(servers.data[0],4u)==6u,
+         sin_phase1846::ReadWord(servers.data[0],
+             sin_phase1848_abi::kTypeOffset)==6u,
            "valid server DataTable=6 incorrectly rejected"))return 11;
     Setup(true);
-    WriteWord(kBase+kProps+4u,7u);
+    WriteWord(kBase+kProps+sin_phase1848_abi::kTypeOffset,7u);
     if(!Check(sin_phase1846::BuildServer(
          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
            sin_phase1846::Status::Ok &&
-         sin_phase1846::ReadWord(servers.data[0],4u)==7u,
+         sin_phase1846::ReadWord(servers.data[0],
+             sin_phase1848_abi::kTypeOffset)==7u,
            "valid server Int64=7 incorrectly rejected"))return 111;
     Setup(true);
-    WriteWord(kBase+kProps+4u,8u);
+    WriteWord(kBase+kProps+sin_phase1848_abi::kTypeOffset,8u);
     if(!Check(sin_phase1846::BuildServer(
          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
            sin_phase1846::Status::PropMismatch && !servers.ready &&
@@ -235,6 +267,32 @@ int main() {
            servers.failedType==8u,
            "invalid type8 server SendProp accepted or failure site absent"))
         return 112;
+    // Strict fail-closed name and polymorphic-vptr ABI fields.
+    Setup(true);
+    WriteWord(kBase+kProps+sin_phase1848_abi::kNameOffset,0u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::PropMismatch && !servers.ready &&
+           servers.failedRoot==0u && servers.failedSlot==0u,
+           "server missing +44 variable name was not rejected"))return 114;
+    Setup(true);
+    WriteWord(kBase+kProps,0u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::PropMismatch && !servers.ready &&
+           servers.failedRoot==0u && servers.failedSlot==0u,
+           "server invalid polymorphic vptr at +0 was not rejected"))return 115;
+    // Changing the +4 matchingRecvProp pointer must NOT alter SendProp
+    // enum interpretation or property-name offset.
+    Setup(true);
+    WriteWord(kBase+kProps+4u,8u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::Ok &&
+           sin_phase1846::ValidateServer(servers,kOwnServer) &&
+           sin_phase1846::ReadWord(servers.data[0],4u)==8u,
+           "matched RecvProp word +4 was incorrectly decoded as type"))
+        return 116;
     // A client RecvProp type6 stays invalid despite the server fix.
     Setup(false);
     WriteWord(kBase+kProps+4u,6u);
@@ -276,6 +334,6 @@ int main() {
          source,kBase+kNodes,0xffffff00u,Read,&fake,clients)==
            sin_phase1846::Status::BadAddress && !clients.ready,
            "overflowing own PE32 relocation was accepted"))return 16;
-    std::puts("PASS Phase1847: 939 source-typed client RecvProps (0..5), 858 server SendProps with DataTable=6/Int64=7, type8 fail-closed indexed diagnosis, unchanged borrowed callbacks, original source untouched, never engine-published");
+    std::puts("PASS Phase1848 real PE32 Source SendProp76 ABI type+8 name+44 vptr+0 matching+4 preserved, all 858 owned names, source read-only, strict client RecvProp60 +0/+4, malformed type8/name/vptr rejected, no engine publication");
     return 0;
 }
