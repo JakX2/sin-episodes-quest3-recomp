@@ -5,6 +5,7 @@
  */
 #include "../src/owned_network_properties_phase1846.hpp"
 #include "../src/network_prop_dependency_inventory_phase1849.hpp"
+#include "../src/auxiliary_network_node_survey_phase1850.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -447,6 +448,163 @@ int main() {
          source,kBase+kNodes,0xffffff00u,Read,&fake,clients)==
            sin_phase1846::Status::BadAddress && !clients.ready,
            "overflowing own PE32 relocation was accepted"))return 16;
-    std::puts("PASS Phase1849: complete 939/858 owner-only private Source root pointer dependency census, Source RecvProp60/SendProp76 ABI, known vs external vs ambiguous source array/table targets, borrowed callback counts, no original memory writes or engine networking publication");
+    // Phase1850 synthetic auxiliary network node survey. A private
+    // external pointer is never dereferenced without injected guarded
+    // Read(), nor is an original object changed by the survey.
+    constexpr auto auxTableAddr=kBase+0x70000u;
+    constexpr auto auxTableNameAddr=kBase+0x71000u;
+    constexpr auto auxPropsAddr=kBase+0x72000u;
+    constexpr auto invalidHeaderAddr=kBase+0x79000u;
+    sin_phase1850::Report report{};
+    Setup(false);
+    if(!Check(sin_phase1846::BuildClient(
+          source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+              sin_phase1846::Status::Ok &&
+          sin_phase1850::SurveyClient(clients,kOwnClient,Read,&fake,report) &&
+          report.ready && report.scanned==939u &&
+          report.externalTableEdges==0u && report.externalArrayEdges==0u,
+          "Phase1850 client baseline private root survey failed"))return 200;
+    std::size_t clientType5[3]{},clientFound=0u;
+    for(std::size_t i=0u;i<939u && clientFound<3u;++i)
+        if(sin_phase1846_types::Type(i)==5u)
+            clientType5[clientFound++]=i;
+    if(!Check(clientFound==3u,"Phase1850 client DataTable types absent"))
+        return 201;
+    sin_phase1842::RecvTable32 extraRecv{};
+    extraRecv.props=auxPropsAddr;
+    extraRecv.propCount=3;
+    extraRecv.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraRecv,sizeof(extraRecv));
+    static constexpr char kAuxRecvName[]="DT_Phase1850Client";
+    Write(auxTableNameAddr,kAuxRecvName,sizeof(kAuxRecvName));
+    const std::uint32_t clientTargets[3]={
+        auxTableAddr,auxTableAddr,invalidHeaderAddr
+    };
+    for(std::size_t i=0u;i<3u;++i)
+        std::memcpy(clients.data[clientType5[i]]+
+                    offsetof(sin_phase1849::RecvProp32,dataTable),
+                    &clientTargets[i],4u);
+    std::memcpy(&originalClient,&fake,sizeof(fake));
+    if(!Check(sin_phase1850::SurveyClient(
+          clients,kOwnClient,Read,&fake,report) && report.ready &&
+          report.scanned==939u && report.externalTableEdges==3u &&
+          report.externalTableUnique==2u &&
+          report.externalTableRepeated==1u &&
+          report.externalTableHeadersValid==1u &&
+          report.externalTableHeadersRejected==1u &&
+          report.externalTableDeclaredProps==3u &&
+          report.externalTableMaxProps==3u &&
+          report.type5TableEdges==3u &&
+          report.externalArrayEdges==0u &&
+          std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+          "Phase1850 client de-duplicate/validate one-hop aux tables failed"))
+        return 202;
+    denyRead=true;
+    if(!Check(sin_phase1850::SurveyClient(
+          clients,kOwnClient,Read,&fake,report) && report.ready &&
+          report.externalTableHeadersValid==0u &&
+          report.externalTableHeadersRejected==2u,
+          "Phase1850 client guarded read failure not counted"))return 203;
+    denyRead=false;
+    // A forged private snapshot must never trigger even one aux read.
+    clients.ready=false;
+    if(!Check(!sin_phase1850::SurveyClient(
+          clients,kOwnClient,Read,&fake,report) && !report.ready,
+          "Phase1850 malformed private image started auxiliary read"))
+        return 204;
+
+    Setup(true);
+    if(!Check(sin_phase1846::BuildServer(
+          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+              sin_phase1846::Status::Ok &&
+          sin_phase1850::SurveyServer(servers,kOwnServer,Read,&fake,report) &&
+          report.ready && report.scanned==858u &&
+          report.externalTableEdges==0u && report.externalArrayEdges==0u,
+          "Phase1850 server baseline private source survey failed"))
+        return 205;
+    std::size_t serverType5[3]{},serverType4[3]{};
+    std::size_t serverFound5=0u,serverFound4=0u;
+    for(std::size_t i=0u;i<858u;++i) {
+        const auto type=sin_phase1846::ReadWord(
+            servers.data[i],sin_phase1848_abi::kTypeOffset);
+        if(type==5u && serverFound5<3u)
+            serverType5[serverFound5++]=i;
+        if(type==4u && serverFound4<3u)
+            serverType4[serverFound4++]=i;
+    }
+    if(!Check(serverFound5==3u && serverFound4==3u,
+              "Phase1850 synthetic server DataTable/Array types absent"))
+        return 206;
+    sin_phase1842::SendTable32 extraSend{};
+    extraSend.props=auxPropsAddr;
+    extraSend.propCount=2;
+    extraSend.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraSend,sizeof(extraSend));
+    static constexpr char kAuxSendName[]="DT_Phase1850Server";
+    Write(auxTableNameAddr,kAuxSendName,sizeof(kAuxSendName));
+    constexpr auto arrayAddr=kBase+0x76000u;
+    constexpr auto arrayNameAddr=kBase+0x77000u;
+    std::uint8_t auxArrayProp[sin_phase1846::kSendSize]{};
+    const std::uint32_t auxVptr=0x50070000u,auxType=0u;
+    std::memcpy(auxArrayProp,&auxVptr,4u);
+    std::memcpy(auxArrayProp+sin_phase1848_abi::kTypeOffset,&auxType,4u);
+    const std::uint32_t arrayNamePtr=arrayNameAddr;
+    std::memcpy(auxArrayProp+sin_phase1848_abi::kNameOffset,
+                &arrayNamePtr,4u);
+    Write(arrayAddr,auxArrayProp,sizeof(auxArrayProp));
+    static constexpr char kAuxArrayName[]="000";
+    Write(arrayNameAddr,kAuxArrayName,sizeof(kAuxArrayName));
+    const std::uint32_t serverTableTargets[3]={
+        auxTableAddr,auxTableAddr,invalidHeaderAddr
+    };
+    const std::uint32_t serverArrayTargets[3]={
+        arrayAddr,arrayAddr,invalidHeaderAddr
+    };
+    for(std::size_t i=0u;i<3u;++i) {
+        std::memcpy(servers.data[serverType5[i]]+
+                    offsetof(sin_phase1848_abi::SendProp32,dataTable),
+                    &serverTableTargets[i],4u);
+        std::memcpy(servers.data[serverType4[i]]+
+                    offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+                    &serverArrayTargets[i],4u);
+    }
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1850::SurveyServer(
+          servers,kOwnServer,Read,&fake,report) && report.ready &&
+          report.scanned==858u &&
+          report.externalTableEdges==3u &&
+          report.externalTableUnique==2u &&
+          report.externalTableRepeated==1u &&
+          report.externalTableHeadersValid==1u &&
+          report.externalTableHeadersRejected==1u &&
+          report.externalTableDeclaredProps==2u &&
+          report.externalTableMaxProps==2u &&
+          report.type5TableEdges==3u &&
+          report.externalArrayEdges==3u &&
+          report.externalArrayUnique==2u &&
+          report.externalArrayRepeated==1u &&
+          report.externalArrayDescriptorsValid==1u &&
+          report.externalArrayDescriptorsRejected==1u &&
+          report.type4ArrayEdges==3u &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "Phase1850 server de-duplicate/validate one-hop aux table + array failed"))
+        return 207;
+    // Malformed nested props count and invalid auxiliary vtable must
+    // fail-closed as a counted rejection, never as a game-facing mutation.
+    extraSend.propCount=2000;
+    Write(auxTableAddr,&extraSend,sizeof(extraSend));
+    std::uint32_t badVptr=0u;
+    WriteWord(arrayAddr,badVptr);
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1850::SurveyServer(
+          servers,kOwnServer,Read,&fake,report) && report.ready &&
+          report.externalTableHeadersValid==0u &&
+          report.externalTableHeadersRejected==2u &&
+          report.externalArrayDescriptorsValid==0u &&
+          report.externalArrayDescriptorsRejected==2u &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "Phase1850 malformed aux table count/array vptr did not fail closed"))
+        return 208;
+    std::puts("PASS Phase1850: original-free read-only deduplicated 939/858 aux SendTable/RecvTable first-header and array descriptor survey, known/external/duplicate/invalid pointer cases, strict 20B/60B/76B Source ABI, 0 raw source mutation or network publication");
     return 0;
 }
