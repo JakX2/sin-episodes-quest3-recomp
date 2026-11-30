@@ -739,6 +739,40 @@ if ($InitWitness) {
         }
       }
     }
+    if ($CaptureOwnedNetworkProperties) {
+      # Phase1852: aggregate raw child and array-candidate pointer words.
+      # No source address, original byte, property name or callback leaves
+      # the local native process. Counts do not imply active wire edges.
+      foreach ($role in @('client','server')) {
+        $parts=@('deps-scanned','table-root','table-aux',
+                 'table-external','table-ambiguous','array-root',
+                 'array-aux','array-candidate','array-external',
+                 'array-ambiguous','callback-words',
+                 'array-deps-scanned','array-table-external',
+                 'array-array-external')
+        $graph=@{}
+        foreach ($part in $parts) {
+          # The separately copied array candidate records use the
+          # own-aux-array-* source marker, not own-aux-child-*.
+          $nativeName=if($part -in @('array-deps-scanned',
+                                    'array-table-external',
+                                    'array-array-external')) {
+            "role=$role phase=$role-own-aux-$part"
+          } else {
+            "role=$role phase=$role-own-aux-child-$part"
+          }
+          $hits=@($logLines | Where-Object {
+            $_.Contains($nativeName) } | Select-Object -Last 1)
+          if ($hits.Count -gt 0 -and $hits[0] -match 'detail=([0-9]+)') {
+            $graph[$part]=[int]$Matches[1]
+          }
+        }
+        if ($graph.Count -eq $parts.Count) {
+          Write-Output ("ORIGINAL_{0}_PRIVATE_AUX_CHILD_DEPENDENCY_CENSUS: pid={1} scanned={2} table_root={3} table_aux={4} table_external={5} table_ambiguous={6} array_root={7} array_aux={8} array_candidate={9} array_external={10} array_ambiguous={11} borrowed_callback_words={12}; PRIVATE shallow raw pointer categories, original networking retained" -f $role.ToUpperInvariant(),$witnessPid,$graph['deps-scanned'],$graph['table-root'],$graph['table-aux'],$graph['table-external'],$graph['table-ambiguous'],$graph['array-root'],$graph['array-aux'],$graph['array-candidate'],$graph['array-external'],$graph['array-ambiguous'],$graph['callback-words'])
+          Write-Output ("ORIGINAL_{0}_PRIVATE_ARRAY_CANDIDATE_DEPENDENCIES: pid={1} scanned={2} table_external={3} array_external={4}; candidate pointer words only, no Source array serialization claimed" -f $role.ToUpperInvariant(),$witnessPid,$graph['array-deps-scanned'],$graph['array-table-external'],$graph['array-array-external'])
+        }
+      }
+    }
     if ($BuildOwnedNetworkTableRoots) {
       # Phase1842 private 20B RecvTable/SendTable root metadata headers.
       # These contain copied names and SOURCE DECLARED prop counts;

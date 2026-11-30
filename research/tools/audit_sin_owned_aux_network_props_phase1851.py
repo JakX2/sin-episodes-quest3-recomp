@@ -137,7 +137,7 @@ def main():
         'sin_log(server?"server-own-aux-props-built"')
     launcher=FILES["launcher"].read_text()
     assert launcher.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(launcher.splitlines())<875
+    assert len(launcher.splitlines())<900
     print("PASS Phase1851 original-free private one-level 29/28 aux Source network table child copies with 696/681 declared property bounds, owned 60B/76B names, 11 raw server array candidates, unchanged original callbacks and no network publication")
 
 if __name__=="__main__":

@@ -25,6 +25,7 @@
 #include "network_prop_dependency_inventory_phase1849.hpp"
 #include "auxiliary_network_node_survey_phase1850.hpp"
 #include "owned_aux_network_props_phase1851.hpp"
+#include "aux_child_pointer_census_phase1852.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1039,6 +1040,87 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
                                "client-own-aux-props-children",copiedProps);
                 sin_log(server?"server-own-aux-props-arrays":
                                "client-own-aux-props-arrays",copiedArrays);
+                /* Phase1852 examines COPIED children only. It never
+                 * reads original target pointers or invokes them.
+                 * All emitted values are non-address numeric counts.
+                 */
+                sin_phase1852::Census deeper{};
+                bool scanned=false;
+                if(server) {
+                    const auto base=(uintptr_t)&g_private_server_aux_props;
+                    if(base<=UINT32_MAX)
+                        scanned=sin_phase1852::ScanServer(
+                            g_private_sendprop_image,
+                            g_private_server_aux_props,
+                            (std::uint32_t)base,deeper);
+                } else {
+                    const auto base=(uintptr_t)&g_private_client_aux_props;
+                    if(base<=UINT32_MAX)
+                        scanned=sin_phase1852::ScanClient(
+                            g_private_recvprop_image,
+                            g_private_client_aux_props,
+                            (std::uint32_t)base,deeper);
+                }
+                if(scanned) {
+                    const auto& d=deeper.children;
+                    const auto& a=deeper.arrayCandidates;
+                    sin_log(server?"server-own-aux-child-deps-scanned":
+                                   "client-own-aux-child-deps-scanned",
+                            d.scanned);
+                    sin_log(server?"server-own-aux-child-table-root":
+                                   "client-own-aux-child-table-root",
+                            d.tableTargets[(std::size_t)
+                                 sin_phase1852::TableTarget::KnownRoot]);
+                    sin_log(server?"server-own-aux-child-table-aux":
+                                   "client-own-aux-child-table-aux",
+                            d.tableTargets[(std::size_t)
+                                 sin_phase1852::TableTarget::KnownAuxiliary]);
+                    sin_log(server?"server-own-aux-child-table-external":
+                                   "client-own-aux-child-table-external",
+                            d.tableTargets[(std::size_t)
+                                 sin_phase1852::TableTarget::External]);
+                    sin_log(server?"server-own-aux-child-table-ambiguous":
+                                   "client-own-aux-child-table-ambiguous",
+                            d.tableTargets[(std::size_t)
+                                 sin_phase1852::TableTarget::Ambiguous]);
+                    sin_log(server?"server-own-aux-child-array-root":
+                                   "client-own-aux-child-array-root",
+                            d.arrayTargets[(std::size_t)
+                                 sin_phase1852::ArrayTarget::KnownRootProp]);
+                    sin_log(server?"server-own-aux-child-array-aux":
+                                   "client-own-aux-child-array-aux",
+                            d.arrayTargets[(std::size_t)
+                                 sin_phase1852::ArrayTarget::KnownAuxiliaryProp]);
+                    sin_log(server?"server-own-aux-child-array-candidate":
+                                   "client-own-aux-child-array-candidate",
+                            d.arrayTargets[(std::size_t)
+                                 sin_phase1852::ArrayTarget::KnownArrayDescriptor]);
+                    sin_log(server?"server-own-aux-child-array-external":
+                                   "client-own-aux-child-array-external",
+                            d.arrayTargets[(std::size_t)
+                                 sin_phase1852::ArrayTarget::External]);
+                    sin_log(server?"server-own-aux-child-array-ambiguous":
+                                   "client-own-aux-child-array-ambiguous",
+                            d.arrayTargets[(std::size_t)
+                                 sin_phase1852::ArrayTarget::Ambiguous]);
+                    sin_log(server?"server-own-aux-child-callback-words":
+                                   "client-own-aux-child-callback-words",
+                            d.borrowedProxyWords);
+                    sin_log(server?"server-own-aux-array-deps-scanned":
+                                   "client-own-aux-array-deps-scanned",
+                            a.scanned);
+                    sin_log(server?"server-own-aux-array-table-external":
+                                   "client-own-aux-array-table-external",
+                            a.tableTargets[(std::size_t)
+                                 sin_phase1852::TableTarget::External]);
+                    sin_log(server?"server-own-aux-array-array-external":
+                                   "client-own-aux-array-array-external",
+                            a.arrayTargets[(std::size_t)
+                                 sin_phase1852::ArrayTarget::External]);
+                } else {
+                    sin_log(server?"server-own-aux-child-deps-unavailable":
+                                   "client-own-aux-child-deps-unavailable",1u);
+                }
             } else {
                 sin_log(server?"server-own-aux-props-rejected":
                                "client-own-aux-props-rejected",

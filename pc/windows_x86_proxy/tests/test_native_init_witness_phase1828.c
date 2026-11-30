@@ -46,8 +46,8 @@ typedef struct SyntheticGameDLL {
  * Use bounded static storage so all native marker assertions run,
  * without touching the 1MB Win32 test thread stack.
  */
-static char observations[128][72];
-static DWORD results[128];
+static char observations[256][72];
+static DWORD results[256];
 static size_t observed=0;
 
 static void __cdecl Observe(const char *event,DWORD outcome) {
@@ -1455,7 +1455,7 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
               recvTables[0].props==(std::uint32_t)(uintptr_t)&recvProps[0],
               "Phase1846 native client prop capture changed engine class/RecvTable"))
         return 0;
-    bool sawClient=false,sawClientNames=false,sawClientDeps=false,sawClientAux=false,sawClientAuxOwned=false;
+    bool sawClient=false,sawClientNames=false,sawClientDeps=false,sawClientAux=false,sawClientAuxOwned=false,sawClientDeep=false;
     for(i=0u;i<observed;++i) {
         if(strcmp(observations[i],"client-own-root-prop-image-built")==0 &&
            results[i]==939u)sawClient=true;
@@ -1467,8 +1467,10 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
            results[i]==939u)sawClientAux=true;
         if(strcmp(observations[i],"client-own-aux-props-built")==0 &&
            results[i]==1u)sawClientAuxOwned=true;
+        if(strcmp(observations[i],"client-own-aux-child-deps-scanned")==0 &&
+           results[i]==0u)sawClientDeep=true;
     }
-    if(!Check(sawClient && sawClientNames && sawClientDeps && sawClientAux && sawClientAuxOwned,
+    if(!Check(sawClient && sawClientNames && sawClientDeps && sawClientAux && sawClientAuxOwned && sawClientDeep,
               "native client 939-property capture or private deps scan missing"))
         return 0;
     sin_phase1828_restore();
@@ -1524,7 +1526,7 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
               serverNodes[0].sendTable==&sendTables[0],
               "Phase1846 native server getter mutated original SendTable"))
         return 0;
-    bool sawServer=false,sawServerNames=false,sawServerDeps=false,sawServerAux=false,sawServerAuxOwned=false;
+    bool sawServer=false,sawServerNames=false,sawServerDeps=false,sawServerAux=false,sawServerAuxOwned=false,sawServerDeep=false;
     for(i=0u;i<observed;++i) {
         if(strcmp(observations[i],"server-own-root-prop-image-built")==0 &&
            results[i]==858u)sawServer=true;
@@ -1536,8 +1538,10 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
            results[i]==858u)sawServerAux=true;
         if(strcmp(observations[i],"server-own-aux-props-built")==0 &&
            results[i]==1u)sawServerAuxOwned=true;
+        if(strcmp(observations[i],"server-own-aux-child-deps-scanned")==0 &&
+           results[i]==0u)sawServerDeep=true;
     }
-    if(!Check(sawServer && sawServerNames && sawServerDeps && sawServerAux && sawServerAuxOwned,
+    if(!Check(sawServer && sawServerNames && sawServerDeps && sawServerAux && sawServerAuxOwned && sawServerDeep,
               "native server 858-property capture or private deps scan missing"))
         return 0;
     sin_phase1828_restore();

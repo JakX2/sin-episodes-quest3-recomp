@@ -53,6 +53,14 @@ struct Image final {
     bool ready;
     std::uint32_t failureTable; /* bounded ordinal or 256 unknown */
     std::uint32_t failureSlot;  /* bounded ordinal or 256 unknown */
+    /* Phase1852: PRIVATE source-address provenance for structural
+     * equality checks against copied child pointers. These are never
+     * included in logs, artifacts, return values or engine tables.
+     * Each sourceProps is the ORIGINAL array base before relocation.
+     */
+    std::uint32_t sourceAuxTables[kMaxTables];
+    std::uint32_t sourceAuxProps[kMaxTables];
+    std::uint32_t sourceAuxArrays[kMaxExternalArrays];
 };
 using ClientImage=Image<old::kRecvSize>;
 using ServerImage=Image<old::kSendSize>;
@@ -165,6 +173,8 @@ inline Status Build(const RootImage& roots,std::uint32_t rootBase,
                     }
                     ++ordinal;
                 }
+                out.sourceAuxTables[nTables]=table;
+                out.sourceAuxProps[nTables]=props;
                 seenTables[nTables++]=table;
                 out.tables=static_cast<std::uint32_t>(nTables);
                 out.childCount=static_cast<std::uint32_t>(ordinal);
@@ -190,6 +200,7 @@ inline Status Build(const RootImage& roots,std::uint32_t rootBase,
                 if(status!=old::Status::Ok)return
                     status==old::Status::ReadFailed?
                     Status::Unreadable:Status::InvalidProp;
+                out.sourceAuxArrays[nArrays]=candidateArray;
                 seenArrays[nArrays++]=candidateArray;
                 out.arrayCount=static_cast<std::uint32_t>(nArrays);
             }
@@ -225,6 +236,9 @@ inline bool ValidateImage(const Image<Bytes>& image,
            image.first[i+1u]-prior>kMaxTableProps)return false;
         const auto count=static_cast<std::uint32_t>(
             image.first[i+1u]-image.first[i]);
+        if(!aux::GoodPointer(image.sourceAuxTables[i]) ||
+           (count>0u && !aux::GoodPointer(image.sourceAuxProps[i])))
+            return false;
         if(old::ReadWord(image.headers[i],4u)!=count)return false;
         std::uint32_t expected=0u;
         if(!sin_phase1841::Relocated(
@@ -251,6 +265,7 @@ inline bool ValidateImage(const Image<Bytes>& image,
              (Bytes==old::kSendSize?7u:5u))return false;
     }
     for(std::size_t i=0u;i<image.arrayCount;++i) {
+        if(!aux::GoodPointer(image.sourceAuxArrays[i]))return false;
         std::uint32_t expected=0u;
         if(!sin_phase1841::Relocated(
               ownBase,sizeof(image),offsetof(Image<Bytes>,arrayNames)+
