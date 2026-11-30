@@ -26,6 +26,8 @@ int complete(native_level::State* state,const native_level::Bindings* owner,
        !owner->entity_scope||!owner->extent||!owner->cleanup||
        state->transition_count<0||state->transition_capacity<0||
        state->transition_count>state->transition_capacity||
+       state->transition_count>static_cast<int>(sin_independent::kEntityHandleCapacity)||
+       state->transition_grow < -1||
        (state->transition_count&&!state->transition_vector)||
        hooks->entry_count>sin_independent::kEntityHandleCapacity||
        (!hooks->entries&&hooks->entry_count)||
