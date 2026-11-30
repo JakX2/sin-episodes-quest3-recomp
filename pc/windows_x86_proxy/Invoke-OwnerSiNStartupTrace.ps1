@@ -21,6 +21,7 @@ param(
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
+  [switch]$PublishClientClassList,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -47,6 +48,9 @@ function Format-SiNOwnerExitDiagnostic {
     $LaunchedPid,$ExitCode,$exitHex,$classification)
 }
 
+if ($PublishClientClassList -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'PublishClientClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified client getter before launch'
+}
 if ($BuildOwnedNetworkTableRoots -and -not $BuildOwnedClassDescriptors) {
   throw 'BuildOwnedNetworkTableRoots requires BuildOwnedClassDescriptors, CaptureClassRegistry and both source-authenticated class getters before game startup'
 }
@@ -222,6 +226,7 @@ $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SI
 $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
+$previousPublishedClient = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES','Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -242,6 +247,8 @@ $ownedDescriptorSetting='0'
 if ($BuildOwnedClassDescriptors) { $ownedDescriptorSetting='1' }
 $ownedNetworkRootsSetting='0'
 if ($BuildOwnedNetworkTableRoots) { $ownedNetworkRootsSetting='1' }
+$publishedClientSetting='0'
+if ($PublishClientClassList) { $publishedClientSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -254,6 +261,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $publishedClientSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -354,6 +362,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $previousPublishedClient, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -533,6 +542,24 @@ if ($InitWitness) {
         } else {
           Write-Warning ("ORIGINAL_{0}_OWN_DESCRIPTOR_IMAGE_UNPROVEN: pid={1} no successful source-authenticated independent descriptor construction observed" -f $descriptorRole.ToUpperInvariant(),$witnessPid)
         }
+      }
+    }
+    if ($PublishClientClassList) {
+      $armed=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-armed') }).Count -gt 0
+      $built=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-built detail=191') }).Count -gt 0
+      $borrowed=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-borrowed-recvtables detail=191') }).Count -gt 0
+      $returned=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-returned detail=191') }).Count -gt 0
+      if ($armed -and $built -and $borrowed -and $returned) {
+        Write-Output ("ORIGINAL_CLIENT_OWN_CLASS_LIST_ENGINE_RETURNED: pid={0} owned_nodes=191 borrowed_original_recvtables=191; native GetAllClasses returns independent class nodes to the REAL engine; original creators and networking BORROWED" -f $witnessPid)
+      } elseif (@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-rejected') }).Count -gt 0) {
+        Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_REJECTED: pid={0} invalid source data; original class getter pointer retained" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_UNPROVEN: pid={0} missing native 191-node publication witness" -f $witnessPid)
       }
     }
     if ($BuildOwnedNetworkTableRoots) {
