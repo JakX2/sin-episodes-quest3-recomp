@@ -10,6 +10,7 @@
 #endif
 #include <cassert>
 #include <cstring>
+#include <limits>
 #include <string>
 using namespace sin_port::native_level;
 template<class T>void put(void* a,unsigned off,T v){std::memcpy(static_cast<unsigned char*>(a)+off,&v,sizeof(v));}
@@ -511,6 +512,115 @@ int main(int argc,char** argv){
     assert(client_active(&outer_state,&outer.state,&b,outer.player,false,&outer_bind,&outer_result)&&
            outer_result.completed&&outer_result.restore.inactive&&
            outer_state.successful_calls==2&&outer.seq=="btpls");
+    // Native SimThink sorting operates on independently owned 16-bit list
+    // indices and inverse positions. No foreign engine list is touched.
+    namespace st=sin_port::native_simthink;
+    const auto native_sort=reinterpret_cast<st::Invoke>(
+        GetProcAddress(server,st::export_name));
+    assert(native_sort&&!GetProcAddress(client,st::export_name));
+    std::uint16_t active_order[4]{3u,0u,2u,1u};
+    std::uint16_t inverse_order[4]{0xffffu,0xffffu,0xffffu,0xffffu};
+    struct ThinkTimes {
+        float by_index[4]{5.f,1.f,10.f,3.f};
+        unsigned queried=0;
+        bool fail=false;
+    } think_times;
+    st::Bindings think_bind{};
+    think_bind.context=&think_times;
+    think_bind.next_think_time=[](void* p,std::uint16_t index,float* next) noexcept ->int{
+        auto& f=*static_cast<ThinkTimes*>(p);
+        assert(index<4u && next);
+        ++f.queried;
+        if(f.fail)return 0;
+        *next=f.by_index[index];
+        return 1;
+    };
+    st::State sorted_order{active_order,4u,4u,inverse_order,4u};
+    st::Result sort_result{};
+    assert(native_sort(&sorted_order,&think_bind,&sort_result)&&
+           sort_result.completed&&sort_result.visited==4u&&sort_result.sorted&&
+           sort_result.reversed==4u&&!sort_result.equal_time_pairs&&
+           think_times.queried==4u&&
+           active_order[0]==1u&&active_order[1]==3u&&
+           active_order[2]==0u&&active_order[3]==2u&&
+           inverse_order[0]==2u&&inverse_order[1]==0u&&
+           inverse_order[2]==3u&&inverse_order[3]==1u);
+    // ClientActive uses this same loaded DLL's native sort as one
+    // coherent stage, not a second unrelated callback or a fake stub.
+    active_order[0]=3u;active_order[1]=0u;
+    active_order[2]=2u;active_order[3]=1u;
+    for(auto& position:inverse_order)position=0xffffu;
+    const auto foreign_sort=outer_bind.sort_simulation_thinks;
+    outer_bind.sort_simulation_thinks=nullptr;
+    outer_bind.native_sort_state=&sorted_order;
+    outer_bind.native_sort_bindings=&think_bind;
+    outer.seq.clear();
+    assert(client_active(&outer_state,&outer.state,&b,outer.player,false,&outer_bind,&outer_result)&&
+           outer_result.completed&&outer_result.restore.inactive&&
+           outer_result.native_sort_used&&outer_result.sorted&&
+           outer_result.sort.completed&&outer_result.sort.reversed==4u&&
+           outer_state.successful_calls==3u&&
+           active_order[0]==1u&&active_order[1]==3u&&
+           active_order[2]==0u&&active_order[3]==2u&&
+           outer.seq=="bpls");
+    // Disallow mixing two independent sorting owners in one call.
+    ca::Bindings confused_sort=outer_bind;
+    confused_sort.sort_simulation_thinks=foreign_sort;
+    ca::State sort_refusal{};
+    ca::Result sort_refusal_result{};
+    outer.seq.clear();
+    assert(!client_active(&sort_refusal,&outer.state,&b,outer.player,false,
+                          &confused_sort,&sort_refusal_result)&&
+           !sort_refusal.failed&&outer.seq.empty());
+    outer_bind.sort_simulation_thinks=foreign_sort;
+    outer_bind.native_sort_state=nullptr;
+    outer_bind.native_sort_bindings=nullptr;
+
+    // Duplicate/out-of-range index and invalid timestamps must refuse
+    // *without modifying* either live list or the inverse map.
+    std::uint16_t reject_order[3]{2u,2u,1u};
+    std::uint16_t reject_inverse[4]{9u,9u,9u,9u};
+    st::State reject_sort{reject_order,3u,3u,reject_inverse,4u};
+    st::Result reject_sort_result{};
+    const auto queries_before=think_times.queried;
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&think_times.queried==queries_before&&
+           reject_order[0]==2u&&reject_order[1]==2u&&
+           reject_inverse[0]==9u&&reject_inverse[2]==9u);
+    reject_order[1]=4u;
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&reject_inverse[0]==9u);
+    reject_order[1]=0u;
+    think_times.fail=true;
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&reject_order[0]==2u&&
+           reject_order[1]==0u&&reject_inverse[0]==9u);
+    think_times.fail=false;
+    think_times.by_index[0]=std::numeric_limits<float>::quiet_NaN();
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&reject_inverse[0]==9u);
+    think_times.by_index[0]=5.f;
+    // Equal-time sorting is deterministic here but not claimed
+    // byte-identical to the original CRT qsort tie permutation.
+    think_times.by_index[2]=5.f;
+    assert(native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           reject_sort_result.completed&&reject_sort_result.equal_time_pairs==1u&&
+           reject_sort_result.tie_order_not_original_verified&&
+           reject_order[0]==0u&&reject_order[1]==2u&&reject_order[2]==1u&&
+           reject_inverse[0]==0u&&reject_inverse[1]==2u&&
+           reject_inverse[2]==1u);
+    think_times.by_index[2]=10.f;
+
+    // Empty and singleton sorted lists do not need a time resolver.
+    std::uint16_t single_order[1]{2u};
+    std::uint16_t single_inverse[4]{9u,9u,9u,9u};
+    st::State empty_sort{nullptr,0u,0u,nullptr,0u};
+    assert(native_sort(&empty_sort,nullptr,&sort_result)&&
+           sort_result.completed&&!sort_result.visited&&!sort_result.reversed);
+    st::State singleton_sort{single_order,1u,1u,single_inverse,4u};
+    assert(native_sort(&singleton_sort,nullptr,&sort_result)&&
+           sort_result.completed&&sort_result.visited==1u&&
+           single_inverse[2]==0u&&single_order[0]==2u);
     // The source interface permits a null edict; the actual engine path
     // may resolve player zero. Preserve a host-chosen null player instead
     // of manufacturing an actor in the test adapter.
@@ -530,7 +640,7 @@ int main(int argc,char** argv){
     outer.seq.clear();
     assert(client_active(&outer_state,&outer.state,&b,nullptr,false,&outer_bind,&outer_result)&&
            outer_result.completed&&outer_result.restore.inactive&&
-           !outer_result.player&&outer_state.successful_calls==3&&
+           !outer_result.player&&outer_state.successful_calls==4&&
            outer.seq=="btpls");
 
     // All required owner-leaf bindings are fail-closed, even outside a
