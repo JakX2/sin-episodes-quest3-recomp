@@ -479,6 +479,18 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                                    "client-own-network-roots-unavailable"),
                     name,armed?1u:0u);
             }
+            /* Phase1844: independent opt-in for real 164-node server
+             * Source engine class-list handoff. Client flag is separate;
+             * malformed source SendTables cause original-pointer fallback.
+             */
+            if(server_role &&
+               sin_trace_enabled("SIN_PC_PUBLISH_SERVER_CLASSES")) {
+                const int armed=installed &&
+                    sin_phase1844_enable_published_server_classes();
+                sin_trace_event(armed?"server-published-class-list-armed":
+                                "server-published-class-list-unavailable",
+                                name,armed?1u:0u);
+            }
             /* Phase1843: opt-in real client class-list ownership test.
              * The client getter will return 191 OWNED class nodes and
              * copy only authenticated original creator/RecvTable pointers.
