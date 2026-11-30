@@ -20,6 +20,7 @@
 #include "owned_network_table_roots_phase1842.hpp"
 #include "published_client_classes_phase1843.hpp"
 #include "published_server_classes_phase1844.hpp"
+#include "server_classid_mirror_phase1845.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -98,6 +99,12 @@ static volatile LONG g_published_server_requested=0;
 static volatile LONG g_published_server_state=0;
 static volatile LONG g_published_server_return_logged=0;
 static volatile LONG g_published_server_assigned_logged=0;
+/* Phase1845 explicitly opted-in compatibility mirror. Retains engine
+ * OWN nodes while updating class ID words of original static nodes only
+ * after an authenticated 164-entry source preflight and assignment.
+ */
+static volatile LONG g_server_id_mirror_requested=0;
+static volatile LONG g_server_id_mirror_state=0; /* 0 untried,1 busy,2 verified,3 rejected */
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -450,6 +457,25 @@ int sin_phase1844_enable_published_server_classes_test(void) {
     return 1;
 }
 #endif
+int sin_phase1845_enable_server_classid_mirror(void) {
+    if(!g_witness.installed || !g_witness.role_server ||
+       !g_witness.retail_source_authenticated ||
+       !g_witness.server_slot10_recompiled ||
+       InterlockedCompareExchange(&g_published_server_requested,0L,0L)==0L)
+        return 0;
+    InterlockedExchange(&g_server_id_mirror_requested,1L);
+    return 1;
+}
+#ifdef SIN_PHASE1828_TEST_HOST
+int sin_phase1845_enable_server_classid_mirror_test(void) {
+    if(!g_witness.installed || !g_witness.role_server ||
+       !g_witness.server_slot10_recompiled ||
+       InterlockedCompareExchange(&g_published_server_requested,0L,0L)==0L)
+        return 0;
+    InterlockedExchange(&g_server_id_mirror_requested,1L);
+    return 1;
+}
+#endif
 int sin_phase1842_enable_owned_network_roots(void) {
     if(!g_witness.installed || !g_witness.retail_source_authenticated ||
        InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
@@ -672,6 +698,76 @@ static float __fastcall sin_server_get_tick_interval_recompiled(
  * file SHA authentication, exact singleton and 31-slot vtable,
  * slot10 original RVA and a committed readable source global.
  */
+/* Copy the engine-assigned IDs to original static ServerClass nodes, never
+ * to any original SendTable or factory. Plan and writable-check ALL 164
+ * ID fields before the first compare/exchange. No private data logged.
+ * Source SDK entity GetServerClass() returns static registry addresses.
+ */
+static bool sin_phase1845_compare_exchange_id(
+    void* unused,std::uint32_t address,std::int32_t expected,
+    std::int32_t desired) {
+    (void)unused;
+    if(!sin_page_allows((const void*)(uintptr_t)address,sizeof(LONG),1))
+        return false;
+    return InterlockedCompareExchange(
+        (volatile LONG*)(uintptr_t)address,(LONG)desired,(LONG)expected)==
+        (LONG)expected;
+}
+static void sin_phase1845_try_mirror_server_ids(void) {
+    if(InterlockedCompareExchange(&g_server_id_mirror_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_server_id_mirror_state,1L,0L)!=0L)
+        return;
+    sin_phase1845::MirrorPlan plan{};
+    const uintptr_t base=(uintptr_t)&g_published_server_classes;
+    sin_phase1845::Status status=sin_phase1845::Status::BadSnapshot;
+    std::uint32_t changed=0u;
+    bool allowed=g_witness.role_server &&
+      (g_witness.retail_source_authenticated!=0 ||
+#ifdef SIN_PHASE1828_TEST_HOST
+       true
+#else
+       false
+#endif
+      );
+    if(allowed && base<=UINT32_MAX &&
+       InterlockedCompareExchange(&g_published_server_state,0L,0L)==2L) {
+        status=sin_phase1845::PrepareIdMirror(
+            g_registry_snapshot,g_published_server_classes,
+            (std::uint32_t)base,
+            sin_phase1839_read_original,NULL,plan);
+        if(status==sin_phase1845::Status::Ok) {
+            for(std::size_t i=0u;i<sin_phase1841::kServers;++i) {
+                if(plan.expected[i]!=plan.desired[i] &&
+                   !sin_page_allows(
+                       (const void*)(uintptr_t)plan.classIdFields[i],
+                       sizeof(LONG),1)) {
+                    status=sin_phase1845::Status::InvalidAddress;
+                    break;
+                }
+            }
+        }
+        if(status==sin_phase1845::Status::Ok)
+            status=sin_phase1845::ApplyIdMirror(
+                plan,sin_phase1845_compare_exchange_id,NULL,changed);
+        if(status==sin_phase1845::Status::Ok) {
+            sin_phase1845::MirrorPlan verified{};
+            status=sin_phase1845::PrepareIdMirror(
+                g_registry_snapshot,g_published_server_classes,
+                (std::uint32_t)base,
+                sin_phase1839_read_original,NULL,verified);
+            if(status==sin_phase1845::Status::Ok && verified.pending!=0u)
+                status=sin_phase1845::Status::OriginalIdMismatch;
+        }
+    }
+    if(status==sin_phase1845::Status::Ok) {
+        sin_log("server-published-source-id-writes",changed);
+        sin_log("server-published-source-ids-mirrored",164u);
+        InterlockedExchange(&g_server_id_mirror_state,2L);
+    } else {
+        sin_log("server-published-source-ids-mirror-rejected",(DWORD)status);
+        InterlockedExchange(&g_server_id_mirror_state,3L);
+    }
+}
 static void* __fastcall sin_server_get_all_classes_recompiled(
     void *self,void *unused_edx) {
     void *result=NULL;
@@ -724,9 +820,11 @@ static void* __fastcall sin_server_get_all_classes_recompiled(
     if(InterlockedCompareExchange(&g_published_server_state,0L,0L)==2L) {
         if(InterlockedCompareExchange(&g_published_server_return_logged,1L,0L)==0L)
             sin_log("server-published-class-list-returned",164u);
-        if(sin_phase1844::AssignedSequential(g_published_server_classes) &&
-           InterlockedCompareExchange(&g_published_server_assigned_logged,1L,0L)==0L)
-            sin_log("server-published-assigned-ids-observed",164u);
+        if(sin_phase1844::AssignedSequential(g_published_server_classes)) {
+            if(InterlockedCompareExchange(&g_published_server_assigned_logged,1L,0L)==0L)
+                sin_log("server-published-assigned-ids-observed",164u);
+            sin_phase1845_try_mirror_server_ids();
+        }
         result=(void*)&g_published_server_classes.nodes[0];
     }
     if(InterlockedCompareExchange(&g_server_slot10_logged,1L,0L)==0L)
@@ -977,6 +1075,8 @@ static int sin_install_exact(
     InterlockedExchange(&g_published_server_return_logged,0L);
     InterlockedExchange(&g_published_server_assigned_logged,0L);
     g_published_server_classes.ready=false;
+    InterlockedExchange(&g_server_id_mirror_requested,0L);
+    InterlockedExchange(&g_server_id_mirror_state,0L);
     g_owned_client_recv_roots.ready=false;
     g_owned_server_send_roots.ready=false;
     g_owned_client_descriptors.ready=false;
