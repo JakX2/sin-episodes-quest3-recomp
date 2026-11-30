@@ -4,6 +4,7 @@
 // ClientActive(edict_t*, bool). This explicit-argument export is NOT
 // that original thiscall ABI and must NOT be installed into its vtable.
 #include "native_server_restore_completion.h"
+#include "native_server_simthink_sort.h"
 
 namespace sin_port::native_client_active {
 inline constexpr char export_name[]="SiN_InvokeIndependentServerClientActive";
@@ -22,6 +23,10 @@ struct Bindings {
     void* context;
     int (__cdecl *base_client_active)(void*,void* edict,bool loaded_game) noexcept;
     int (__cdecl *sort_simulation_thinks)(void*) noexcept;
+    // Either one authoritative host sort callback OR the independent
+    // owned-index sorting state and its time resolver, never both.
+    native_simthink::State* native_sort_state;
+    const native_simthink::Bindings* native_sort_bindings;
     // The host implements the engine's null-edict fallback and the
     // Edict->GetUnknown/GetBaseEntity resolution. nullptr player is
     // a valid result, forwarded to both following notifications.
@@ -33,9 +38,10 @@ struct Bindings {
 
 struct Result {
     unsigned completed,aborted,base_called,restore_called,sorted,
-        player_resolved,sound_checked,scene_notified;
+        native_sort_used,player_resolved,sound_checked,scene_notified;
     void* player;
     native_restore_completion::Result restore;
+    native_simthink::Result sort;
 };
 
 // Integration-only status API: no claim to the retail virtual method
