@@ -20,6 +20,7 @@ param(
   [switch]$RecompileServerTickInterval,
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
+  [switch]$BuildOwnedNetworkTableRoots,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -29,6 +30,9 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($BuildOwnedNetworkTableRoots -and -not $BuildOwnedClassDescriptors) {
+  throw 'BuildOwnedNetworkTableRoots requires BuildOwnedClassDescriptors, CaptureClassRegistry and both source-authenticated class getters before game startup'
+}
 if ($BuildOwnedClassDescriptors -and -not $CaptureClassRegistry) {
   throw 'BuildOwnedClassDescriptors requires CaptureClassRegistry with both source-authenticated class getters, before original game startup'
 }
@@ -200,6 +204,7 @@ $previousRecompileServerGetAllClasses = [Environment]::GetEnvironmentVariable('S
 $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', 'Process')
 $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
+$previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -218,6 +223,8 @@ $classRegistrySetting='0'
 if ($CaptureClassRegistry) { $classRegistrySetting='1' }
 $ownedDescriptorSetting='0'
 if ($BuildOwnedClassDescriptors) { $ownedDescriptorSetting='1' }
+$ownedNetworkRootsSetting='0'
+if ($BuildOwnedNetworkTableRoots) { $ownedNetworkRootsSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -229,6 +236,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $tickIntervalSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -315,6 +323,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $previousRecompileServerTickInterval, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -493,6 +502,44 @@ if ($InitWitness) {
           Write-Warning ("ORIGINAL_{0}_OWN_DESCRIPTOR_IMAGE_REJECTED: pid={1} source list incomplete, unsafe or incompatible; game getters unchanged" -f $descriptorRole.ToUpperInvariant(),$witnessPid)
         } else {
           Write-Warning ("ORIGINAL_{0}_OWN_DESCRIPTOR_IMAGE_UNPROVEN: pid={1} no successful source-authenticated independent descriptor construction observed" -f $descriptorRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
+    if ($BuildOwnedNetworkTableRoots) {
+      # Phase1842 private 20B RecvTable/SendTable root metadata headers.
+      # These contain copied names and SOURCE DECLARED prop counts;
+      # NO actual RecvProps/SendProps, proxies or precalculated data.
+      # Neither the original class network pointers nor our owned
+      # ClassClass/ServerClass descriptor table pointer words change.
+      foreach ($rootRole in @('client','server')) {
+        $armed=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-armed' -f $rootRole)) }).Count -gt 0
+        $counts=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-count' -f $rootRole)) })
+        $refused=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-rejected' -f $rootRole)) })
+        if ($armed -and $counts.Count -gt 0) {
+          $cm=[regex]::Match($counts[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          $suffix=if($rootRole -eq 'client'){'recvprops'}else{'sendprops'}
+          $properties=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-declared-{1}' -f $rootRole,$suffix)) })
+          $unresolved=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-unresolved-{1}' -f $rootRole,$suffix)) })
+          if($cm.Success -and $properties.Count -gt 0 -and $unresolved.Count -gt 0) {
+            $pm=[regex]::Match($properties[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            $um=[regex]::Match($unresolved[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            if($pm.Success -and $um.Success) {
+              Write-Output ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_BUILT: pid={1} roots={2} source_declared_props={3} unresolved_props={4}; independent native 20-byte table headers, original networking retained, NOT engine-published" -f $rootRole.ToUpperInvariant(),$witnessPid,$cm.Groups[1].Value,$pm.Groups[1].Value,$um.Groups[1].Value)
+            } else {
+              Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} missing property count evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+            }
+          } else {
+            Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} incomplete metadata evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+          }
+        } elseif ($refused.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_REJECTED: pid={1} source snapshot or private table roots invalid; original networking unaffected" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} no successful independent table root construction" -f $rootRole.ToUpperInvariant(),$witnessPid)
         }
       }
     }

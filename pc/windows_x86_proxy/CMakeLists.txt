@@ -115,6 +115,19 @@ sin_pc_configure(sin_phase1841_owned_class_descriptors_test
 add_test(NAME sin_phase1841_originalfree_owned_descriptor_abi
   COMMAND $<TARGET_FILE:sin_phase1841_owned_class_descriptors_test>)
 
+# Phase1842: independently allocated, original-shape 20-byte native
+# RecvTable/SendTable ROOT HEADERS, copied source names + property counts,
+# with NO original networking prop arrays, callbacks, serializers,
+# entity creator pointers or engine-facing table substitution.
+add_executable(sin_phase1842_owned_network_roots_test
+  tests/test_owned_network_table_roots_phase1842.cpp)
+set_target_properties(sin_phase1842_owned_network_roots_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1842_owned_network_roots_test
+  sin_phase1842_owned_network_roots_test)
+add_test(NAME sin_phase1842_originalfree_owned_network_root_abi
+  COMMAND $<TARGET_FILE:sin_phase1842_owned_network_roots_test>)
+
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)
 target_compile_definitions(sin_pc_fake_server PRIVATE SIN_PC_FAKE_SERVER=1)

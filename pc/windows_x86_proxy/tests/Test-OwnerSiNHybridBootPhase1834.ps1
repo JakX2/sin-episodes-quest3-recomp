@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -86,6 +86,7 @@ param(
   RecompileServerTickInterval=[bool]$RecompileServerTickInterval
   CaptureClassRegistry=[bool]$CaptureClassRegistry
   BuildOwnedClassDescriptors=[bool]$BuildOwnedClassDescriptors
+  BuildOwnedNetworkTableRoots=[bool]$BuildOwnedNetworkTableRoots
   ObservePostAssignmentServerClassIds=[bool]$ObservePostAssignmentServerClassIds
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
@@ -253,6 +254,24 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -BuildOwnedClassDescriptors -CaptureClassRegistry -InitWitness -RecompileClientGetAllClasses -DisposableTestCopyConfirmed
   } 'requires InitWitness'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1841 builder accepted missing SHA-authenticated server getter'
+
+  # Phase1842: source-root 20B header construction is never allowed
+  # without previous Phase1841 independently-owned descriptors and
+  # both authenticated original game class list getters.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -BuildOwnedNetworkTableRoots -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.InitWitness -and $record.CaptureClassRegistry -and $record.BuildOwnedClassDescriptors -and $record.BuildOwnedNetworkTableRoots) 'Phase1842 source table-root headers opt-in not forwarded'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -BuildOwnedNetworkTableRoots -DisposableTestCopyConfirmed
+  } 'requires BuildOwnedClassDescriptors'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1842 owner table root accepted no stage guard'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -BuildOwnedNetworkTableRoots -BuildOwnedClassDescriptors -DisposableTestCopyConfirmed
+  } 'requires CaptureClassRegistry'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1842 owner table root accepted no authenticated class source'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'

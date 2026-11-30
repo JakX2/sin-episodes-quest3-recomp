@@ -464,6 +464,21 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                                    "client-own-descriptor-unavailable"),
                     name,armed?1u:0u);
             }
+            /* Phase1842: authenticated, separately enabled 20-byte
+             * RecvTable/SendTable ROOTS: source names and declared
+             * counts only. Properties/callback pointers remain NULL,
+             * and these incomplete roots are NEVER engine-published.
+             */
+            if(sin_trace_enabled("SIN_PC_OWN_NETWORK_ROOTS")) {
+                const int armed=installed &&
+                    sin_phase1842_enable_owned_network_roots();
+                sin_trace_event(
+                    server_role?(armed?"server-own-network-roots-armed":
+                                   "server-own-network-roots-unavailable"):
+                                (armed?"client-own-network-roots-armed":
+                                   "client-own-network-roots-unavailable"),
+                    name,armed?1u:0u);
+            }
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",

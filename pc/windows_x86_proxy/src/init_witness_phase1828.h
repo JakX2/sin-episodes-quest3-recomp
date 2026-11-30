@@ -119,6 +119,11 @@ int sin_phase1839_enable_registry_snapshot(void);
  */
 int sin_phase1841_enable_owned_class_descriptors(void);
 
+/* Phase1842 private own 20-byte SendTable/RecvTable root name/count
+ * images. Unresolved prop arrays remain NULL, NEVER engine-published.
+ */
+int sin_phase1842_enable_owned_network_roots(void);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -174,6 +179,9 @@ int sin_phase1839_enable_registry_snapshot_test(void);
 
 /* Synthetic-only equivalent, no retail source SHA claims. */
 int sin_phase1841_enable_owned_class_descriptors_test(void);
+
+/* Original-free fake native client/server class-list integration only. */
+int sin_phase1842_enable_owned_network_roots_test(void);
 #endif
 
 #ifdef __cplusplus
