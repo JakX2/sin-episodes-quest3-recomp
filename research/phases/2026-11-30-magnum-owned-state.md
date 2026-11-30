@@ -177,3 +177,52 @@ provider, map original button/attack dispatch semantics and the actual
 firing/damage service boundary. The owner-issued event cursor must not
 be mistaken for a verified Source command or tick counter. W1/W2 remain
 open; Q0 remains blocked. No retail game invocation was attempted.
+
+
+## Follow-up: connect recovered target dispatch to the Magnum fire callback
+
+The original target-filter/TraceAttack reconstruction (PR #194, Phase 142)
+already exists in `src/original_bullet_target_dispatch.cpp`. The new
+`native_magnum_resolved_hits.h` calls that implementation for each
+synchronously supplied target candidate. The owner/weapon identity must
+be live in the same epoch. The host owns tracing, candidate order,
+penetration/spread, opaque damage-info construction, and actual
+TraceAttack effects. No hit count per shot is assumed; a zero-shot
+record may not emit candidates (port-side contract). Rejected filters
+and stale targets skip dispatch, whereas malformed candidates, unsupported
+classes or callback failure stop the stream. A partially delivered
+operation propagates through the existing attack and inventory failure
+latches; it is not replayed or rolled back.
+
+**Reproduced defect:** before the change, a host damage-filter callback
+that invalidated the target still led to TraceAttack dispatch on that
+stale generation. The original source blob (56b7e521...) reproduced this
+with an assertion failure, exit 134. The fixed implementation rechecks
+target liveness before invoking a live filter and before TraceAttack.
+The same repro then passed under Clang ASan/UBSan. This is a new port
+lifetime guard, not a claim about retail callback invalidation behavior.
+
+**Executed tests:** the actual reconstructed target-dispatch source
+was linked into the existing portable Magnum loader test. Both GCC -O2
+and Clang ASan/UBSan passed all **46 cases** (20 Magnum + 12 frame
+admission + 14 resolved-hit cases), with warnings as errors. Tests cover
+the frame-to-fire-to-filter-to-TraceAttack connection, DUAG combined
+damage bits, player/prop dispatch routes, misses, exact-type and game
+filter refusal, target removal during lookup or filter, wrong epoch,
+recursive delivery, trace/TraceAttack failure, and zero-shot behavior.
+The original ammo and attack source slices, ammo definitions, original
+dispatch header/source and new/changed source files were checked
+against their Git blob hashes. Portable map/campaign fixture and reduced
+API declarations still apply. The actual independent Windows DLL test
+and full checkout header build are outstanding. The existing CMake target
+and portable runner now link the recovered target-dispatch source.
+
+**Important boundary:** TraceAttack is not equivalent to final damage.
+Do not connect directly to common alive-health reduction (PR #176)
+without recovering the intervening MultiDamage/rules/armor/modifier
+semantics. The current host supplies all target candidates and effects,
+and the bridge is not installed into the actual game engine. No original
+collision, health changes, owner runtime or W1 completion is claimed.
+Next evidence target is the actual FireBullets/MultiDamage handoff,
+including live owner frame and engine trace observations. W1/W2 remain
+open; Q0 remains blocked.

@@ -27,7 +27,8 @@ def main():
     fixture = Path(__file__).resolve().parent
     native = fixture.parents[1] / "pc" / "independent_slot0"
     source = (native / "server_fixed_difficulty_service.cpp").read_text()
-    flags = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(native)]
+    root = fixture.parents[1]
+    flags = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(native), "-I", str(root / "include")]
     flags += ["-g", "-fsanitize=address,undefined"] if args.sanitize else ["-O2"]
     with tempfile.TemporaryDirectory(prefix="sin-portable-magnum-") as temp:
         work = Path(temp)
@@ -38,6 +39,7 @@ def main():
                         str(fixture / "portable_fixture.cpp"), str(native / "original_ammo_definitions.cpp"),
                         "-o", str(lib)], check=True)
         subprocess.run([args.compiler, *flags, str(native / "test_native_magnum_owned_state.cpp"),
+                        str(root / "src" / "original_bullet_target_dispatch.cpp"),
                         "-ldl", "-o", str(exe)], check=True)
         subprocess.run([str(exe), str(lib)], check=True)
 

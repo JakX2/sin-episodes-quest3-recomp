@@ -1,5 +1,6 @@
 // Actual loaded independent server module, not a retail engine test.
 #include "native_magnum_frame_admission.h"
+#include "test_magnum_resolved_hits.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -24,6 +25,8 @@ struct Fixture {
     mo::Inventory* shared=&inventory;
     Fixture* nested_weapon=nullptr;
     mo::Result result{};
+    mo::IResolvedFireHost* hit_host=nullptr;
+    mo::HitReport hit_report{};
     unsigned queries=0,effects=0,fires=0,empty=0,clock=0;
     bool direct=true,fail_fire=false,fail_feedback=false,reenter=false,unregister=false;
     bool nested_refused=false;
@@ -82,7 +85,9 @@ struct Fixture {
         // actual firing callback boundary, not just at function return.
         assert(f.state.busy&&f.shared->busy&&f.state.primary_deadline==f.clock_start+2.f&&f.state.secondary_deadline==f.clock_start+f.clock_step+2.f);
         assert(record->ammo_type==f.state.ammo_type&&record->tracer_frequency==1);
-        ++f.fires;return !f.fail_fire;
+        ++f.fires;
+        if(f.hit_host&&!mo::dispatch_resolved_hits(*f.hit_host,owner,*record,f.hit_report))return 0;
+        return !f.fail_fire;
     }
 };
 static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::MagnumSecondaryApi* attack,const a::CombatAmmoApi* ammo){
@@ -180,6 +185,41 @@ static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::Mag
         assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.inventory.reserve[9]==2);
         frame.selected_weapon=g.state.weapon;assert(frame_run(g,c,frame,out)==Code::Duplicate&&!g.queries&&f.inventory.reserve[9]==2);
         frame.event_id=2;assert(frame_run(g,c,frame,out)==Code::AttackCompleted&&f.inventory.reserve[9]==1&&c.last_attempted==2);}
+    // End-to-end source-level connection from frame admission and owned
+    // ammo through the reconstructed firing callback to target dispatch.
+    using HitHost=sin_magnum_hit_test::Host;
+    namespace bc=sin_compat::combat;
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;
+        mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.state.clip==2&&f.hit_report.completed&&
+            f.hit_report.candidates==1&&f.hit_report.dispatched==1&&h.filter_calls==1&&h.attack_calls==1);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.kind=bc::BulletTargetClass::Hl2Player;
+        assert(f.run()&&f.hit_report.dispatched==1&&h.route==bc::TraceAttackRoute::BasePlayer);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.kind=bc::BulletTargetClass::PhysicsProp;
+        assert(f.run()&&h.route==bc::TraceAttackRoute::PhysicsPropOrContainerCopyThenBase&&f.hit_report.dispatched==1);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.miss=true;
+        assert(f.run()&&f.state.clip==2&&f.hit_report.completed&&!f.hit_report.candidates&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.damage_type=0x00400000u;
+        assert(f.run()&&f.hit_report.rejected==1&&!h.lookup_calls&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.passes=false;
+        assert(f.run()&&f.hit_report.rejected==1&&h.filter_calls==1&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.remove_on_filter=true;
+        assert(f.run()&&f.hit_report.stale==1&&h.filter_calls==1&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.remove_on_lookup=true;
+        assert(f.run()&&f.hit_report.stale==1&&!h.filter_calls&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.wrong_epoch=true;h.ignore_stop=true;
+        assert(!f.run()&&f.hit_report.failed&&f.state.failed&&f.inventory.failed&&h.visits==2&&!h.lookup_calls&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.fail_trace_attack=true;
+        assert(!f.run()&&f.hit_report.failed&&f.state.clip==2&&h.attack_calls==1&&f.inventory.failed);
+        assert(!f.run()&&h.attack_calls==1);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.fail_trace=true;
+        assert(!f.run()&&f.hit_report.dispatched==1&&f.hit_report.failed&&f.state.failed&&h.attack_calls==1);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;h.recurse=true;
+        assert(!f.run()&&h.nested_refused&&h.attack_calls==1&&f.hit_report.failed&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;
+        assert(f.run()&&f.hit_report.completed&&!f.hit_report.candidates&&!h.attack_calls);}
+    {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;h.emit_on_zero=true;
+        assert(!f.run()&&f.hit_report.failed&&!h.attack_calls&&f.inventory.failed);}
     assert(map->end_level(epoch)&&campaign->end_campaign());
 }
 int main(int argc,char** argv){
@@ -203,5 +243,5 @@ int main(int argc,char** argv){
 #else
     dlclose(dll);
 #endif
-    std::puts("20 owned Magnum secondary adapter cases and 12 frame-admission cases passed");
+    std::puts("20 owned Magnum, 12 frame-admission and 14 resolved-hit cases passed");
 }

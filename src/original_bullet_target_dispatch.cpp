@@ -80,6 +80,11 @@ BulletTargetDispatchResult dispatch_original_bullet_target_hit(
     }
 
     if (lookup == DamageFilterLookup::LiveFilter && host.is_live(filter)) {
+        // A host lookup may synchronously invalidate the target generation.
+        if (!host.is_live(target)) {
+            result.status = BulletTargetDispatchStatus::StaleTarget;
+            return result;
+        }
         result.filter_entity = filter;
         result.filter_invoked = true;
         bool passes = false;
@@ -96,6 +101,12 @@ BulletTargetDispatchResult dispatch_original_bullet_target_hit(
     // A handle that became stale between lookup and dispatch resolves as no
     // filter, matching the original handle-helper null path.
 
+    // Port lifetime guard: a filter/lookup may remove or recycle the target.
+    // Never dispatch TraceAttack to a generation that is no longer live.
+    if (!host.is_live(target)) {
+        result.status = BulletTargetDispatchStatus::StaleTarget;
+        return result;
+    }
     result.trace_attack_invoked = true;
     if (!host.trace_attack(target, result.trace_route, damage)) {
         result.status = BulletTargetDispatchStatus::TraceAttackFailed;
