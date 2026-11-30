@@ -128,6 +128,18 @@ sin_pc_configure(sin_phase1842_owned_network_roots_test
 add_test(NAME sin_phase1842_originalfree_owned_network_root_abi
   COMMAND $<TARGET_FILE:sin_phase1842_owned_network_roots_test>)
 
+# Phase1846: PRIVATE own-buffer copies of actual root SendProp/RecvProp
+# descriptors in 76/60B PE32 shape. Own ONLY their property names;
+# source callback/data table pointers remain borrowed and NOT published.
+add_executable(sin_phase1846_owned_network_properties_test
+  tests/test_owned_network_properties_phase1846.cpp)
+set_target_properties(sin_phase1846_owned_network_properties_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1846_owned_network_properties_test
+  sin_phase1846_owned_network_properties_test)
+add_test(NAME sin_phase1846_originalfree_owned_939_858_network_props
+  COMMAND $<TARGET_FILE:sin_phase1846_owned_network_properties_test>)
+
 # Phase1845: 164-ID mirror from engine-owned ServerClass nodes to exact validated
 # original static ServerClass::m_ClassID words, opt-in and preflight-gated.
 add_executable(sin_phase1845_server_classid_mirror_test

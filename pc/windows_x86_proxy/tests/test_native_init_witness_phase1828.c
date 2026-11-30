@@ -12,6 +12,7 @@
 #include "../src/published_client_classes_phase1843.hpp"
 #include "../src/published_server_classes_phase1844.hpp"
 #include "../src/server_classid_mirror_phase1845.hpp"
+#include "../src/owned_network_properties_phase1846.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1372,6 +1373,186 @@ static int TestPhase1845NativeClassIdMirror(void) {
                  "Phase1845 rejected-source case failed to restore vptr");
 }
 
+
+/*
+ * Phase1846 native Win32 synthetic Source getter integration. Each
+ * class carries the real 20-byte synthetic table-root ABI and a
+ * contiguous 60B/76B property array of phase-catalog count. The
+ * compiled shadow getter captures all the properties into PRIVATE
+ * proxy-owned memory, not into real game networking tables.
+ */
+static int TestPhase1846NativePrivatePropertyImages(void) {
+    static SyntheticClientClassNodePhase1839 clientNodes[191];
+    static SyntheticServerClassNodePhase1839 serverNodes[164];
+    static sin_phase1842::RecvTable32 recvTables[191];
+    static sin_phase1842::SendTable32 sendTables[164];
+    alignas(4) static unsigned char recvProps[939][60];
+    alignas(4) static unsigned char sendProps[858][76];
+    static char recvNames[939][64];
+    static char sendNames[858][64];
+    void *client_table[48],*server_table[31];
+    SyntheticGameDLL client,server;
+    void *client_global=NULL,*server_global=NULL;
+    void* (__fastcall *old_client_slot5)(void*,void*)=
+        SyntheticOriginalClientGetAllClasses;
+    void* (__fastcall *old_server_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    size_t i,p,index=0u;
+    for(i=0u;i<191u;++i) {
+        memset(&clientNodes[i],0,sizeof(clientNodes[i]));
+        memset(&recvTables[i],0,sizeof(recvTables[i]));
+        clientNodes[i].networkName=sin_phase1839_test_manifest::kClientNames[i];
+        clientNodes[i].next=i+1u<191u?(void*)&clientNodes[i+1u]:NULL;
+        clientNodes[i].recvTable=&recvTables[i];
+        clientNodes[i].classId=-1;
+        const auto count=sin_phase1842_catalog::kRecvRoots[i].declaredProps;
+        recvTables[i].name=(std::uint32_t)(uintptr_t)
+            sin_phase1842_catalog::kRecvRoots[i].name;
+        recvTables[i].propCount=count;
+        recvTables[i].props=count?
+            (std::uint32_t)(uintptr_t)&recvProps[index]:0u;
+        for(p=0u;p<count;++p) {
+            (void)snprintf(recvNames[index],sizeof(recvNames[index]),
+                            "m_RecvProperty_%u",(unsigned)index);
+            const auto nameptr=(std::uint32_t)(uintptr_t)recvNames[index];
+            const std::uint32_t type=sin_phase1846_types::Type(index);
+            memset(recvProps[index],0,sizeof(recvProps[index]));
+            memcpy(recvProps[index],&nameptr,4u);
+            memcpy(recvProps[index]+4u,&type,4u);
+            ++index;
+        }
+    }
+    if(!Check(index==939u,"Phase1846 native client prop setup not 939"))
+        return 0;
+    MakeClientTable(client_table);
+    memcpy(&client_table[5],&old_client_slot5,sizeof(old_client_slot5));
+    memset(&client,0,sizeof(client));client.vptr=client_table;
+    client_global=&clientNodes[0];
+    ResetLogs();
+    if(!Check(!sin_phase1846_enable_owned_network_property_images() &&
+              !sin_phase1846_enable_owned_network_property_images_test(),
+              "Phase1846 native private snapshot enabled before install"))
+        return 0;
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+          &client,client_table,client_table[0],client_table[5],
+          &client_global,0,NULL,Observe),
+          "Phase1846 native client slot5 not installed"))return 0;
+    if(!Check(!sin_phase1846_enable_owned_network_property_images_test() &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              !sin_phase1846_enable_owned_network_property_images() &&
+              sin_phase1846_enable_owned_network_property_images_test(),
+              "Phase1846 fake client private prop image skipped source gates"))
+        return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&clientNodes[0] &&
+              clientNodes[0].recvTable==&recvTables[0] &&
+              recvTables[0].props==(std::uint32_t)(uintptr_t)&recvProps[0],
+              "Phase1846 native client prop capture changed engine class/RecvTable"))
+        return 0;
+    bool sawClient=false,sawClientNames=false;
+    for(i=0u;i<observed;++i) {
+        if(strcmp(observations[i],"client-own-root-prop-image-built")==0 &&
+           results[i]==939u)sawClient=true;
+        if(strcmp(observations[i],"client-own-root-prop-names-owned")==0 &&
+           results[i]==939u)sawClientNames=true;
+    }
+    if(!Check(sawClient && sawClientNames,
+              "native client 939-property shadow source manifest did not pass"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(client.vptr==client_table,"Phase1846 client vptr restore failed"))
+        return 0;
+
+    index=0u;
+    for(i=0u;i<164u;++i) {
+        memset(&serverNodes[i],0,sizeof(serverNodes[i]));
+        memset(&sendTables[i],0,sizeof(sendTables[i]));
+        serverNodes[i].networkName=sin_phase1839_test_manifest::kServerNames[i];
+        serverNodes[i].next=i+1u<164u?(void*)&serverNodes[i+1u]:NULL;
+        serverNodes[i].sendTable=&sendTables[i];
+        serverNodes[i].classId=-1;
+        const auto count=sin_phase1842_catalog::kSendRoots[i].declaredProps;
+        sendTables[i].name=(std::uint32_t)(uintptr_t)
+            sin_phase1842_catalog::kSendRoots[i].name;
+        sendTables[i].propCount=count;
+        sendTables[i].props=count?
+            (std::uint32_t)(uintptr_t)&sendProps[index]:0u;
+        for(p=0u;p<count;++p) {
+            (void)snprintf(sendNames[index],sizeof(sendNames[index]),
+                            "m_SendProperty_%u",(unsigned)index);
+            const auto nameptr=(std::uint32_t)(uintptr_t)sendNames[index];
+            const std::uint32_t type=(std::uint32_t)((i+p)%6u);
+            memset(sendProps[index],0,sizeof(sendProps[index]));
+            memcpy(sendProps[index],&nameptr,4u);
+            memcpy(sendProps[index]+4u,&type,4u);
+            ++index;
+        }
+    }
+    if(!Check(index==858u,"Phase1846 native server prop setup not 858"))
+        return 0;
+    MakeServerTable(server_table);
+    memcpy(&server_table[10],&old_server_slot10,sizeof(old_server_slot10));
+    memset(&server,0,sizeof(server));server.vptr=server_table;
+    server_global=&serverNodes[0];
+    ResetLogs();
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe) &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              sin_phase1846_enable_owned_network_property_images_test(),
+              "Phase1846 native server getter or opt-in failed"))return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&serverNodes[0] &&
+              serverNodes[0].sendTable==&sendTables[0],
+              "Phase1846 native server getter mutated original SendTable"))
+        return 0;
+    bool sawServer=false,sawServerNames=false;
+    for(i=0u;i<observed;++i) {
+        if(strcmp(observations[i],"server-own-root-prop-image-built")==0 &&
+           results[i]==858u)sawServer=true;
+        if(strcmp(observations[i],"server-own-root-prop-names-owned")==0 &&
+           results[i]==858u)sawServerNames=true;
+    }
+    if(!Check(sawServer && sawServerNames,
+              "native server 858-property shallow image did not build"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(server.vptr==server_table,"Phase1846 server restore failed"))
+        return 0;
+
+    // A corrupted original RecvProp type must not reach ready state.
+    std::uint32_t damaged=0u;
+    memcpy(recvProps[0]+4u,&damaged,4u);
+    if(sin_phase1846_types::Type(0u)==0u)
+        damaged=5u;
+    memcpy(recvProps[0]+4u,&damaged,4u);
+    memset(&client,0,sizeof(client));client.vptr=client_table;
+    ResetLogs();
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+          &client,client_table,client_table[0],client_table[5],
+          &client_global,0,NULL,Observe) &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              sin_phase1846_enable_owned_network_property_images_test(),
+              "Phase1846 negative native source setup failed"))return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&clientNodes[0],
+              "Phase1846 malformed root changed original getter"))
+        return 0;
+    bool sawReject=false;
+    for(i=0u;i<observed;++i)
+        if(strcmp(observations[i],"client-own-root-prop-image-rejected")==0)
+            sawReject=true;
+    if(!Check(sawReject,
+              "Phase1846 invalid client source type was not rejected"))
+        return 0;
+    sin_phase1828_restore();
+    return Check(client.vptr==client_table,
+                 "Phase1846 rejected client fake getter not restored");
+}
+
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -1455,6 +1636,7 @@ int main(void) {
     if(!TestPhase1843NativeLiveClientRegistry())return 18;
     if(!TestPhase1844NativeLiveServerRegistry())return 19;
     if(!TestPhase1845NativeClassIdMirror())return 20;
+    if(!TestPhase1846NativePrivatePropertyImages())return 21;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.

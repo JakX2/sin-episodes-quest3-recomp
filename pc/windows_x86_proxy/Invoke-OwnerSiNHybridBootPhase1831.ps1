@@ -28,6 +28,7 @@ param(
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
+  [switch]$CaptureOwnedNetworkProperties,
   [switch]$PublishClientClassList,
   [switch]$PublishServerClassList,
   [switch]$MirrorServerClassIds,
@@ -39,6 +40,9 @@ param(
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 
+if ($CaptureOwnedNetworkProperties -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'CaptureOwnedNetworkProperties requires BuildOwnedNetworkTableRoots and authenticated class getters before staging'
+}
 if ($MirrorServerClassIds -and -not $PublishServerClassList) {
   throw 'MirrorServerClassIds requires PublishServerClassList and authenticated class getters before staging'
 }
@@ -152,6 +156,7 @@ try {
   if ($CaptureClassRegistry) { $params['CaptureClassRegistry']=$true }
   if ($BuildOwnedClassDescriptors) { $params['BuildOwnedClassDescriptors']=$true }
   if ($BuildOwnedNetworkTableRoots) { $params['BuildOwnedNetworkTableRoots']=$true }
+  if ($CaptureOwnedNetworkProperties) { $params['CaptureOwnedNetworkProperties']=$true }
   if ($PublishClientClassList) { $params['PublishClientClassList']=$true }
   if ($PublishServerClassList) { $params['PublishServerClassList']=$true }
   if ($MirrorServerClassIds) { $params['MirrorServerClassIds']=$true }

@@ -123,6 +123,12 @@ int sin_phase1841_enable_owned_class_descriptors(void);
  * images. Unresolved prop arrays remain NULL, NEVER engine-published.
  */
 int sin_phase1842_enable_owned_network_roots(void);
+/* Phase1846: optional private copies of all 939 class-root RecvProps or
+ * 858 class-root SendProps in our own stable PE32 memory. Property names
+ * are owned; ORIGINAL child-table/callback/proxy pointers are borrowed.
+ * NEVER engine-published; same authentication as Phase1842 metadata.
+ */
+int sin_phase1846_enable_owned_network_property_images(void);
 
 /* Phase1843: SHA-gated client ONLY, reconstruct and RETURN 191 owned
  * class descriptors to the real Source engine using original validated
@@ -200,6 +206,7 @@ int sin_phase1841_enable_owned_class_descriptors_test(void);
 
 /* Original-free fake native client/server class-list integration only. */
 int sin_phase1842_enable_owned_network_roots_test(void);
+int sin_phase1846_enable_owned_network_property_images_test(void);
 /* Native fake-original Win32 test only, never production SHA bypass. */
 int sin_phase1843_enable_published_client_classes_test(void);
 int sin_phase1844_enable_published_server_classes_test(void);

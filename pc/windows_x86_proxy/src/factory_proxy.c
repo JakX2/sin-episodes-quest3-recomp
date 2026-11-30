@@ -479,6 +479,20 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                                    "client-own-network-roots-unavailable"),
                     name,armed?1u:0u);
             }
+            /* Phase1846: separately optional, strictly private property
+             * record copies. Raw descriptor names become own pointers;
+             * networking and engine-facing tables remain unchanged.
+             */
+            if(sin_trace_enabled("SIN_PC_COPY_OWN_NETWORK_PROPERTIES")) {
+                const int armed=installed &&
+                    sin_phase1846_enable_owned_network_property_images();
+                sin_trace_event(
+                    server_role?(armed?"server-own-root-props-armed":
+                                       "server-own-root-props-unavailable"):
+                                (armed?"client-own-root-props-armed":
+                                       "client-own-root-props-unavailable"),
+                    name,armed?1u:0u);
+            }
             /* Phase1844: independent opt-in for real 164-node server
              * Source engine class-list handoff. Client flag is separate;
              * malformed source SendTables cause original-pointer fallback.

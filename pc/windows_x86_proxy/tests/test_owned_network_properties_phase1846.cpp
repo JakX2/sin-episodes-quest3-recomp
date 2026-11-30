@@ -1,0 +1,241 @@
+/*
+ * Phase1846 original-free fake 32-bit memory. All source class and
+ * table names come from checked-in Phase1839/1842 metadata; type
+ * identities from Phase1700. No commercial PE bytes are available.
+ */
+#include "../src/owned_network_properties_phase1846.hpp"
+#include "class_registry_manifest_phase1839.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+namespace {
+constexpr std::uint32_t kBase=0x50000000u;
+constexpr std::uint32_t kOwnClient=0x30000000u;
+constexpr std::uint32_t kOwnServer=0x38000000u;
+constexpr std::uint32_t kNodes=0x1000u;
+constexpr std::uint32_t kTables=0x5000u;
+constexpr std::uint32_t kProps=0x10000u;
+constexpr std::uint32_t kPropNames=0x30000u;
+constexpr std::uint32_t kClassNames=0x50000u;
+constexpr std::uint32_t kTableNames=0x60000u;
+constexpr std::size_t kBytes=0x80000u;
+struct FakeMemory { std::uint8_t bytes[kBytes]{}; };
+static FakeMemory fake;
+/* Keep large binary source fixtures OUT of the default Win32 1MB stack. */
+static FakeMemory originalClient{};
+static FakeMemory originalServer{};
+static sin_phase1839::Snapshot source{};
+static sin_phase1846::ClientPropImage clients{};
+static sin_phase1846::ServerPropImage servers{};
+static bool denyRead=false;
+bool Read(void* context,std::uint32_t address,void* dest,std::size_t size) {
+    auto* f=static_cast<FakeMemory*>(context);
+    if(!f || !dest || denyRead || address<kBase || size>kBytes ||
+       address-kBase>kBytes-size)return false;
+    std::memcpy(dest,f->bytes+(address-kBase),size);
+    return true;
+}
+void Write(std::uint32_t address,const void* sourceData,std::size_t size) {
+    std::memcpy(fake.bytes+(address-kBase),sourceData,size);
+}
+void WriteWord(std::uint32_t address,std::uint32_t value) {
+    Write(address,&value,sizeof(value));
+}
+void Setup(bool server) {
+    /* Clear the byte buffer, not the nontrivial aggregate wrapper.
+     * GCC -Wclass-memaccess and native MSVC /W4 /WX both stay clean.
+     */
+    std::memset(fake.bytes,0,sizeof(fake.bytes));
+    std::memset(&source,0,sizeof(source));
+    denyRead=false;
+    source.sourceManifestMatches=true;
+    const auto roots=server?sin_phase1846::kServers:sin_phase1846::kClients;
+    const auto propSize=server?sin_phase1846::kSendSize:sin_phase1846::kRecvSize;
+    source.count=roots;
+    std::size_t ordinal=0u;
+    for(std::size_t i=0u;i<roots;++i) {
+        const auto* name=server?
+            sin_phase1839_test_manifest::kServerNames[i]:
+            sin_phase1839_test_manifest::kClientNames[i];
+        const auto* tableName=server?
+            sin_phase1842_catalog::kSendRoots[i].name:
+            sin_phase1842_catalog::kRecvRoots[i].name;
+        const auto count=server?
+            sin_phase1842_catalog::kSendRoots[i].declaredProps:
+            sin_phase1842_catalog::kRecvRoots[i].declaredProps;
+        const auto node=kBase+kNodes+
+          static_cast<std::uint32_t>(i*(server?20u:24u));
+        const auto next=i+1u<roots?
+          node+static_cast<std::uint32_t>(server?20u:24u):0u;
+        const auto table=kBase+kTables+static_cast<std::uint32_t>(i*20u);
+        const auto cn=kBase+kClassNames+static_cast<std::uint32_t>(i*48u);
+        const auto tn=kBase+kTableNames+static_cast<std::uint32_t>(i*48u);
+        if(server) {
+            sin_phase1841::ServerClass32 classNode{};
+            classNode.networkName=cn;
+            classNode.sendTable=table;
+            classNode.next=next;
+            classNode.classId=-1;
+            Write(node,&classNode,sizeof(classNode));
+            sin_phase1842::SendTable32 root{};
+            root.name=tn;
+            root.propCount=count;
+            root.props=count>0u?kBase+kProps+
+              static_cast<std::uint32_t>(ordinal*propSize):0u;
+            Write(table,&root,sizeof(root));
+        } else {
+            sin_phase1841::ClientClass32 classNode{};
+            classNode.networkName=cn;
+            classNode.recvTable=table;
+            classNode.next=next;
+            classNode.classId=-1;
+            Write(node,&classNode,sizeof(classNode));
+            sin_phase1842::RecvTable32 root{};
+            root.name=tn;
+            root.propCount=count;
+            root.props=count>0u?kBase+kProps+
+              static_cast<std::uint32_t>(ordinal*propSize):0u;
+            Write(table,&root,sizeof(root));
+        }
+        Write(cn,name,std::strlen(name)+1u);
+        Write(tn,tableName,std::strlen(tableName)+1u);
+        std::memcpy(source.rows[i].name,name,std::strlen(name)+1u);
+        source.rows[i].classId=-1;
+        for(std::size_t p=0u;p<count;++p) {
+            char propname[64]{};
+            (void)std::snprintf(propname,sizeof(propname),
+                                "m_Property_%04u",static_cast<unsigned>(ordinal));
+            const auto propAddr=kBase+kProps+
+              static_cast<std::uint32_t>(ordinal*propSize);
+            const auto nameAddr=kBase+kPropNames+
+              static_cast<std::uint32_t>(ordinal*64u);
+            const std::uint32_t type=server?
+              static_cast<std::uint32_t>((i+p)%6u):
+              sin_phase1846_types::Type(ordinal);
+            std::uint8_t raw[sin_phase1846::kSendSize]{};
+            std::uint32_t marker=0xabc00000u+
+              static_cast<std::uint32_t>(ordinal);
+            std::memcpy(raw,&nameAddr,4u);
+            std::memcpy(raw+4u,&type,4u);
+            std::memcpy(raw+8u,&marker,4u);
+            Write(propAddr,raw,propSize);
+            Write(nameAddr,propname,std::strlen(propname)+1u);
+            ++ordinal;
+        }
+    }
+    source.orderedNameHash=sin_phase1841::HashNames(source);
+}
+bool Check(bool condition,const char* why) {
+    if(!condition)std::fprintf(stderr,"FAIL Phase1846: %s\n",why);
+    return condition;
+}
+}
+int main() {
+    Setup(false);
+    if(!Check(sin_phase1841::SourceSnapshot(source,false),
+              "client source list corrupt"))return 1;
+    std::memcpy(&originalClient,&fake,sizeof(fake));
+    if(!Check(sin_phase1846::BuildClient(
+         source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+           sin_phase1846::Status::Ok &&
+         sin_phase1846::ValidateClient(clients,kOwnClient),
+         "939 client root RecvProps or 191 roots not captured"))return 2;
+    if(!Check(clients.count==939u &&
+              clients.first[0]==0u &&
+              clients.first[191]==939u &&
+              sin_phase1846::ReadWord(clients.data[0],0u)!=
+                kBase+kPropNames &&
+              sin_phase1846::ReadWord(clients.data[0],4u)==
+                sin_phase1846_types::Type(0u) &&
+              sin_phase1846::ReadWord(clients.data[938],8u)==
+                0xabc00000u+938u &&
+              std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+              "client owned property name relocation or source isolation broken"))
+        return 3;
+    std::size_t changed=0u;
+    for(std::size_t i=0u;i<sin_phase1846::kRecvProps;++i) {
+        std::uint32_t ownptr=0u;
+        if(!sin_phase1841::Relocated(
+           kOwnClient,sizeof(clients),
+           offsetof(sin_phase1846::ClientPropImage,names)+
+             i*sin_phase1846::kPropNameBytes,ownptr) ||
+           !Check(sin_phase1846::ReadWord(clients.data[i],0u)==ownptr,
+                  "client property still points to an original name"))
+            return 4;
+        ++changed;
+    }
+    if(!Check(changed==939u,"client source types incomplete"))return 5;
+
+    Setup(true);
+    if(!Check(sin_phase1841::SourceSnapshot(source,true),
+              "server class order source mismatch"))return 6;
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1846::BuildServer(
+          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+            sin_phase1846::Status::Ok &&
+          sin_phase1846::ValidateServer(servers,kOwnServer) &&
+          servers.count==858u && servers.first[164]==858u &&
+          sin_phase1846::ReadWord(servers.data[857],8u)==
+            0xabc00000u+857u &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "server 858 raw SendProps and own names not captured"))
+        return 7;
+    // Preserve all unparsed callback/proxy/data table fields (+8 onward).
+    for(std::size_t i=0u;i<sin_phase1846::kSendProps;++i) {
+        if(!Check(sin_phase1846::ReadWord(servers.data[i],8u)==
+                  0xabc00000u+static_cast<std::uint32_t>(i),
+                  "server non-name descriptor field changed"))return 8;
+    }
+
+    Setup(false);
+    std::uint32_t corrupted=0u;
+    const auto propertyType=kBase+kProps+4u;
+    if(!Read(&fake,propertyType,&corrupted,sizeof(corrupted)))return 9;
+    corrupted=(corrupted+1u)%6u;
+    WriteWord(propertyType,corrupted);
+    if(!Check(sin_phase1846::BuildClient(
+         source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+           sin_phase1846::Status::PropMismatch && !clients.ready,
+           "forged original client RecvProp type was accepted"))return 10;
+    Setup(true);
+    WriteWord(kBase+kProps+4u,6u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::PropMismatch && !servers.ready,
+           "out-of-range SendProp type was accepted"))return 11;
+    Setup(false);
+    WriteWord(kBase+kProps,0u);
+    if(!Check(sin_phase1846::BuildClient(
+         source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+           sin_phase1846::Status::PropMismatch && !clients.ready,
+           "null source property name accepted"))return 12;
+    Setup(true);
+    const auto malformedRoot=kBase+kTables;
+    WriteWord(malformedRoot,0u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::RootMismatch && !servers.ready,
+           "missing SendTable props array accepted"))return 13;
+    Setup(false);
+    source.rows[0].name[0]='X';
+    if(!Check(sin_phase1846::BuildClient(
+         source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+           sin_phase1846::Status::BadSnapshot && !clients.ready,
+           "forged source catalog accepted"))return 14;
+    Setup(true);
+    denyRead=true;
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::ReadFailed && !servers.ready,
+           "unreadable original property data treated as published"))
+        return 15;
+    Setup(false);
+    if(!Check(sin_phase1846::BuildClient(
+         source,kBase+kNodes,0xffffff00u,Read,&fake,clients)==
+           sin_phase1846::Status::BadAddress && !clients.ready,
+           "overflowing own PE32 relocation was accepted"))return 16;
+    std::puts("PASS Phase1846 original-free private 939 client root RecvProp + 858 server root SendProp raw shallow snapshots, client type source parity, owned names, untouched source, malformed fallback; never engine-published");
+    return 0;
+}

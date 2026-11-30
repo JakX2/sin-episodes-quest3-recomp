@@ -21,6 +21,7 @@
 #include "published_client_classes_phase1843.hpp"
 #include "published_server_classes_phase1844.hpp"
 #include "server_classid_mirror_phase1845.hpp"
+#include "owned_network_properties_phase1846.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -82,6 +83,14 @@ static sin_phase1842::ClientRoots g_owned_client_recv_roots={};
 static sin_phase1842::ServerRoots g_owned_server_send_roots={};
 static volatile LONG g_owned_network_roots_requested=0;
 static volatile LONG g_owned_network_roots_state=0; /* 0 idle,1 busy,2 valid,3 rejected */
+/* Phase1846: PRIVATE copied actual root-property descriptor bytes. Names
+ * are relocated to own stable buffers, callback/child-table words still
+ * refer to original. NEVER published to game as working Send/RecvProps.
+ */
+static sin_phase1846::ClientPropImage g_private_recvprop_image={};
+static sin_phase1846::ServerPropImage g_private_sendprop_image={};
+static volatile LONG g_private_prop_requested=0;
+static volatile LONG g_private_prop_state=0; /* 0 idle,1 copying,2 complete,3 rejected */
 /* Phase1843: opt-in real engine use of independently allocated CLIENT
  * descriptors, while retaining original SHA-pinned creators/RecvTables.
  * This is a true class-registry handoff, unlike private Phase1841/1842.
@@ -476,6 +485,30 @@ int sin_phase1845_enable_server_classid_mirror_test(void) {
     return 1;
 }
 #endif
+int sin_phase1846_enable_owned_network_property_images(void) {
+    if(!g_witness.installed || !g_witness.retail_source_authenticated ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_descriptors_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_network_roots_requested,0L,0L)==0L ||
+       (g_witness.role_server?!g_witness.server_slot10_recompiled:
+                              !g_witness.client_slot5_recompiled))
+        return 0;
+    InterlockedExchange(&g_private_prop_requested,1L);
+    return 1;
+}
+#ifdef SIN_PHASE1828_TEST_HOST
+int sin_phase1846_enable_owned_network_property_images_test(void) {
+    if(!g_witness.installed ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_descriptors_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_network_roots_requested,0L,0L)==0L ||
+       (g_witness.role_server?!g_witness.server_slot10_recompiled:
+                              !g_witness.client_slot5_recompiled))
+        return 0;
+    InterlockedExchange(&g_private_prop_requested,1L);
+    return 1;
+}
+#endif
 int sin_phase1842_enable_owned_network_roots(void) {
     if(!g_witness.installed || !g_witness.retail_source_authenticated ||
        InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
@@ -768,6 +801,70 @@ static void sin_phase1845_try_mirror_server_ids(void) {
         InterlockedExchange(&g_server_id_mirror_state,3L);
     }
 }
+/* Phase1846 is private, not a SendTable/RecvTable handoff.
+ * It runs only when explicitly selected in addition to the prior
+ * class-name, descriptor and network-root validation chain.
+ * On any mismatched original prop metadata it emits only a status.
+ */
+static void sin_phase1846_try_capture_props(void* original_head,int server) {
+    if(original_head==NULL ||
+       InterlockedCompareExchange(&g_private_prop_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_private_prop_state,1L,0L)!=0L)
+        return;
+    sin_phase1846::Status status=sin_phase1846::Status::BadSnapshot;
+    bool valid=false;
+    if((g_witness.retail_source_authenticated!=0 ||
+#ifdef SIN_PHASE1828_TEST_HOST
+        true
+#else
+        false
+#endif
+        ) &&
+       InterlockedCompareExchange(&g_registry_snapshot_state,0L,0L)==2L &&
+       InterlockedCompareExchange(&g_owned_descriptors_state,0L,0L)==2L &&
+       InterlockedCompareExchange(&g_owned_network_roots_state,0L,0L)==2L) {
+        if(server) {
+            const uintptr_t base=(uintptr_t)&g_private_sendprop_image;
+            if(base<=UINT32_MAX) {
+                status=sin_phase1846::BuildServer(
+                    g_registry_snapshot,
+                    (std::uint32_t)(uintptr_t)original_head,
+                    (std::uint32_t)base,
+                    sin_phase1839_read_original,NULL,g_private_sendprop_image);
+                valid=status==sin_phase1846::Status::Ok &&
+                    sin_phase1846::ValidateServer(
+                        g_private_sendprop_image,(std::uint32_t)base);
+            } else status=sin_phase1846::Status::BadAddress;
+        } else {
+            const uintptr_t base=(uintptr_t)&g_private_recvprop_image;
+            if(base<=UINT32_MAX) {
+                status=sin_phase1846::BuildClient(
+                    g_registry_snapshot,
+                    (std::uint32_t)(uintptr_t)original_head,
+                    (std::uint32_t)base,
+                    sin_phase1839_read_original,NULL,g_private_recvprop_image);
+                valid=status==sin_phase1846::Status::Ok &&
+                    sin_phase1846::ValidateClient(
+                        g_private_recvprop_image,(std::uint32_t)base);
+            } else status=sin_phase1846::Status::BadAddress;
+        }
+    }
+    if(valid) {
+        sin_log(server?"server-own-root-prop-image-built":
+                       "client-own-root-prop-image-built",
+                server?858u:939u);
+        sin_log(server?"server-own-root-prop-names-owned":
+                       "client-own-root-prop-names-owned",
+                server?858u:939u);
+        InterlockedExchange(&g_private_prop_state,2L);
+    } else {
+        sin_log(server?"server-own-root-prop-image-rejected":
+                       "client-own-root-prop-image-rejected",
+                (DWORD)(status!=sin_phase1846::Status::Ok?
+                        status:sin_phase1846::Status::InvalidImage));
+        InterlockedExchange(&g_private_prop_state,3L);
+    }
+}
 static void* __fastcall sin_server_get_all_classes_recompiled(
     void *self,void *unused_edx) {
     void *result=NULL;
@@ -775,6 +872,7 @@ static void* __fastcall sin_server_get_all_classes_recompiled(
     (void)unused_edx;
     memcpy(&result,g_witness.server_slot10_global,sizeof(result));
     sin_phase1839_try_capture(result,1);
+    sin_phase1846_try_capture_props(result,1);
     /* The original getter was a simple relocated BSS load. Publish only
      * after the SHA and 164-class/858-prop source metadata checks pass;
      * otherwise preserve the original pointer and all game behavior.
@@ -858,6 +956,7 @@ static void* __fastcall sin_client_get_all_classes_recompiled(
      */
     memcpy(&result,g_witness.client_slot5_global,sizeof(result));
     sin_phase1839_try_capture(result,0);
+    sin_phase1846_try_capture_props(result,0);
     /* Phase1843: only the client GetAllClasses getter can now return
      * independent nodes to the engine, gated behind a separate opt-in.
      * Bad source/prop catalog falls back to original without modifying
@@ -1066,6 +1165,12 @@ static int sin_install_exact(
     InterlockedExchange(&g_owned_descriptors_state,0L);
     InterlockedExchange(&g_owned_network_roots_requested,0L);
     InterlockedExchange(&g_owned_network_roots_state,0L);
+    InterlockedExchange(&g_private_prop_requested,0L);
+    InterlockedExchange(&g_private_prop_state,0L);
+    g_private_recvprop_image.ready=false;
+    g_private_recvprop_image.count=0u;
+    g_private_sendprop_image.ready=false;
+    g_private_sendprop_image.count=0u;
     InterlockedExchange(&g_published_client_requested,0L);
     InterlockedExchange(&g_published_client_state,0L);
     InterlockedExchange(&g_published_client_return_logged,0L);
