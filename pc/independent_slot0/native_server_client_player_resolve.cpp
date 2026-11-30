@@ -11,12 +11,18 @@ int resolve(const Registry* registry,void* supplied_edict,
     if(!registry||registry->count>maximum_entries||
        (registry->count&&!registry->entries))
         return 0;
+    // Snapshot the registry bounds/pointer before invoking the host's
+    // null-edict fallback. A reentrant host may mutate the owner registry:
+    // never iterate a substituted storage buffer with an unchecked count.
+    const auto* const entries=registry->entries;
+    const unsigned count=registry->count;
     void* selected=supplied_edict;
     if(!selected) {
         if(!hooks||!hooks->null_edict||
            !hooks->null_edict(hooks->context,&selected))
             return 0;
         result->fallback_called=1;
+        if(registry->entries!=entries||registry->count!=count)return 0;
     }
     // The verified outer caller accepts an engine-selected null edict
     // and subsequently passes null to both post-activation hooks.
@@ -25,8 +31,8 @@ int resolve(const Registry* registry,void* supplied_edict,
     // Refuse ambiguous or missing owned identity. A copied raw edict
     // pointer or an unverified original unknown vtable is not enough.
     const Entry* selected_entry=nullptr;
-    for(unsigned i=0;i<registry->count;++i) {
-        const auto& entry=registry->entries[i];
+    for(unsigned i=0;i<count;++i) {
+        const auto& entry=entries[i];
         if(entry.edict!=selected)continue;
         if(selected_entry)return 0;
         selected_entry=&entry;
