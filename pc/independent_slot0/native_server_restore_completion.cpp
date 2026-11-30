@@ -38,6 +38,14 @@ int complete(native_level::State* state,const native_level::Bindings* owner,
        (state->transition_vector&&state->transition_grow!=-1&&!owner->release))
         return 0;
 
+    // Keep admitted callbacks and their contexts stable through scope close,
+    // system restoration, cleanup and activation. Owners may unregister
+    // callbacks during entity restore but must pin referenced storage.
+    const native_level::Bindings prepared_owner=*owner;
+    const Bindings prepared_hooks=*hooks;
+    owner=&prepared_owner;
+    hooks=&prepared_hooks;
+
     const unsigned initial_count=static_cast<unsigned>(state->transition_count);
     const sin_independent::EntityHandleView registry(hooks->entries,hooks->entry_count);
     state->busy=true;
