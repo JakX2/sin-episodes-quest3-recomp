@@ -22,7 +22,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Pinned original source 1110 RecvProp names and 14 generic names/counts
         run: |
-          echo "91099b2b87c1ea84cc73a2a61d1abe1f85a605d1a846c54e8a74fbec9e359f4b  research/manifests/original_client_static_recvprops_phase1704.csv" | sha256sum --check
+          # Phase1705 corrected the single animation-overlay +44 field.
+          # Keep a byte-exact pin to the documented corrected CSV, not Phase1704's historical bytes.
+          echo "ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045  research/manifests/original_client_static_recvprops_phase1704.csv" | sha256sum --check
           python3 research/tools/audit_sin_original_generic_table_names_phase1794.py --self-test
       - name: GCC original 351B builder 14 generic child table names and strict 227-graph recursion
         run: |
