@@ -10,6 +10,7 @@
 #include "../src/init_witness_phase1828.h"
 #include "class_registry_manifest_phase1839.hpp"
 #include "../src/published_client_classes_phase1843.hpp"
+#include "../src/published_server_classes_phase1844.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1125,6 +1126,125 @@ static int TestPhase1843NativeLiveClientRegistry(void) {
                  "Phase1843 negative case did not restore original vtable");
 }
 
+
+/*
+ * Phase1844: native x86 Source engine calls actual compiled server
+ * getter and receives 164 owned ServerClass nodes, while original
+ * ServerClass / SendTable memory remains unmodified. No retail DLL.
+ */
+static int TestPhase1844NativeLiveServerRegistry(void) {
+    static SyntheticServerClassNodePhase1839 classes[164];
+    static sin_phase1842::SendTable32 tables[164];
+    void *server_table[31];
+    SyntheticGameDLL server;
+    void *server_global=NULL;
+    void* (__fastcall *old_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    size_t i;
+    for(i=0u;i<164u;++i) {
+        memset(&classes[i],0,sizeof(classes[i]));
+        memset(&tables[i],0,sizeof(tables[i]));
+        classes[i].networkName=sin_phase1839_test_manifest::kServerNames[i];
+        classes[i].next=i+1u<164u?(void*)&classes[i+1u]:NULL;
+        classes[i].classId=-1;
+        classes[i].initialized=(i%2u)==0u?1:0;
+        classes[i].sendTable=&tables[i];
+        tables[i].name=(std::uint32_t)(uintptr_t)
+            sin_phase1842_catalog::kSendRoots[i].name;
+        tables[i].propCount=sin_phase1842_catalog::kSendRoots[i].declaredProps;
+        tables[i].props=tables[i].propCount>0?0x10101010u:0u;
+    }
+    MakeServerTable(server_table);
+    memcpy(&server_table[10],&old_slot10,sizeof(old_slot10));
+    memset(&server,0,sizeof(server));
+    server.vptr=server_table;
+    server_global=&classes[0];
+    ResetLogs();
+    if(!Check(!sin_phase1844_enable_published_server_classes() &&
+              !sin_phase1844_enable_published_server_classes_test(),
+              "Phase1844 server publication enabled before installation"))
+        return 0;
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe),
+          "Phase1844 native server getter cannot install"))return 0;
+    if(!Check(!sin_phase1844_enable_published_server_classes_test() &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              !sin_phase1844_enable_published_server_classes() &&
+              sin_phase1844_enable_published_server_classes_test(),
+              "Phase1844 server handoff bypassed authenticated prerequisite chain"))
+        return 0;
+    auto* head=(SyntheticServerClassNodePhase1839*)
+        ServerGetClassesMethod(server.vptr)(&server);
+    if(!Check(head!=NULL && head!=classes &&
+              server.other_calls==0u && observed>=13u &&
+              head[0].next==&head[1] &&
+              head[0].sendTable==&tables[0] &&
+              head[0].classId==-1 &&
+              head[0].initialized==1 &&
+              head[1].initialized==0 &&
+              head[163].next==NULL &&
+              strcmp(head[163].networkName,
+                     sin_phase1839_test_manifest::kServerNames[163])==0,
+              "native server getter failed active owned 164-node publication"))
+        return 0;
+    if(!Check(classes[0].classId==-1 &&
+              classes[0].sendTable==&tables[0] &&
+              classes[0].next==&classes[1],
+              "original source server descriptor was mutated"))
+        return 0;
+    for(i=0u;i<164u;++i)
+        head[i].classId=(int)i;
+    if(!Check(classes[0].classId==-1 &&
+              sin_phase1844::AssignedSequential(
+                *(sin_phase1844::ServerPublishedImage*)
+                  ((char*)head-
+                   offsetof(sin_phase1844::ServerPublishedImage,nodes))) &&
+              ServerGetClassesMethod(server.vptr)(&server)==head,
+              "engine class ID write leaked into original or getter changed"))
+        return 0;
+    bool sawAssignment=false;
+    for(i=0u;i<observed;++i)
+        if(strcmp(observations[i],"server-published-assigned-ids-observed")==0)
+            sawAssignment=true;
+    if(!Check(sawAssignment,"server owned class ID late getter witness missing"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(server.vptr==server_table,
+              "Phase1844 original server vptr not restored"))return 0;
+
+    // Poison a root name/count: the original list must be returned.
+    tables[0].propCount+=1;
+    memset(&server,0,sizeof(server));
+    server.vptr=server_table;
+    ResetLogs();
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe) &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              sin_phase1844_enable_published_server_classes_test(),
+              "Phase1844 native negative case not armed"))
+        return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&classes[0] &&
+              classes[0].classId==-1 &&
+              ServerGetClassesMethod(server.vptr)(&server)==&classes[0],
+              "corrupt original SendTable was published, not refused"))
+        return 0;
+    bool sawReject=false;
+    for(i=0u;i<observed;++i)
+        if(strcmp(observations[i],"server-published-class-list-rejected")==0)
+            sawReject=true;
+    if(!Check(sawReject,"bad server source metadata had no native witness"))
+        return 0;
+    sin_phase1828_restore();
+    return Check(server.vptr==server_table,
+                 "Phase1844 negative case failed vtable restoration");
+}
+
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -1206,6 +1326,7 @@ int main(void) {
     if(!TestPhase1839NativeRegistrySnapshot())return 16;
     if(!TestPhase1841NativeOwnedClassDescriptors())return 17;
     if(!TestPhase1843NativeLiveClientRegistry())return 18;
+    if(!TestPhase1844NativeLiveServerRegistry())return 19;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
