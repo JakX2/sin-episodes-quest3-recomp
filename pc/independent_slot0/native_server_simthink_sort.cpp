@@ -62,6 +62,14 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
         }
         result->sorted=1;
     }
+    // Host callbacks must not mutate the index list while we are
+    // retrieving timestamps. The original sorting code owns the live
+    // iteration; this bounded replacement refuses a changed owner list
+    // rather than overwriting an intervening mutation.
+    for(unsigned i=0;i<state->count;++i) {
+        const auto& item=items[i];
+        if(state->active_indices[item.original_position]!=item.index)return 0;
+    }
     for(unsigned i=0;i<state->count;++i)
         state->active_indices[i]=items[i].index;
     for(unsigned i=0;i<state->count;++i) {
