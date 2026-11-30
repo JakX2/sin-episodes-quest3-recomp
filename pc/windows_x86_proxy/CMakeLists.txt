@@ -62,6 +62,23 @@ sin_pc_configure(sin_phase1828_win32_init_witness_test
 add_test(NAME sin_phase1828_native_original_init_witness
   COMMAND $<TARGET_FILE:sin_phase1828_win32_init_witness_test>)
 
+# Phase1839: portable independently owned 24B ClientClass / 20B
+# ServerClass metadata registry collector. Pure synthetic 32-bit handles
+# with source-manifest network class names; NO game DLL memory in tests.
+# The production proxy bridge uses this same C++17 implementation.
+foreach(_phase1839_target sin_pc_client sin_pc_server sin_phase1828_win32_init_witness_test)
+  set_target_properties(${_phase1839_target} PROPERTIES
+    CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+endforeach()
+add_executable(sin_phase1839_class_registry_snapshot_test
+  tests/test_class_registry_snapshot_phase1839.cpp)
+set_target_properties(sin_phase1839_class_registry_snapshot_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1839_class_registry_snapshot_test
+  sin_phase1839_class_registry_snapshot_test)
+add_test(NAME sin_phase1839_native_client_server_owned_class_metadata
+  COMMAND $<TARGET_FILE:sin_phase1839_class_registry_snapshot_test>)
+
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)
 target_compile_definitions(sin_pc_fake_server PRIVATE SIN_PC_FAKE_SERVER=1)

@@ -18,12 +18,19 @@ param(
   [switch]$RecompileClientGetAllClasses,
   [switch]$RecompileServerGetAllClasses,
   [switch]$RecompileServerTickInterval,
+  [switch]$CaptureClassRegistry,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($CaptureClassRegistry -and
+    (-not $InitWitness -or
+     -not $RecompileClientGetAllClasses -or
+     -not $RecompileServerGetAllClasses)) {
+  throw 'CaptureClassRegistry requires InitWitness, RecompileClientGetAllClasses, and RecompileServerGetAllClasses: both original SHA-gated linked-list getters must be enabled'
+}
 if ($RecompileServerTickInterval -and -not $InitWitness) {
   throw 'RecompileServerTickInterval requires InitWitness: original server SHA, exact virtual slot9 and readable engine CommandLine IAT must match'
 }
@@ -167,6 +174,7 @@ $previousRecompileSlot29 = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPI
 $previousRecompileGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', 'Process')
 $previousRecompileServerGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', 'Process')
 $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', 'Process')
+$previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -181,6 +189,8 @@ $getAllServerClassesSetting='0'
 if ($RecompileServerGetAllClasses) { $getAllServerClassesSetting = '1' }
 $tickIntervalSetting='0'
 if ($RecompileServerTickInterval) { $tickIntervalSetting = '1' }
+$classRegistrySetting='0'
+if ($CaptureClassRegistry) { $classRegistrySetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -190,6 +200,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $getAllClassesSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $getAllServerClassesSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $tickIntervalSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -260,6 +271,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $previousRecompileGetAllClasses, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $previousRecompileServerGetAllClasses, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $previousRecompileServerTickInterval, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -360,6 +372,42 @@ if ($InitWitness) {
       $_.Contains('phase=client-init-state-') })
     foreach ($sourceFlag in $sourceFlags) {
       Write-Output ("ORIGINAL_INIT_SOURCE_STATE: pid={0} {1}" -f $witnessPid,$sourceFlag)
+    }
+    if ($CaptureClassRegistry) {
+      # Phase1839: these are counts/metadata comparisons reported by
+      # the proxy's independent in-memory snapshot, NOT original
+      # pointers or original DLL byte dumps. Do not equate any source
+      # mismatch to a crash, nor a complete native class registry.
+      foreach ($registryRole in @('client','server')) {
+        $armLines=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-registry-snapshot-armed' -f $registryRole)) })
+        $countLines=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-registry-snapshot-count' -f $registryRole)) })
+        $matchLines=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-registry-snapshot-source-match' -f $registryRole)) })
+        $rejectLines=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-registry-snapshot-rejected' -f $registryRole)) })
+        if ($armLines.Count -gt 0 -and $countLines.Count -gt 0 -and $matchLines.Count -gt 0) {
+          $capturedCount=[regex]::Match($countLines[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          $manifestMatch=[regex]::Match($matchLines[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          if ($capturedCount.Success -and $manifestMatch.Success) {
+            $matchesExpected=($manifestMatch.Groups[1].Value -eq '1')
+            Write-Output ("ORIGINAL_{0}_REGISTRY_OWNED_SNAPSHOT: pid={1} class_count={2} source_manifest_match={3}; original class pointers and network tables NOT replaced" -f $registryRole.ToUpperInvariant(),$witnessPid,$capturedCount.Groups[1].Value,$matchesExpected)
+          } else {
+            Write-Warning ("ORIGINAL_{0}_REGISTRY_SNAPSHOT_UNPARSEABLE: pid={1}" -f $registryRole.ToUpperInvariant(),$witnessPid)
+          }
+          if ($registryRole -eq 'server') {
+            $orderedIds=@($logLines | Where-Object {
+              $_.Contains('role=server phase=server-registry-snapshot-ids-sequential') -and
+              $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+            Write-Output ("ORIGINAL_SERVER_REGISTRY_IDS_SEQUENTIAL: pid={0} class_ids_sequential={1}" -f $witnessPid,$orderedIds)
+          }
+        } elseif ($rejectLines.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_REGISTRY_SNAPSHOT_REJECTED: pid={1} native reader rejected an unreadable/malformed class chain" -f $registryRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_REGISTRY_SNAPSHOT_UNPROVEN: pid={1} no successful source-authenticated class snapshot observed" -f $registryRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
     }
     if ($RecompileServerTickInterval) {
       $serverTickArmed = @($logLines | Where-Object {

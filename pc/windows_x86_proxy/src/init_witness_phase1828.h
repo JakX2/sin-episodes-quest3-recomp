@@ -104,6 +104,14 @@ int sin_phase1838_install_original(
     int enable_server_slot10,
     int enable_server_slot9);
 
+/* Phase1839: opt-in, read-only snapshot into our OWN C++ data, without
+ * altering the original GetAllClasses/GetAllServerClasses return value.
+ * Requires prior successful authentic whole-original SHA/vtable install
+ * and relevant independently compiled class-list getter.
+ * No pointer, creator or RecvTable is stored in this registry snapshot.
+ */
+int sin_phase1839_enable_registry_snapshot(void);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -152,6 +160,10 @@ int sin_phase1838_install_synthetic_server_tickrate(
     const void *synthetic_iat,int enable_server_slot10,
     void *expected_test_slot10,const void *synthetic_global,
     SinPhase1828Trace observer);
+
+/* Phase1839: test-only bypass of retail SHA gate on fabricated host
+ * Win32 class records, never exported from production proxy DLLs. */
+int sin_phase1839_enable_registry_snapshot_test(void);
 #endif
 
 #ifdef __cplusplus

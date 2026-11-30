@@ -434,6 +434,21 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                 sin_trace_event(installed?"server-slot9-recompiled-armed":
                     "server-slot9-recompiled-unavailable",name,
                     installed?9u:1u);
+            /* Phase1839: optional, SHA-gated OWNED metadata snapshot
+             * of the original live class linked lists. It is
+             * read-only and the getter still returns the exact
+             * same original pointer to the Source engine.
+             */
+            if(sin_trace_enabled("SIN_PC_CLASS_REGISTRY_SNAPSHOT")) {
+                const int armed=installed &&
+                    sin_phase1839_enable_registry_snapshot();
+                sin_trace_event(
+                    server_role?(armed?"server-registry-snapshot-armed":
+                                   "server-registry-snapshot-unavailable"):
+                                (armed?"client-registry-snapshot-armed":
+                                   "client-registry-snapshot-unavailable"),
+                    name,armed?1u:0u);
+            }
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",

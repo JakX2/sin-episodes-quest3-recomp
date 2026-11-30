@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -84,6 +84,7 @@ param(
   RecompileClientGetAllClasses=[bool]$RecompileClientGetAllClasses
   RecompileServerGetAllClasses=[bool]$RecompileServerGetAllClasses
   RecompileServerTickInterval=[bool]$RecompileServerTickInterval
+  CaptureClassRegistry=[bool]$CaptureClassRegistry
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
 } | ConvertTo-Json -Compress | Set-Content -LiteralPath $env:SIN_PHASE1834_TEST_LAUNCH -Encoding utf8
@@ -191,6 +192,28 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -RecompileServerTickInterval -DisposableTestCopyConfirmed
   } 'requires InitWitness'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Unsafe tick interval opt-in staged before original authentication'
+
+  # Phase1839 class registry snapshot is read-only and requires BOTH
+  # class getter opt-ins plus InitWitness before staging any game DLL.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientSlot29 -RecompileClientGetAllClasses -RecompileServerGetAllClasses -RecompileServerTickInterval -CaptureClassRegistry -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.InitWitness -and $record.RecompileClientSlot29 -and $record.RecompileClientGetAllClasses -and $record.RecompileServerGetAllClasses -and $record.RecompileServerTickInterval -and $record.CaptureClassRegistry) 'Phase1839 owned metadata snapshot opt-in was not forwarded'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -CaptureClassRegistry -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1839 owner snapshot bypassed pre-staging rejection without Init'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -CaptureClassRegistry -InitWitness -RecompileClientGetAllClasses -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1839 owner snapshot accepted missing server source getter'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -CaptureClassRegistry -InitWitness -RecompileServerGetAllClasses -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1839 owner snapshot accepted missing client source getter'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
