@@ -38,10 +38,12 @@ typedef struct SinWitnessState {
     int role_server;
     int installed;
     int retail_source_authenticated;
+    int client_slot29_recompiled;
 } SinWitnessState;
 
 static SinWitnessState g_witness={0};
 static void *g_shadow_vtable[SIN_WITNESS_CLIENT_METHODS]={0};
+static volatile LONG g_client_slot29_logged=0;
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -229,6 +231,25 @@ static void sin_phase1831_after_original_init(int original_server) {
                 sin_phase1831_source_nonzero(
                     base,fields[i].source_rva,fields[i].is_byte));
 }
+/*
+ * Phase1835: independently reconstructed, exact original VClient011
+ * virtual slot 29 (original VA 0x240FDC70, RVA 0x000FDC70).
+ * The authenticated six-byte body is: return EAX=0x30; RET.
+ * No object fields, engine callbacks, original DLL functions, or stack
+ * arguments are needed. The native x86 FASTCALL stub takes the implicit
+ * ECX this + unused EDX and returns with the same zero stack cleanup as
+ * original THISCALL. Only a separate owner opt-in and whole-original
+ * client SHA+vtable pointer check can install this one replacement.
+ */
+static int __fastcall sin_client_slot29_recompiled(
+    void *self,void *unused_edx) {
+    (void)self;
+    (void)unused_edx;
+    if(InterlockedCompareExchange(&g_client_slot29_logged,1L,0L)==0L)
+        sin_log("client-slot29-recompiled-called",48u);
+    return 0x30;
+}
+
 /* The Source 2006 THISCALL entry passes "this" in ECX and
  * its other args on the stack. Declaring a FASTCALL thunk with
  * one ignored EDX argument preserves exact x86 stack cleanup:
@@ -264,7 +285,8 @@ static unsigned char __fastcall sin_server_init_witness(
 static int sin_install_exact(
     void *object,void **expected_original_table,
     void *expected_original_init,int server_role,
-    SinPhase1828Trace observer,int actual_retail_sha_authenticated) {
+    SinPhase1828Trace observer,int actual_retail_sha_authenticated,
+    int client_slot29_opt_in,void *expected_original_slot29) {
     void **table;
     void *replacement;
     void *previous;
@@ -280,6 +302,15 @@ static int sin_install_exact(
     memcpy(&table,object,sizeof(table));
     if(table!=expected_original_table || table[0]!=expected_original_init)
         return 0;
+    /* Opt-in source body parity must match the exact pinned client vtable
+     * slot. Never reinterpret a server slot, unexpected function or any
+     * SHA-rejected owner binary. Synthetic host tests pass an explicit
+     * synthetic slot pointer and are compiled only in the test EXE.
+     */
+    if(client_slot29_opt_in &&
+       (server_role!=0 || expected_original_slot29==NULL ||
+        table[29]!=expected_original_slot29))
+        return 0;
     for(i=0;i<count;++i) {
         /* Source 2006 original table has a complete contiguous
          * 31/48 native function-pointer slot run. All must be
@@ -293,12 +324,16 @@ static int sin_install_exact(
         return 0;
     memcpy(g_shadow_vtable,table,count*sizeof(void*));
     g_shadow_vtable[0]=replacement;
+    if(client_slot29_opt_in)
+        g_shadow_vtable[29]=(void*)sin_client_slot29_recompiled;
     g_witness.object=object;
     g_witness.original_vtable=table;
     g_witness.original_init=expected_original_init;
     g_witness.role_server=server_role;
     g_witness.trace=observer;
     g_witness.retail_source_authenticated=actual_retail_sha_authenticated;
+    g_witness.client_slot29_recompiled=client_slot29_opt_in;
+    InterlockedExchange(&g_client_slot29_logged,0L);
     /* Synchronizes with the engine's first virtual call; only the
      * source object's vptr changes. Does NOT modify .text/.rdata,
      * other original data, or invoke original Init ahead of time.
@@ -313,21 +348,23 @@ static int sin_install_exact(
     return 1;
 }
 
-int sin_phase1828_install_original(
+/* Phase1835 extends the original exact-SHA installation with an
+ * EXPLICIT owner opt-in for one fully decoded client virtual method.
+ * It remains disabled unless requested by the owner at launch.
+ */
+int sin_phase1835_install_original(
     void *object,HMODULE original,int server_role,
-    SinPhase1828Trace observer) {
+    SinPhase1828Trace observer,int enable_client_slot29) {
     uintptr_t base;
     uintptr_t expected_object;
     uintptr_t expected_vtable;
     uintptr_t expected_init;
+    void *expected_slot29=NULL;
     if(!original || !object || !observer ||
-       (server_role!=0 && server_role!=1))
+       (server_role!=0 && server_role!=1) ||
+       (enable_client_slot29!=0 && enable_client_slot29!=1) ||
+       (server_role && enable_client_slot29))
         return 0;
-    /* Never SHA-check or alter original game DLL object unless
-     * an actual original CreateInterface has ALREADY succeeded.
-     * With expected exact original object+vtable+Init RVA, wrong
-     * retail builds reject without changing engine behavior.
-     */
     if(!sin_full_original_sha256(original,server_role))
         return 0;
     base=(uintptr_t)original;
@@ -336,8 +373,19 @@ int sin_phase1828_install_original(
     expected_init=base+(server_role?0x1E7640u:0x0FE0E0u);
     if((uintptr_t)object!=expected_object)
         return 0;
+    if(enable_client_slot29) {
+        if(base>UINTPTR_MAX-0x0FDC70u)return 0;
+        expected_slot29=(void*)(base+0x0FDC70u);
+    }
     return sin_install_exact(object,(void**)expected_vtable,
-                             (void*)expected_init,server_role,observer,1);
+                             (void*)expected_init,server_role,observer,1,
+                             enable_client_slot29,expected_slot29);
+}
+int sin_phase1828_install_original(
+    void *object,HMODULE original,int server_role,
+    SinPhase1828Trace observer) {
+    return sin_phase1835_install_original(
+        object,original,server_role,observer,0);
 }
 
 #ifdef SIN_PHASE1828_TEST_HOST
@@ -346,7 +394,19 @@ int sin_phase1828_install_synthetic(
     void *expected_test_slot_zero,int server_role,
     SinPhase1828Trace observer) {
     return sin_install_exact(test_object,expected_test_vtable,
-                             expected_test_slot_zero,server_role,observer,0);
+                             expected_test_slot_zero,server_role,observer,0,
+                             0,NULL);
+}
+/* Test-only opt-in replacement. No production code uses this unchecked
+ * path. Callers must provide the expected synthetic slot29 address.
+ */
+int sin_phase1835_install_synthetic_client_slot29(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot29,
+    SinPhase1828Trace observer) {
+    return sin_install_exact(test_object,expected_test_vtable,
+                             expected_test_slot_zero,0,observer,0,
+                             1,expected_test_slot29);
 }
 #endif
 
