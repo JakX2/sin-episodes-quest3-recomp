@@ -4,6 +4,7 @@
  * identities from Phase1700. No commercial PE bytes are available.
  */
 #include "../src/owned_network_properties_phase1846.hpp"
+#include "../src/network_prop_dependency_inventory_phase1849.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -183,6 +184,54 @@ int main() {
     }
     if(!Check(changed==939u,"client source types incomplete"))return 5;
 
+    // Phase1849 pure client graph census: every source-root pointer is
+    // retained in the PRIVATE image, no original code/callback invoked.
+    sin_phase1849::Counts cdeps{};
+    if(!Check(sin_phase1849::InventoryClient(
+              clients,kOwnClient,cdeps) && cdeps.ready &&
+              cdeps.totalProps==939u && cdeps.totalRoots==191u &&
+              cdeps.arrayTargets[0]==939u &&
+              cdeps.tableTargets[0]==939u &&
+              std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+              "939 source RecvProps private dependency census failed"))
+        return 51;
+    // Forge only PRIVATE bytes for known and unknown graph classification.
+    std::size_t clientRootWithProps=0u;
+    while(clientRootWithProps<191u &&
+          clients.first[clientRootWithProps]==
+          clients.first[clientRootWithProps+1u])
+        ++clientRootWithProps;
+    if(!Check(clientRootWithProps<191u,
+              "no source client root props for dependency test"))return 52;
+    const auto clientKnownProp=clients.sourceRootProps[clientRootWithProps];
+    const auto clientKnownTable=clients.sourceRootTable[clientRootWithProps];
+    const std::uint32_t unknownEdge=0x5ff00000u;
+    const std::uint32_t dummyRecvProxy=0x51002000u;
+    std::memcpy(clients.data[0]+offsetof(sin_phase1849::RecvProp32,arrayProp),
+                &clientKnownProp,4u);
+    std::memcpy(clients.data[0]+offsetof(sin_phase1849::RecvProp32,dataTable),
+                &clientKnownTable,4u);
+    std::memcpy(clients.data[1]+offsetof(sin_phase1849::RecvProp32,arrayProp),
+                &unknownEdge,4u);
+    std::memcpy(clients.data[1]+offsetof(sin_phase1849::RecvProp32,dataTable),
+                &unknownEdge,4u);
+    std::memcpy(clients.data[1]+offsetof(sin_phase1849::RecvProp32,valueProxy),
+                &dummyRecvProxy,4u);
+    if(!Check(sin_phase1849::InventoryClient(
+              clients,kOwnClient,cdeps) &&
+              cdeps.arrayTargets[(std::size_t)
+                 sin_phase1849::Target::KnownUniqueRoot]==1u &&
+              cdeps.arrayTargets[(std::size_t)
+                 sin_phase1849::Target::UnknownExternal]==1u &&
+              cdeps.tableTargets[(std::size_t)
+                 sin_phase1849::Target::KnownUniqueRoot]==1u &&
+              cdeps.tableTargets[(std::size_t)
+                 sin_phase1849::Target::UnknownExternal]==1u &&
+              cdeps.originalCallbackWords==1u &&
+              std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+              "client raw pointer root/external classification or isolation failed"))
+        return 53;
+
     Setup(true);
     if(!Check(sin_phase1841::SourceSnapshot(source,true),
               "server class order source mismatch"))return 6;
@@ -211,6 +260,70 @@ int main() {
     if(!Check(serverType6>0u && serverType7>0u,
               "actual 6/7 Source SendProp types missing from native-owned image"))
         return 81;
+    // Phase1849 server graph census uses +24/+64 pointer words, but
+    // +8 for type and +44 for name remain untouched and authenticated.
+    sin_phase1849::Counts sdeps{};
+    if(!Check(sin_phase1849::InventoryServer(
+              servers,kOwnServer,sdeps) && sdeps.ready &&
+              sdeps.totalProps==858u && sdeps.totalRoots==164u &&
+              sdeps.arrayTargets[0]==858u &&
+              sdeps.tableTargets[0]==858u &&
+              sdeps.originalVptrWords==858u &&
+              sdeps.originalMatchingRecvWords==858u &&
+              std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+              "858 SendProps full source-private dependency census failed"))
+        return 82;
+    std::size_t serverRootWithProps=0u;
+    while(serverRootWithProps<164u &&
+          servers.first[serverRootWithProps]==
+          servers.first[serverRootWithProps+1u])
+        ++serverRootWithProps;
+    if(!Check(serverRootWithProps<164u,
+              "no source server root props for dependency test"))return 83;
+    const auto serverKnownProp=servers.sourceRootProps[serverRootWithProps];
+    const auto serverKnownTable=servers.sourceRootTable[serverRootWithProps];
+    const std::uint32_t unknownServerEdge=0x5ff00000u;
+    const std::uint32_t dummySendCallback=0x51003000u;
+    std::memcpy(servers.data[0]+offsetof(
+                sin_phase1848_abi::SendProp32,arrayProp),
+                &serverKnownProp,4u);
+    std::memcpy(servers.data[0]+offsetof(
+                sin_phase1848_abi::SendProp32,dataTable),
+                &serverKnownTable,4u);
+    std::memcpy(servers.data[1]+offsetof(
+                sin_phase1848_abi::SendProp32,arrayProp),
+                &unknownServerEdge,4u);
+    std::memcpy(servers.data[1]+offsetof(
+                sin_phase1848_abi::SendProp32,dataTable),
+                &unknownServerEdge,4u);
+    std::memcpy(servers.data[1]+offsetof(
+                sin_phase1848_abi::SendProp32,valueProxy),
+                &dummySendCallback,4u);
+    if(!Check(sin_phase1849::InventoryServer(
+              servers,kOwnServer,sdeps) &&
+              sdeps.arrayTargets[(std::size_t)
+                 sin_phase1849::Target::KnownUniqueRoot]==1u &&
+              sdeps.arrayTargets[(std::size_t)
+                 sin_phase1849::Target::UnknownExternal]==1u &&
+              sdeps.tableTargets[(std::size_t)
+                 sin_phase1849::Target::KnownUniqueRoot]==1u &&
+              sdeps.tableTargets[(std::size_t)
+                 sin_phase1849::Target::UnknownExternal]==1u &&
+              sdeps.originalCallbackWords==1u &&
+              std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+              "server raw pointer root/external classification or isolation failed"))
+        return 84;
+    // A duplicate known table address must be reported ambiguous:
+    // never arbitrarily resolve links to the first matched root.
+    const std::uint32_t duplicates[2]={0x50005000u,0x50005000u};
+    if(!Check(sin_phase1849::ClassifyTable(0x50005000u,duplicates)==
+                  sin_phase1849::Target::AmbiguousRoots &&
+              sin_phase1849::ClassifyTable(0u,duplicates)==
+                  sin_phase1849::Target::Null &&
+              sin_phase1849::ClassifyTable(0x60000000u,duplicates)==
+                  sin_phase1849::Target::UnknownExternal,
+              "duplicate/unknown/null source child table targets mislabeled"))
+        return 85;
     // Each owned SendProp relocates ONLY the actual +44 varName word.
     // The +0 C++ virtual-table pointer and +4 matchingRecvProp remain
     // borrowed original addresses, not renamed or reinterpreted.
@@ -334,6 +447,6 @@ int main() {
          source,kBase+kNodes,0xffffff00u,Read,&fake,clients)==
            sin_phase1846::Status::BadAddress && !clients.ready,
            "overflowing own PE32 relocation was accepted"))return 16;
-    std::puts("PASS Phase1848 real PE32 Source SendProp76 ABI type+8 name+44 vptr+0 matching+4 preserved, all 858 owned names, source read-only, strict client RecvProp60 +0/+4, malformed type8/name/vptr rejected, no engine publication");
+    std::puts("PASS Phase1849: complete 939/858 owner-only private Source root pointer dependency census, Source RecvProp60/SendProp76 ABI, known vs external vs ambiguous source array/table targets, borrowed callback counts, no original memory writes or engine networking publication");
     return 0;
 }

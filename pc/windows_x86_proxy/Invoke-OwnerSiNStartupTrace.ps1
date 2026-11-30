@@ -672,6 +672,29 @@ if ($InitWitness) {
         }
       }
     }
+    if ($CaptureOwnedNetworkProperties) {
+      # Phase1849: counts only, no DLL bytes, original name or address.
+      # These are RAW pointer-word categories; they are not a proof of
+      # active wire serialization or of independently owned callbacks.
+      foreach ($role in @('client','server')) {
+        $parts=@('scanned','array-known','array-external',
+                 'array-ambiguous','table-known','table-external',
+                 'table-ambiguous','callback-words')
+        $dep=@{}
+        foreach ($part in $parts) {
+          $hits=@($logLines | Where-Object {
+            $_.Contains("role=$role phase=$role-own-root-deps-$part") } |
+            Select-Object -Last 1)
+          if ($hits.Count -gt 0 -and
+              $hits[0] -match '(?:^|\s)detail=(\d+)\s*$') {
+            $dep[$part]=[int]$Matches[1]
+          }
+        }
+        if ($dep.Count -eq $parts.Count) {
+          Write-Output ("ORIGINAL_{0}_PRIVATE_NETWORK_DEPENDENCY_CENSUS: pid={1} scanned={2} array_known={3} array_external={4} array_ambiguous={5} table_known={6} table_external={7} table_ambiguous={8} borrowed_callback_words={9}; PRIVATE raw pointer metadata only; no engine networking replaced" -f $role.ToUpperInvariant(),$witnessPid,$dep['scanned'],$dep['array-known'],$dep['array-external'],$dep['array-ambiguous'],$dep['table-known'],$dep['table-external'],$dep['table-ambiguous'],$dep['callback-words'])
+        }
+      }
+    }
     if ($BuildOwnedNetworkTableRoots) {
       # Phase1842 private 20B RecvTable/SendTable root metadata headers.
       # These contain copied names and SOURCE DECLARED prop counts;

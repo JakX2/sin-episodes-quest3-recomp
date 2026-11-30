@@ -109,7 +109,10 @@ def main():
     script=FILES["launcher"].read_text(encoding="utf-8")
     assert script.count("ORIGINAL_CLIENT_OWN_CLASS_LIST_ENGINE_RETURNED:")==1
     assert script.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(script.splitlines())<790
+    # Phase1849 adds read-only aggregate property-link diagnostics to
+    # the existing fail-closed launcher. Keep the script bounded while
+    # preserving all legacy staging, engine-list and ID-mirror guards.
+    assert len(script.splitlines())<820
     print("PASS Phase1843 native source-only active 191-client-class publication gates, borrowed real network/creator pointers and owner diagnostics")
 
 if __name__=="__main__":

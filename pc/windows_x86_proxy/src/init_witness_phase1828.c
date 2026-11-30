@@ -22,6 +22,7 @@
 #include "published_server_classes_phase1844.hpp"
 #include "server_classid_mirror_phase1845.hpp"
 #include "owned_network_properties_phase1846.hpp"
+#include "network_prop_dependency_inventory_phase1849.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -806,6 +807,42 @@ static void sin_phase1845_try_mirror_server_ids(void) {
  * class-name, descriptor and network-root validation chain.
  * On any mismatched original prop metadata it emits only a status.
  */
+/* Phase1849 counters only. Absolutely no original address or function
+ * pointer is printed: values are class-root match categories and counts.
+ * Inventory never edits the original or the engine-facing tables.
+ */
+static void sin_phase1849_log_private_graph_counts(
+    const sin_phase1849::Counts& counts,int server) {
+    sin_log(server?"server-own-root-deps-scanned":
+                   "client-own-root-deps-scanned",counts.totalProps);
+    sin_log(server?"server-own-root-deps-array-known":
+                   "client-own-root-deps-array-known",
+            counts.arrayTargets[
+                (std::size_t)sin_phase1849::Target::KnownUniqueRoot]);
+    sin_log(server?"server-own-root-deps-array-external":
+                   "client-own-root-deps-array-external",
+            counts.arrayTargets[
+                (std::size_t)sin_phase1849::Target::UnknownExternal]);
+    sin_log(server?"server-own-root-deps-array-ambiguous":
+                   "client-own-root-deps-array-ambiguous",
+            counts.arrayTargets[
+                (std::size_t)sin_phase1849::Target::AmbiguousRoots]);
+    sin_log(server?"server-own-root-deps-table-known":
+                   "client-own-root-deps-table-known",
+            counts.tableTargets[
+                (std::size_t)sin_phase1849::Target::KnownUniqueRoot]);
+    sin_log(server?"server-own-root-deps-table-external":
+                   "client-own-root-deps-table-external",
+            counts.tableTargets[
+                (std::size_t)sin_phase1849::Target::UnknownExternal]);
+    sin_log(server?"server-own-root-deps-table-ambiguous":
+                   "client-own-root-deps-table-ambiguous",
+            counts.tableTargets[
+                (std::size_t)sin_phase1849::Target::AmbiguousRoots]);
+    sin_log(server?"server-own-root-deps-callback-words":
+                   "client-own-root-deps-callback-words",
+            counts.originalCallbackWords);
+}
 static void sin_phase1846_try_capture_props(void* original_head,int server) {
     if(original_head==NULL ||
        InterlockedCompareExchange(&g_private_prop_requested,0L,0L)==0L ||
@@ -856,6 +893,28 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
         sin_log(server?"server-own-root-prop-names-owned":
                        "client-own-root-prop-names-owned",
                 server?858u:939u);
+        /* Read private snapshots only, once; no callback calls and
+         * no bytes or addresses sent to diagnostics. If the
+         * inventory disagrees, keep Phase1848's validated copy.
+         */
+        sin_phase1849::Counts counts{};
+        bool inventoryOk=false;
+        if(server) {
+            const auto base=(uintptr_t)&g_private_sendprop_image;
+            if(base<=UINT32_MAX)
+                inventoryOk=sin_phase1849::InventoryServer(
+                    g_private_sendprop_image,(std::uint32_t)base,counts);
+        } else {
+            const auto base=(uintptr_t)&g_private_recvprop_image;
+            if(base<=UINT32_MAX)
+                inventoryOk=sin_phase1849::InventoryClient(
+                    g_private_recvprop_image,(std::uint32_t)base,counts);
+        }
+        if(inventoryOk)
+            sin_phase1849_log_private_graph_counts(counts,server);
+        else
+            sin_log(server?"server-own-root-deps-unavailable":
+                           "client-own-root-deps-unavailable",1u);
         InterlockedExchange(&g_private_prop_state,2L);
     } else {
         sin_log(server?"server-own-root-prop-image-rejected":

@@ -56,6 +56,11 @@ struct ClientPropImage final {
     std::uint16_t first[kClients+1u];
     std::uint32_t count;
     bool ready;
+    /* Private source root locations for graph-edge classification only.
+     * NEVER written back or logged; may point into retail module memory.
+     */
+    std::uint32_t sourceRootTable[kClients];
+    std::uint32_t sourceRootProps[kClients];
 };
 struct ServerPropImage final {
     std::uint8_t data[kSendProps][kSendSize];
@@ -69,6 +74,8 @@ struct ServerPropImage final {
     std::uint32_t failedRoot;
     std::uint32_t failedSlot;
     std::uint32_t failedType;
+    std::uint32_t sourceRootTable[kServers];
+    std::uint32_t sourceRootProps[kServers];
 };
 enum class Status : std::uint32_t {
     Ok=0u,
@@ -181,6 +188,8 @@ inline Status BuildClient(const sin_phase1839::Snapshot& source,
         sin_phase1842::RecvTable32 table{};
         if(!read(context,node.recvTable,&table,sizeof(table)))
             return Status::ReadFailed;
+        target.sourceRootTable[i]=node.recvTable;
+        target.sourceRootProps[i]=table.props;
         const auto count=cat::kRecvRoots[i].declaredProps;
         if(table.propCount!=count || count>kMaxRootProps ||
            (count>0u && (table.props<0x10000u || (table.props&3u)!=0u)) ||
@@ -245,6 +254,8 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
         sin_phase1842::SendTable32 table{};
         if(!read(context,node.sendTable,&table,sizeof(table)))
             return Status::ReadFailed;
+        target.sourceRootTable[i]=node.sendTable;
+        target.sourceRootProps[i]=table.props;
         const auto count=cat::kSendRoots[i].declaredProps;
         if(table.propCount!=count || count>kMaxRootProps ||
            (count>0u && (table.props<0x10000u || (table.props&3u)!=0u)) ||
@@ -298,6 +309,11 @@ inline bool ValidateImage(const Image& image,std::uint32_t base,
         const auto first=static_cast<std::size_t>(image.first[i]);
         const auto end=static_cast<std::size_t>(image.first[i+1u]);
         if(first!=prior || end<first || end-first!=declared[i])return false;
+        if(image.sourceRootTable[i]<0x10000u ||
+           (image.sourceRootTable[i]&3u)!=0u ||
+           (end>first && (image.sourceRootProps[i]<0x10000u ||
+                           (image.sourceRootProps[i]&3u)!=0u)))
+            return false;
         prior=end;
     }
     for(std::size_t i=0u;i<Count;++i) {
