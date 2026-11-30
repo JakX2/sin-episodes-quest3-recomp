@@ -8,6 +8,7 @@
 #include "../src/auxiliary_network_node_survey_phase1850.hpp"
 #include "../src/owned_aux_network_props_phase1851.hpp"
 #include "../src/aux_child_pointer_census_phase1852.hpp"
+#include "../src/next_hop_aux_network_survey_phase1853.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -957,6 +958,114 @@ int main() {
             sin_phase1852::TableTarget::Null,
           "Phase1852 null source link erroneously resolved"))
         return 408;
-    std::puts("PASS Phase1852: original-free read-only complete auxiliary child + array candidate pointer census, root/auxiliary/known-array/external/ambiguous targets, strict RecvProp60/SendProp76, no original code or network publication");
+    // Phase1853: the external links observed by Phase1852 are now
+    // inspected one more hop. Only first 20B Source table headers,
+    // a bounded header name and fixed 60B/76B array candidate
+    // records may be read. Duplicate external pointers are read once.
+    constexpr auto secondTable=kBase+0x7b000u;
+    constexpr auto secondTableName=kBase+0x7b100u;
+    constexpr auto secondArray=kBase+0x7b200u;
+    constexpr auto secondArrayName=kBase+0x7b300u;
+    static constexpr char kSecondName[]="DT_Phase1853_SecondHop";
+    static constexpr char kSecondArrayName[]="000";
+    extraSend=sin_phase1842::SendTable32{};
+    extraSend.props=0u;
+    extraSend.propCount=0;
+    extraSend.name=secondTableName;
+    Write(secondTable,&extraSend,sizeof(extraSend));
+    Write(secondTableName,kSecondName,sizeof(kSecondName));
+    std::uint8_t rawSecondArray[sin_phase1846::kSendSize]{};
+    const std::uint32_t fakeSecondVptr=0x50070000u;
+    const std::uint32_t typeSecond=0u;
+    std::memcpy(rawSecondArray,&fakeSecondVptr,4u);
+    std::memcpy(rawSecondArray+sin_phase1848_abi::kTypeOffset,
+                &typeSecond,4u);
+    std::memcpy(rawSecondArray+sin_phase1848_abi::kNameOffset,
+                &secondArrayName,4u);
+    Write(secondArray,rawSecondArray,sizeof(rawSecondArray));
+    Write(secondArrayName,kSecondArrayName,sizeof(kSecondArrayName));
+    for(std::size_t j=0u;j<2u;++j)
+        std::memcpy(auxServerOwned.children[j]+
+          offsetof(sin_phase1848_abi::SendProp32,dataTable),
+          &secondTable,4u);
+    std::memcpy(auxServerOwned.children[1]+
+      offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+      &secondArray,4u);
+    std::memcpy(auxServerOwned.arrays[0]+
+      offsetof(sin_phase1848_abi::SendProp32,dataTable),
+      &secondTable,4u);
+    sin_phase1853::Report second{};
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1853::SurveyServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          Read,&fake,second) && second.ready &&
+          second.children.scanned==2u &&
+          second.children.tableEdges==2u &&
+          second.children.tableUnique==1u &&
+          second.children.tableRepeated==1u &&
+          second.children.tableValid==1u &&
+          second.children.tableRejected==0u &&
+          second.children.tableDeclaredProps==0u &&
+          second.children.arrayEdges==1u &&
+          second.children.arrayUnique==1u &&
+          second.children.arrayValid==1u &&
+          second.candidateDescriptors.scanned==1u &&
+          second.candidateDescriptors.tableEdges==1u &&
+          second.candidateDescriptors.tableValid==1u &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "Phase1853 server second-hop table/array headers or dedup failed"))
+        return 500;
+    WriteWord(secondTable+4u,1025u);
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1853::SurveyServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          Read,&fake,second) && second.ready &&
+          second.children.tableValid==0u &&
+          second.children.tableRejected==1u &&
+          second.candidateDescriptors.tableRejected==1u &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "Phase1853 out-of-range 1025-prop next-hop table accepted"))
+        return 501;
+    denyRead=true;
+    if(!Check(sin_phase1853::SurveyServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          Read,&fake,second) && second.ready &&
+          second.children.tableRejected==1u &&
+          second.children.arrayRejected==1u,
+          "Phase1853 unreadable next-hop targets accepted as valid"))
+        return 502;
+    denyRead=false;
+    auxServerOwned.ready=false;
+    if(!Check(!sin_phase1853::SurveyServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          Read,&fake,second) && !second.ready,
+          "Phase1853 unvalidated Phase1851 image could trigger dereference"))
+        return 503;
+    // Client ABI has the table name at +12, not server +8.
+    auxClientOwned.ready=true;
+    const auto secondRecvTable=kBase+0x7c000u;
+    const auto secondRecvName=kBase+0x7c100u;
+    sin_phase1842::RecvTable32 recvSecond{};
+    recvSecond.props=0u;
+    recvSecond.propCount=0;
+    recvSecond.name=secondRecvName;
+    Write(secondRecvTable,&recvSecond,sizeof(recvSecond));
+    Write(secondRecvName,kSecondName,sizeof(kSecondName));
+    std::memcpy(auxClientOwned.children[0]+
+       offsetof(sin_phase1849::RecvProp32,dataTable),
+       &secondRecvTable,4u);
+    std::memcpy(&originalClient,&fake,sizeof(fake));
+    if(!Check(sin_phase1853::SurveyClient(
+         clients,kOwnClient,auxClientOwned,kOwnAuxClient,
+         Read,&fake,second) && second.ready &&
+         second.children.scanned==3u &&
+         second.children.tableEdges==2u &&
+         second.children.tableUnique==2u &&
+         second.children.tableValid==1u &&
+         second.children.tableRejected==1u &&
+         std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+         "Phase1853 client 60B/20B next-hop RecvTable guarded survey failed"))
+        return 504;
+    std::puts("PASS Phase1853: original-free guarded read-only next-hop Source 20B RecvTable/SendTable headers and 60B/76B raw array descriptors; dedup, bad count, unreadable/invalid source, zero original mutation or engine publication");
     return 0;
 }
