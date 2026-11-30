@@ -22,6 +22,7 @@ param(
   [switch]$DisposableTestCopyConfirmed,
   [switch]$InitWitness,
   [switch]$RecompileClientSlot29,
+  [switch]$RecompileClientGetAllClasses,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15,
   [switch]$RestoreOnExitConfirmed
@@ -29,6 +30,9 @@ param(
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 
+if ($RecompileClientGetAllClasses -and -not $InitWitness) {
+  throw 'RecompileClientGetAllClasses requires InitWitness: exact original SHA and native slot5 must be verified'
+}
 if ($RecompileClientSlot29 -and -not $InitWitness) {
   throw 'RecompileClientSlot29 requires InitWitness to preserve original SHA and native vtable gate'
 }
@@ -102,6 +106,7 @@ try {
   }
   if ($InitWitness) { $params['InitWitness']=$true }
   if ($RecompileClientSlot29) { $params['RecompileClientSlot29']=$true }
+  if ($RecompileClientGetAllClasses) { $params['RecompileClientGetAllClasses']=$true }
   if ($ObserveEngineModules) { $params['ObserveEngineModules']=$true }
   Write-Output 'PHASE1831_START: owner disposable Windows game copy with independently compiled PE32 proxies'
   $launchStarted=$true

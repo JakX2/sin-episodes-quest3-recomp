@@ -390,23 +390,29 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
         const int server_role=0;
 #endif
         if(match) {
-            /* Phase1835: independently reconstructed six-byte original
-             * client slot29. The separate opt-in is accepted only with
-             * the original Init witness, exact SHA, object, table, and
-             * native original slot29 RVA authenticated in the bridge.
-             * Server and default proxy behavior remain unchanged.
+            /* The independent Phase1835 slot29 GetSpriteSize() and
+             * Phase1836 slot5 GetAllClasses() are SEPARATE opt-ins.
+             * Only the original's exact SHA-pinned VClient011 singleton
+             * can enable either, never the server or fake retail builds.
+             * All other game methods retain original vtable pointers.
              */
             const int recompile_slot29=!server_role &&
                 sin_trace_enabled("SIN_PC_RECOMPILE_CLIENT_SLOT29");
-            const int installed=sin_phase1835_install_original(
+            const int recompile_slot5=!server_role &&
+                sin_trace_enabled("SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES");
+            const int installed=sin_phase1836_install_original(
                 instance,sin_original,server_role,sin_proxy_log_original_init,
-                recompile_slot29);
+                recompile_slot29,recompile_slot5);
             sin_trace_event(installed?"init-witness-armed":
                 "init-witness-unavailable",name,(DWORD)(installed?0u:1u));
             if(recompile_slot29)
                 sin_trace_event(installed?"client-slot29-recompiled-armed":
                     "client-slot29-recompiled-unavailable",name,
                     installed?48u:1u);
+            if(recompile_slot5)
+                sin_trace_event(installed?"client-slot5-recompiled-armed":
+                    "client-slot5-recompiled-unavailable",name,
+                    installed?5u:1u);
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",

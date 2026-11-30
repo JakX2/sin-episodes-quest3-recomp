@@ -39,11 +39,14 @@ typedef struct SinWitnessState {
     int installed;
     int retail_source_authenticated;
     int client_slot29_recompiled;
+    int client_slot5_recompiled;
+    const void *client_slot5_global;
 } SinWitnessState;
 
 static SinWitnessState g_witness={0};
 static void *g_shadow_vtable[SIN_WITNESS_CLIENT_METHODS]={0};
 static volatile LONG g_client_slot29_logged=0;
+static volatile LONG g_client_slot5_logged=0;
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -232,6 +235,36 @@ static void sin_phase1831_after_original_init(int original_server) {
                     base,fields[i].source_rva,fields[i].is_byte));
 }
 /*
+ * Phase1836: exact SHA-pinned VClient011 vtable slot5,
+ * IBaseClientDLL::GetAllClasses(), original VA 0x240FD990.
+ * Authenticated entire six-byte original body semantics:
+ *   EAX = DWORD PTR [original module base + 0x33FD90]; RET
+ * This location is in the image's writable zero-filled .data/BSS tail:
+ * it is runtime state, NOT a static file-backed pointer. Read the
+ * current pointer on EACH invocation, just as the original did.
+ *
+ * The original file SHA, object, 48-entry table, slot5 address and
+ * the runtime global's committed/readable address must ALL match
+ * before installation. No original method executes from this callback.
+ * Never log the pointer or original memory contents.
+ */
+static void* __fastcall sin_client_get_all_classes_recompiled(
+    void *self,void *unused_edx) {
+    void *result=NULL;
+    (void)self;
+    (void)unused_edx;
+    /* The original object remains loaded until its vtable is restored.
+     * This is a fixed, previously verified read-only access to the
+     * source module's global variable, not a dereference of the
+     * returned ClientClass pointer or any game-owned object.
+     */
+    memcpy(&result,g_witness.client_slot5_global,sizeof(result));
+    if(InterlockedCompareExchange(&g_client_slot5_logged,1L,0L)==0L)
+        sin_log("client-slot5-recompiled-called",result!=NULL?1u:0u);
+    return result;
+}
+
+/*
  * Phase1835: independently reconstructed, exact original VClient011
  * virtual slot 29, IBaseClientDLL::GetSpriteSize() const in the
  * user-supplied Source SDK 2004 VClient011 cdll_int.h.
@@ -289,7 +322,9 @@ static int sin_install_exact(
     void *object,void **expected_original_table,
     void *expected_original_init,int server_role,
     SinPhase1828Trace observer,int actual_retail_sha_authenticated,
-    int client_slot29_opt_in,void *expected_original_slot29) {
+    int client_slot29_opt_in,void *expected_original_slot29,
+    int client_slot5_opt_in,void *expected_original_slot5,
+    const void *client_slot5_global) {
     void **table;
     void *replacement;
     void *previous;
@@ -314,6 +349,15 @@ static int sin_install_exact(
        (server_role!=0 || expected_original_slot29==NULL ||
         table[29]!=expected_original_slot29))
         return 0;
+    /* Phase1836: verify the EXACT original interface slot and the
+     * relocated readable pointer-global before changing the singleton.
+     * This gate is independent of slot29's optional replacement.
+     */
+    if(client_slot5_opt_in &&
+       (server_role!=0 || expected_original_slot5==NULL ||
+        table[5]!=expected_original_slot5 ||
+        !sin_page_allows(client_slot5_global,sizeof(void*),0)))
+        return 0;
     for(i=0;i<count;++i) {
         /* Source 2006 original table has a complete contiguous
          * 31/48 native function-pointer slot run. All must be
@@ -329,6 +373,8 @@ static int sin_install_exact(
     g_shadow_vtable[0]=replacement;
     if(client_slot29_opt_in)
         g_shadow_vtable[29]=(void*)sin_client_get_sprite_size_recompiled;
+    if(client_slot5_opt_in)
+        g_shadow_vtable[5]=(void*)sin_client_get_all_classes_recompiled;
     g_witness.object=object;
     g_witness.original_vtable=table;
     g_witness.original_init=expected_original_init;
@@ -336,7 +382,10 @@ static int sin_install_exact(
     g_witness.trace=observer;
     g_witness.retail_source_authenticated=actual_retail_sha_authenticated;
     g_witness.client_slot29_recompiled=client_slot29_opt_in;
+    g_witness.client_slot5_recompiled=client_slot5_opt_in;
+    g_witness.client_slot5_global=client_slot5_global;
     InterlockedExchange(&g_client_slot29_logged,0L);
+    InterlockedExchange(&g_client_slot5_logged,0L);
     /* Synchronizes with the engine's first virtual call; only the
      * source object's vptr changes. Does NOT modify .text/.rdata,
      * other original data, or invoke original Init ahead of time.
@@ -351,44 +400,60 @@ static int sin_install_exact(
     return 1;
 }
 
-/* Phase1835 extends the original exact-SHA installation with an
- * EXPLICIT owner opt-in for one fully decoded client virtual method.
- * It remains disabled unless requested by the owner at launch.
+/*
+ * Phase1836 authentic production installation. Both independent client
+ * methods are separately opt-in and retain a common SHA/vtable gate.
+ * Legacy Phase1835 and Phase1828 entry points retain identical behavior.
  */
-int sin_phase1835_install_original(
+int sin_phase1836_install_original(
     void *object,HMODULE original,int server_role,
-    SinPhase1828Trace observer,int enable_client_slot29) {
+    SinPhase1828Trace observer,
+    int enable_client_slot29,int enable_client_slot5) {
     uintptr_t base;
     uintptr_t expected_object;
     uintptr_t expected_vtable;
     uintptr_t expected_init;
     void *expected_slot29=NULL;
+    void *expected_slot5=NULL;
+    const void *client_slot5_global=NULL;
     if(!original || !object || !observer ||
        (server_role!=0 && server_role!=1) ||
        (enable_client_slot29!=0 && enable_client_slot29!=1) ||
-       (server_role && enable_client_slot29))
+       (enable_client_slot5!=0 && enable_client_slot5!=1) ||
+       (server_role && (enable_client_slot29 || enable_client_slot5)))
         return 0;
     if(!sin_full_original_sha256(original,server_role))
         return 0;
     base=(uintptr_t)original;
+    if(base>UINTPTR_MAX-0x5721CCu)return 0;
     expected_object=base+(server_role?0x510650u:0x2FA4B8u);
     expected_vtable=base+(server_role?0x442EFCu:0x296C6Cu);
     expected_init=base+(server_role?0x1E7640u:0x0FE0E0u);
     if((uintptr_t)object!=expected_object)
         return 0;
-    if(enable_client_slot29) {
-        if(base>UINTPTR_MAX-0x0FDC70u)return 0;
+    if(enable_client_slot29)
         expected_slot29=(void*)(base+0x0FDC70u);
+    if(enable_client_slot5) {
+        expected_slot5=(void*)(base+0x0FD990u);
+        client_slot5_global=(const void*)(base+0x33FD90u);
     }
     return sin_install_exact(object,(void**)expected_vtable,
                              (void*)expected_init,server_role,observer,1,
-                             enable_client_slot29,expected_slot29);
+                             enable_client_slot29,expected_slot29,
+                             enable_client_slot5,expected_slot5,
+                             client_slot5_global);
+}
+int sin_phase1835_install_original(
+    void *object,HMODULE original,int server_role,
+    SinPhase1828Trace observer,int enable_client_slot29) {
+    return sin_phase1836_install_original(
+        object,original,server_role,observer,enable_client_slot29,0);
 }
 int sin_phase1828_install_original(
     void *object,HMODULE original,int server_role,
     SinPhase1828Trace observer) {
-    return sin_phase1835_install_original(
-        object,original,server_role,observer,0);
+    return sin_phase1836_install_original(
+        object,original,server_role,observer,0,0);
 }
 
 #ifdef SIN_PHASE1828_TEST_HOST
@@ -398,7 +463,7 @@ int sin_phase1828_install_synthetic(
     SinPhase1828Trace observer) {
     return sin_install_exact(test_object,expected_test_vtable,
                              expected_test_slot_zero,server_role,observer,0,
-                             0,NULL);
+                             0,NULL,0,NULL,NULL);
 }
 /* Test-only opt-in replacement. No production code uses this unchecked
  * path. Callers must provide the expected synthetic slot29 address.
@@ -409,8 +474,23 @@ int sin_phase1835_install_synthetic_client_slot29(
     SinPhase1828Trace observer) {
     return sin_install_exact(test_object,expected_test_vtable,
                              expected_test_slot_zero,0,observer,0,
-                             1,expected_test_slot29);
+                             1,expected_test_slot29,0,NULL,NULL);
 }
+/* Phase1836: synthetic host-owned pointer-global. The caller supplies
+ * explicit expected original fake slot addresses; never used in retail.
+ * Both slot5 and slot29 can be requested together to verify preservation.
+ */
+int sin_phase1836_install_synthetic_client_slot5(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot5,
+    const void *synthetic_global,int enable_slot29,
+    void *expected_test_slot29,SinPhase1828Trace observer) {
+    return sin_install_exact(test_object,expected_test_vtable,
+                             expected_test_slot_zero,0,observer,0,
+                             enable_slot29,expected_test_slot29,
+                             1,expected_test_slot5,synthetic_global);
+}
+
 #endif
 
 void sin_phase1828_restore(void) {
