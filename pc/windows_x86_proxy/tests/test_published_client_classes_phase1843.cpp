@@ -138,13 +138,24 @@ int main() {
     Setup();
     sin_phase1841::ClientClass32 node{};
     if(!Read(&fake,kBase+kNodes,&node,sizeof(node)))return 11;
+    // Some authentic client classes are abstract: NULL callbacks
+    // are not enough to invalidate an otherwise verified source node.
     node.creator=0u;
     node.eventCreator=0u;
     Write(kBase+kNodes,&node,sizeof(node));
     if(!Check(sin_phase1843::BuildClient(
          source,kBase+kNodes,kOwned,Read,&fake,published)==
-           sin_phase1843::Status::ClassMismatch,
-           "class with missing both original creators published"))return 12;
+           sin_phase1843::Status::Ok &&
+         published.nodes[0].creator==0u &&
+         published.nodes[0].eventCreator==0u,
+           "nullable original abstract creator fields not retained"))return 12;
+    // A genuinely missing network root DOES invalidate a class.
+    node.recvTable=0u;
+    Write(kBase+kNodes,&node,sizeof(node));
+    if(!Check(sin_phase1843::BuildClient(
+         source,kBase+kNodes,kOwned,Read,&fake,published)==
+           sin_phase1843::Status::ClassMismatch && !published.ready,
+           "class without original RecvTable published"))return 13;
     Setup();
     source.rows[0].name[0]='X';
     if(!Check(sin_phase1843::BuildClient(
