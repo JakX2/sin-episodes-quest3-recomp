@@ -128,6 +128,16 @@ sin_pc_configure(sin_phase1842_owned_network_roots_test
 add_test(NAME sin_phase1842_originalfree_owned_network_root_abi
   COMMAND $<TARGET_FILE:sin_phase1842_owned_network_roots_test>)
 
+# Phase1844: server class 20B nodes, borrowed original SendTables, engine-written class IDs.
+add_executable(sin_phase1844_published_server_classes_test
+  tests/test_published_server_classes_phase1844.cpp)
+set_target_properties(sin_phase1844_published_server_classes_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES)
+sin_pc_configure(sin_phase1844_published_server_classes_test
+  sin_phase1844_published_server_classes_test)
+add_test(NAME sin_phase1844_originalfree_active_164_server_class_publication
+  COMMAND $<TARGET_FILE:sin_phase1844_published_server_classes_test>)
+
 # Phase1843: actual engine-returnable 191-node client list, backed by
 # native owned ClientClass records and BORROWED authenticated RecvTables
 # and creator pointers. Fake memory only for this native regression.
