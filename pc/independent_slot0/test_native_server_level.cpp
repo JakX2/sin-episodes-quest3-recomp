@@ -511,6 +511,28 @@ int main(int argc,char** argv){
     assert(client_active(&outer_state,&outer.state,&b,outer.player,false,&outer_bind,&outer_result)&&
            outer_result.completed&&outer_result.restore.inactive&&
            outer_state.successful_calls==2&&outer.seq=="btpls");
+    // The source interface permits a null edict; the actual engine path
+    // may resolve player zero. Preserve a host-chosen null player instead
+    // of manufacturing an actor in the test adapter.
+    outer_bind.base_client_active=[](void* p,void* edict,bool loaded_game) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(!f.transition&&!edict&&!loaded_game);f.seq+='b';return 1;
+    };
+    outer_bind.resolve_player=[](void* p,void* edict,void** player) noexcept ->int{
+        assert(!edict);static_cast<Fixture*>(p)->seq+='p';*player=nullptr;return 1;
+    };
+    outer_bind.refresh_looping_sounds=[](void* p,void* player) noexcept ->int{
+        assert(!player);static_cast<Fixture*>(p)->seq+='l';return 1;
+    };
+    outer_bind.scene_client_active=[](void* p,void* player) noexcept ->int{
+        assert(!player);static_cast<Fixture*>(p)->seq+='s';return 1;
+    };
+    outer.seq.clear();
+    assert(client_active(&outer_state,&outer.state,&b,nullptr,false,&outer_bind,&outer_result)&&
+           outer_result.completed&&outer_result.restore.inactive&&
+           !outer_result.player&&outer_state.successful_calls==3&&
+           outer.seq=="btpls");
+
     // All required owner-leaf bindings are fail-closed, even outside a
     // restore, and a partial base failure prevents automatic replay.
     Fixture outer_rejected;outer_rejected.state.level_ready=true;
