@@ -40,6 +40,7 @@ def main():
                         "-o", str(lib)], check=True)
         subprocess.run([args.compiler, *flags, str(native / "test_native_magnum_owned_state.cpp"),
                         str(root / "src" / "original_bullet_target_dispatch.cpp"),
+                        str(root / "src" / "original_alive_damage.cpp"),
                         "-ldl", "-o", str(exe)], check=True)
         subprocess.run([str(exe), str(lib)], check=True)
 

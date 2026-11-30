@@ -4,6 +4,7 @@
 #endif
 #include "native_magnum_frame_admission.h"
 #include "test_magnum_resolved_hits.h"
+#include "test_magnum_finalized_damage.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -27,6 +28,8 @@ struct Fixture {
     mo::Result result{};
     mo::IResolvedFireHost* hit_host=nullptr;
     mo::HitReport hit_report{};
+    mo::IResolvedDamageHost* damage_host=nullptr;
+    mo::FinalDamageReport damage_report{};
     unsigned queries=0,effects=0,fires=0,empty=0,clock=0;
     bool direct=true,fail_fire=false,fail_feedback=false,reenter=false,unregister=false;
     bool nested_refused=false;
@@ -86,7 +89,9 @@ struct Fixture {
         assert(f.state.busy&&f.shared->busy&&f.state.primary_deadline==f.clock_start+2.f&&f.state.secondary_deadline==f.clock_start+f.clock_step+2.f);
         assert(record->ammo_type==f.state.ammo_type&&record->tracer_frequency==1);
         ++f.fires;
-        if(f.hit_host&&!mo::dispatch_resolved_hits(*f.hit_host,owner,*record,f.hit_report))return 0;
+        if(f.damage_host){
+            if(!mo::dispatch_resolved_damage(*f.damage_host,owner,*record,f.damage_report))return 0;
+        }else if(f.hit_host&&!mo::dispatch_resolved_hits(*f.hit_host,owner,*record,f.hit_report))return 0;
         return !f.fail_fire;
     }
 };
@@ -220,6 +225,51 @@ static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::Mag
         assert(f.run()&&f.hit_report.completed&&!f.hit_report.candidates&&!h.attack_calls);}
     {Fixture f{attack,ammo,weapon(),owner};HitHost h{owner,f.state.weapon};f.hit_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;h.emit_on_zero=true;
         assert(!f.run()&&f.hit_report.failed&&!h.attack_calls&&f.inventory.failed);}
+    // The test host explicitly supplies the post-rule damage argument;
+    // the bridge never derives final damage from a hit or ammunition type.
+    using DamageHost=sin_magnum_damage_test::Host;
+    using DamageStatus=bc::DamageStatus;
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;
+        mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.state.clip==2&&h.health==88&&h.writes==1&&
+            f.damage_report.completed&&f.damage_report.hits.dispatched==1&&f.damage_report.applied==1&&f.damage_report.health_writes==1);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.early=true;h.amount=100.9f;
+        assert(f.run()&&h.health==0&&h.life==1&&h.deaths==1&&f.damage_report.death_dispatches==1&&f.damage_report.hits.dispatched==1);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.twice=true;
+        assert(f.run()&&h.health==76&&f.damage_report.applied==2&&f.damage_report.last_delivery==2);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.twice=h.duplicate=true;
+        assert(!f.run()&&h.health==88&&h.writes==1&&f.damage_report.failed&&f.inventory.failed);
+        assert(!f.run()&&h.writes==1);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.hit.miss=true;
+        assert(f.run()&&h.health==100&&!h.writes&&!f.damage_report.events&&f.damage_report.completed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.hit.passes=false;
+        assert(f.run()&&f.damage_report.hits.rejected==1&&!f.damage_report.events&&!h.writes);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.life=1;
+        assert(f.run()&&f.damage_report.last.status==DamageStatus::AlreadyDead&&f.damage_report.skipped==1&&!h.writes);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.remove_on_read=true;
+        assert(f.run()&&f.damage_report.last.status==DamageStatus::StaleVictim&&f.damage_report.skipped==1&&!h.writes&&!h.deaths);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.remove_on_write=true;h.amount=100.f;
+        assert(!f.run()&&h.health==0&&f.damage_report.last.status==DamageStatus::StaleVictimAfterWrite&&
+            f.damage_report.health_writes==1&&!h.deaths&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.fail_write=true;
+        assert(!f.run()&&h.health==100&&!h.writes&&f.damage_report.last.status==DamageStatus::WriteFailed&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.amount=100.f;h.fail_death=true;
+        assert(!f.run()&&h.health==0&&h.deaths==1&&f.damage_report.last.status==DamageStatus::KilledDispatchFailed&&
+            f.damage_report.health_writes==1&&!f.damage_report.death_dispatches&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.wrong_epoch=true;
+        assert(!f.run()&&f.damage_report.failed&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.amount=std::numeric_limits<float>::quiet_NaN();
+        assert(!f.run()&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.kind=bc::DamageClass::Unknown;
+        assert(!f.run()&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.fail_after=true;
+        assert(!f.run()&&f.damage_report.applied==1&&f.damage_report.failed&&h.health==88&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;h.reenter=true;
+        assert(!f.run()&&h.nested_refused&&h.writes==1&&f.damage_report.failed&&f.inventory.failed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;
+        assert(f.run()&&!f.damage_report.events&&h.health==100&&f.damage_report.completed);}
+    {Fixture f{attack,ammo,weapon(),owner};DamageHost h{owner,f.state.weapon};f.damage_host=&h;f.state.uses_clip=false;f.inventory.reserve[9]=0;h.force_zero=true;
+        assert(!f.run()&&!f.damage_report.events&&!h.writes&&f.inventory.failed);}
     assert(map->end_level(epoch)&&campaign->end_campaign());
 }
 int main(int argc,char** argv){
@@ -243,5 +293,5 @@ int main(int argc,char** argv){
 #else
     dlclose(dll);
 #endif
-    std::puts("20 owned Magnum, 12 frame-admission and 14 resolved-hit cases passed");
+    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 18 finalized-damage cases passed");
 }

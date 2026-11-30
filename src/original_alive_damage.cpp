@@ -1,6 +1,4 @@
 #include "sin_compat/original_alive_damage.hpp"
-#include "sin_compat/original_game_rules.hpp"
-#include "sin_compat/original_grunt_mobility_rules.hpp"
 
 #include <cmath>
 #include <limits>
@@ -93,6 +91,12 @@ DamageResult apply_common_alive_damage(IOriginalCombatDamageHost& host,
         result.status = DamageStatus::ReadFailed;
         return result;
     }
+    // A host read can synchronously invalidate or recycle the victim.
+    if (!host.is_live(victim)) {
+        result.new_health = result.old_health;
+        result.status = DamageStatus::StaleVictim;
+        return result;
+    }
     if (life_state != 0) {
         result.new_health = result.old_health;
         result.status = DamageStatus::AlreadyDead;
@@ -110,6 +114,14 @@ DamageResult apply_common_alive_damage(IOriginalCombatDamageHost& host,
     if (!host.write_health(victim, result.new_health)) {
         result.status = DamageStatus::WriteFailed;
         result.new_health = result.old_health;
+        return result;
+    }
+
+    result.health_written = true;
+    // A confirmed store is not rolled back if the victim disappears.
+    // Never dispatch a death callback through the now-stale generation.
+    if (!host.is_live(victim)) {
+        result.status = DamageStatus::StaleVictimAfterWrite;
         return result;
     }
 

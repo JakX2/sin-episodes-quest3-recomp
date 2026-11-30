@@ -52,7 +52,8 @@ enum class DamageStatus : std::uint8_t {
     AlreadyDead,
     HealthOverflow,
     WriteFailed,
-    KilledDispatchFailed
+    KilledDispatchFailed,
+    StaleVictimAfterWrite
 };
 
 struct DamageResult {
@@ -63,6 +64,9 @@ struct DamageResult {
     DamageRoute route{};
     bool killed_dispatch_attempted = false;
     bool killed_dispatch_succeeded = false;
+    // True only when the host confirms the health write. A subsequent
+    // stale victim or failed death callback does not undo that write.
+    bool health_written = false;
 };
 
 class IOriginalCombatDamageHost {

@@ -1214,7 +1214,8 @@ add_test(NAME independent_native_fixed_difficulty_service
 # with locally owned clip/reserve/timer state and explicit engine leaves.
 add_executable(sin_native_magnum_owned_state_test
   test_native_magnum_owned_state.cpp
-  ../../src/original_bullet_target_dispatch.cpp)
+  ../../src/original_bullet_target_dispatch.cpp
+  ../../src/original_alive_damage.cpp)
 target_include_directories(sin_native_magnum_owned_state_test PRIVATE ../../include)
 target_compile_features(sin_native_magnum_owned_state_test PRIVATE cxx_std_17)
 add_dependencies(sin_native_magnum_owned_state_test sin_slot0_server)

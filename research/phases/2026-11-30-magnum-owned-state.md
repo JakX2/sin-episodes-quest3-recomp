@@ -232,3 +232,55 @@ The test now clears NDEBUG before including the fixture header so its
 assertions remain active in Release. An additional explicit -DNDEBUG
 build of the loader test passed all 46 cases under GCC -O2 and Clang
 ASan/UBSan against the same portable modules. No Windows claim follows.
+
+
+## Follow-up: finalized common-health boundary
+
+The prior Phase 142 evidence explicitly excludes MultiDamage/health
+application. Phase 125 (PR #176) establishes the common health reduction,
+not intervening armor, game rules, class modifiers or accumulation. New
+`native_magnum_finalized_damage.h` therefore exposes a synchronous host
+seam for independently authenticated *final* common-health arguments.
+The host owns collision, accumulation and its flush order, modifiers,
+damage info, engine state and death callbacks. It can supply final
+health events during or after hit dispatch, rather than forcing each
+TraceAttack to cause a health write. Unique increasing delivery IDs
+are a port integration policy, not an original sequence counter.
+Duplicate, invalid, nested, or partially failed deliveries are refused;
+previously committed health writes remain reported and the existing
+weapon/inventory failure latch blocks replay. Multiple distinct
+deliveries to the same victim are accepted. Zero shots cannot produce
+finalized damage in this scoped port contract.
+
+Two reproducible lifetime defects in the previous common-health source
+(blob 5e007f5c...) were identified: a host can invalidate the victim
+during the health read or after a confirmed write, yet the old code
+attempted the next callback on the stale generation. Both repros
+exited 134 on assertions against the old source. The patched code
+rechecks liveness after reads/writes, records confirmed writes, and
+distinguishes StaleVictimAfterWrite (uncertain partial completion) from
+a stale victim before any write. Both repros pass Clang ASan/UBSan.
+Unused rule-header includes were removed from the common-health source;
+the actual rule implementations are not modified.
+
+Local integration: all **64 cases** passed GCC -O2 and Clang ASan/UBSan,
+with -DNDEBUG and warnings-as-errors (test assertions explicitly enabled):
+20 owned-state, 12 frame-admission, 14 hit-dispatch, 18 finalized-damage.
+The fixture supplies deliberately synthetic final amounts, including
+12.9 (truncated to 12) and a lethal amount, so no retail Magnum damage
+value is claimed. Tests exercise finalization during TraceAttack and
+after trace, multiple and duplicate events, misses and filter rejection,
+already-dead/stale victims, invalid data, failed health/death callbacks,
+failure after a committed write and recursion. Exact recovered ammo/
+attack slices and independently authored target/health code are used;
+the new source hashes are checked against the tested local files.
+The local loader still uses reduced server API declarations and a
+portable map/campaign fixture. CMake and the portable runner link the
+actual common-health source for future full-header and PE32 validation.
+
+**Remaining gate:** no actual original-game FireBullets/MultiDamage
+invocation, modifier ordering, live victim health store, or network
+feedback is demonstrated. Do not equate this hosted final-argument
+test with W1. Next retrieve actual owner evidence for the intervening
+damage pipeline and live frame dispatch, and verify full-header/Win32
+builds before owner testing. Q0 remains blocked; W1/W2 remain open.
