@@ -35,8 +35,9 @@ inline constexpr char kClientRootTypesHex[] =
 constexpr std::uint8_t Type(std::size_t i) noexcept {
     return static_cast<std::uint8_t>(kClientRootTypesHex[i]-'0');
 }
+static_assert(sizeof(kClientRootTypesHex)-1u==kRootClientProps,
+              "Phase1700 client root type metadata count changed");
 constexpr bool Valid() noexcept {
-    if(sizeof(kClientRootTypesHex)-1u!=kRootClientProps)return false;
     for(std::size_t i=0u;i<kRootClientProps;++i)
         if(kClientRootTypesHex[i]<'0' || kClientRootTypesHex[i]>'5')
             return false;
