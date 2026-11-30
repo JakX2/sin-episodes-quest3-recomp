@@ -5,6 +5,7 @@
 // that original thiscall ABI and must NOT be installed into its vtable.
 #include "native_server_restore_completion.h"
 #include "native_server_simthink_sort.h"
+#include "native_server_client_player_resolve.h"
 
 namespace sin_port::native_client_active {
 inline constexpr char export_name[]="SiN_InvokeIndependentServerClientActive";
@@ -31,6 +32,10 @@ struct Bindings {
     // Edict->GetUnknown/GetBaseEntity resolution. nullptr player is
     // a valid result, forwarded to both following notifications.
     int (__cdecl *resolve_player)(void*,void* edict,void** player) noexcept;
+    // Alternative independently owned identity graph. Never combine with
+    // a foreign player resolver: only one owner supplies the player.
+    const native_client_player::Registry* native_players;
+    const native_client_player::Bindings* native_player_bindings;
     int (__cdecl *refresh_looping_sounds)(void*,void* player) noexcept;
     int (__cdecl *scene_client_active)(void*,void* player) noexcept;
     const native_restore_completion::Bindings* restore;
@@ -38,10 +43,12 @@ struct Bindings {
 
 struct Result {
     unsigned completed,aborted,base_called,restore_called,sorted,
-        native_sort_used,player_resolved,sound_checked,scene_notified;
+        native_sort_used,player_resolved,sound_checked,scene_notified,
+        native_player_used;
     void* player;
     native_restore_completion::Result restore;
     native_simthink::Result sort;
+    native_client_player::Result player_lookup;
 };
 
 // Integration-only status API: no claim to the retail virtual method
