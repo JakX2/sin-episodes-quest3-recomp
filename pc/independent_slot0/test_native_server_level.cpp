@@ -17,7 +17,7 @@ template<class T>void put(void* a,unsigned off,T v){std::memcpy(static_cast<unsi
 struct Fixture{
     Startup startup;bool transition=false,finalize=true,load=false,autosave=true,activation_value=false;
     int kind=-1;const char* map="SE1_docks01";unsigned words[4]{1,2,3,4},storage=0,system=0,manager=0;
-    State state{};std::string seq;unsigned events=0;
+    State state{};std::string seq;unsigned events=0;void* mutate_hooks=nullptr;
     alignas(4) unsigned char actor[0x3b0]{},removed[0xbc]{},player[0xa0]{};
     Fixture(){startup.game_init_complete=true;startup.registry.count=1;startup.registry.systems[0]=&system;
         state.startup=&startup;state.transition=&transition;state.restore_finalize=&finalize;state.load_kind=&kind;state.current_map=&map;state.map_pair_words=words;
@@ -827,6 +827,39 @@ int main(int argc,char** argv){
     outer_bind.native_players=nullptr;
     outer_bind.native_player_bindings=nullptr;
 
+    // The base ClientActive callback may modify the caller's hook table,
+    // such as unregistering original engine services during savegame load.
+    // Previously a valid admission could then call a null later-stage
+    // hook. The invocation must use its validated entry-time snapshot.
+    ca::Bindings mutable_call=outer_bind;
+    outer.mutate_hooks=&mutable_call;
+    mutable_call.base_client_active=[](void* context,void* edict,bool loaded_game) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(context);
+        assert(f.mutate_hooks&&edict==f.player&&!loaded_game);
+        auto& hooks=*static_cast<ca::Bindings*>(f.mutate_hooks);
+        f.seq+='b';
+        hooks.sort_simulation_thinks=nullptr;
+        hooks.resolve_player=nullptr;
+        hooks.refresh_looping_sounds=nullptr;
+        hooks.scene_client_active=nullptr;
+        hooks.restore=nullptr;
+        return 1;
+    };
+    outer.seq.clear();
+    ca::Result snapshot_result{};
+    assert(client_active(&outer_state,&outer.state,&b,outer.player,false,
+                         &mutable_call,&snapshot_result)&&
+           snapshot_result.completed&&snapshot_result.restore.inactive&&
+           snapshot_result.sorted&&snapshot_result.player_resolved&&
+           snapshot_result.sound_checked&&snapshot_result.scene_notified&&
+           snapshot_result.player==outer.actor&&
+           outer_state.successful_calls==5u&&outer.seq=="btpls");
+    outer.mutate_hooks=nullptr;
+    outer.seq.clear();
+    assert(!client_active(&outer_state,&outer.state,&b,outer.player,false,
+                          &mutable_call,&snapshot_result)&&
+           !outer_state.failed&&outer.seq.empty());
+
     // The source interface permits a null edict; the actual engine path
     // may resolve player zero. Preserve a host-chosen null player instead
     // of manufacturing an actor in the test adapter.
@@ -846,7 +879,7 @@ int main(int argc,char** argv){
     outer.seq.clear();
     assert(client_active(&outer_state,&outer.state,&b,nullptr,false,&outer_bind,&outer_result)&&
            outer_result.completed&&outer_result.restore.inactive&&
-           !outer_result.player&&outer_state.successful_calls==5&&
+           !outer_result.player&&outer_state.successful_calls==6&&
            outer.seq=="btpls");
 
     // All required owner-leaf bindings are fail-closed, even outside a
