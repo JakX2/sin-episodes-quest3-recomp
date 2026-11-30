@@ -233,15 +233,18 @@ static void sin_phase1831_after_original_init(int original_server) {
 }
 /*
  * Phase1835: independently reconstructed, exact original VClient011
- * virtual slot 29 (original VA 0x240FDC70, RVA 0x000FDC70).
+ * virtual slot 29, IBaseClientDLL::GetSpriteSize() const in the
+ * user-supplied Source SDK 2004 VClient011 cdll_int.h.
+ * The original 2006 target is VA 0x240FDC70, RVA 0x000FDC70.
  * The authenticated six-byte body is: return EAX=0x30; RET.
+ * The return is the original x86 sizeof(CEngineSprite)=48.
  * No object fields, engine callbacks, original DLL functions, or stack
  * arguments are needed. The native x86 FASTCALL stub takes the implicit
  * ECX this + unused EDX and returns with the same zero stack cleanup as
  * original THISCALL. Only a separate owner opt-in and whole-original
  * client SHA+vtable pointer check can install this one replacement.
  */
-static int __fastcall sin_client_slot29_recompiled(
+static int __fastcall sin_client_get_sprite_size_recompiled(
     void *self,void *unused_edx) {
     (void)self;
     (void)unused_edx;
@@ -325,7 +328,7 @@ static int sin_install_exact(
     memcpy(g_shadow_vtable,table,count*sizeof(void*));
     g_shadow_vtable[0]=replacement;
     if(client_slot29_opt_in)
-        g_shadow_vtable[29]=(void*)sin_client_slot29_recompiled;
+        g_shadow_vtable[29]=(void*)sin_client_get_sprite_size_recompiled;
     g_witness.object=object;
     g_witness.original_vtable=table;
     g_witness.original_init=expected_original_init;
