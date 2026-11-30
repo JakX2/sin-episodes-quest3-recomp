@@ -131,6 +131,11 @@ int sin_phase1842_enable_owned_network_roots(void);
  * The server class getter is never replaced with owned nodes.
  */
 int sin_phase1843_enable_published_client_classes(void);
+/* Phase1844: SHA-gated server-only live 164-node ServerClass handoff.
+ * Borrow original SendTables; leave original static IDs untouched.
+ * Requires the same registry/descriptors/root source validation chain.
+ */
+int sin_phase1844_enable_published_server_classes(void);
 
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
@@ -192,6 +197,7 @@ int sin_phase1841_enable_owned_class_descriptors_test(void);
 int sin_phase1842_enable_owned_network_roots_test(void);
 /* Native fake-original Win32 test only, never production SHA bypass. */
 int sin_phase1843_enable_published_client_classes_test(void);
+int sin_phase1844_enable_published_server_classes_test(void);
 #endif
 
 #ifdef __cplusplus
