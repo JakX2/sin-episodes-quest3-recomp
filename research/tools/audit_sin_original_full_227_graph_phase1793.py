@@ -18,7 +18,8 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 MANIFEST_SHA="1bb6abd724e80af96a5df03d537e018b75224974f9bf6357b80d609a54051512"
-PROPS_SHA="91099b2b87c1ea84cc73a2a61d1abe1f85a605d1a846c54e8a74fbec9e359f4b"
+# Phase1705 corrected only DT_OverlayVars.m_AnimOverlay +44; names unchanged.
+PROPS_SHA="ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045"
 
 def need(ok:bool,what:str)->None:
     if not ok:raise ValueError("Phase1793: "+what)
@@ -75,6 +76,11 @@ def verify(root:Path)->dict:
     props_names=list(csv.DictReader(io.StringIO(props_bytes.decode("utf-8"))))
     need(len(props_names)==1110,
          "original static RecvProp name count")
+    overlay=props_names[prefixes[197]]
+    need(overlay["name"]=="m_AnimOverlay" and
+         overlay["plus44_value"]=="0" and
+         overlay["plus44_semantics"]=="special_overlay_zero_initialized",
+         "Phase1705 source-proven overlay +44 field")
     source_name_set=set()
     for i in range(211):
         for j in range(counts[i]):

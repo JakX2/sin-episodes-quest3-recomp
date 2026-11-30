@@ -20,7 +20,8 @@ from audit_sin_original_overlay_shared_allocator_phase1789 import (
 )
 
 ROOT=Path(__file__).resolve().parents[2]
-MANIFEST_SHA="91099b2b87c1ea84cc73a2a61d1abe1f85a605d1a846c54e8a74fbec9e359f4b"
+# Phase1705 corrected only DT_OverlayVars.m_AnimOverlay +44; names unchanged.
+MANIFEST_SHA="ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045"
 GENERIC_VA=0x24126E90
 GENERIC_BYTES=351
 GENERIC_SHA="c6c8d8af7d77994a6ff4292d9a432172bad6e9a3d72d29b6ec8284c3a3eac0db"
@@ -75,7 +76,7 @@ EXPECTED_MIN_REQUESTED_BYTES=41911
 
 def verify_names(raw:bytes)->dict:
     need(hashlib.sha256(raw).hexdigest()==MANIFEST_SHA,
-         "unaltered original 1110 RecvProp source CSV")
+         "exact Phase1705-corrected original 1110 RecvProp source CSV")
     rows=list(csv.DictReader(io.StringIO(raw.decode("utf-8"))))
     need(len(rows)==1110,"original 1110 RecvProp names")
     matches={}
