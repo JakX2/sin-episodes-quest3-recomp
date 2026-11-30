@@ -479,6 +479,19 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                                    "client-own-network-roots-unavailable"),
                     name,armed?1u:0u);
             }
+            /* Phase1843: opt-in real client class-list ownership test.
+             * The client getter will return 191 OWNED class nodes and
+             * copy only authenticated original creator/RecvTable pointers.
+             * The original server getter and class list are unchanged.
+             */
+            if(!server_role &&
+               sin_trace_enabled("SIN_PC_PUBLISH_CLIENT_CLASSES")) {
+                const int armed=installed &&
+                    sin_phase1843_enable_published_client_classes();
+                sin_trace_event(armed?"client-published-class-list-armed":
+                                "client-published-class-list-unavailable",
+                                name,armed?1u:0u);
+            }
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",

@@ -28,6 +28,7 @@ param(
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
+  [switch]$PublishClientClassList,
   [switch]$ObservePostAssignmentServerClassIds,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15,
@@ -36,6 +37,9 @@ param(
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 
+if ($PublishClientClassList -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'PublishClientClassList requires BuildOwnedNetworkTableRoots and authenticated class getters before staging'
+}
 if ($BuildOwnedNetworkTableRoots -and -not $BuildOwnedClassDescriptors) {
   throw 'BuildOwnedNetworkTableRoots requires BuildOwnedClassDescriptors and CaptureClassRegistry with both source-authenticated class getters before staging'
 }
@@ -140,6 +144,7 @@ try {
   if ($CaptureClassRegistry) { $params['CaptureClassRegistry']=$true }
   if ($BuildOwnedClassDescriptors) { $params['BuildOwnedClassDescriptors']=$true }
   if ($BuildOwnedNetworkTableRoots) { $params['BuildOwnedNetworkTableRoots']=$true }
+  if ($PublishClientClassList) { $params['PublishClientClassList']=$true }
   if ($ObservePostAssignmentServerClassIds) { $params['ObservePostAssignmentServerClassIds']=$true }
   if ($ObserveEngineModules) { $params['ObserveEngineModules']=$true }
   Write-Output 'PHASE1831_START: owner disposable Windows game copy with independently compiled PE32 proxies'

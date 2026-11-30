@@ -128,6 +128,18 @@ sin_pc_configure(sin_phase1842_owned_network_roots_test
 add_test(NAME sin_phase1842_originalfree_owned_network_root_abi
   COMMAND $<TARGET_FILE:sin_phase1842_owned_network_roots_test>)
 
+# Phase1843: actual engine-returnable 191-node client list, backed by
+# native owned ClientClass records and BORROWED authenticated RecvTables
+# and creator pointers. Fake memory only for this native regression.
+add_executable(sin_phase1843_published_client_classes_test
+  tests/test_published_client_classes_phase1843.cpp)
+set_target_properties(sin_phase1843_published_client_classes_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1843_published_client_classes_test
+  sin_phase1843_published_client_classes_test)
+add_test(NAME sin_phase1843_originalfree_active_191_class_publication
+  COMMAND $<TARGET_FILE:sin_phase1843_published_client_classes_test>)
+
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)
 target_compile_definitions(sin_pc_fake_server PRIVATE SIN_PC_FAKE_SERVER=1)

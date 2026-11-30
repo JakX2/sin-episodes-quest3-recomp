@@ -21,6 +21,7 @@ param(
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
+  [switch]$PublishClientClassList,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -30,6 +31,24 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Phase1843: preserve the signed exit code and exact Win32 status bits.
+function Format-SiNOwnerExitDiagnostic {
+  param([int]$ExitCode,[int]$LaunchedPid)
+  $exitUnsigned=[BitConverter]::ToUInt32([BitConverter]::GetBytes($ExitCode),0)
+  $hex=('0x{0:X8}' -f $exitUnsigned)
+  $classification='NONZERO_OTHER'
+  if ($ExitCode -eq 0) {
+    $classification='ZERO_EXIT'
+  } elseif ($exitUnsigned -eq 3221225477) {
+    $classification='ACCESS_VIOLATION_NTSTATUS'
+  }
+  return ('OWNER_PROCESS_EXIT_STATUS: pid={0} signed={1} hex={2} classification={3}; launch-process exit status only, fault module, time and cause UNPROVEN' -f
+    $LaunchedPid,$ExitCode,$hex,$classification)
+}
+
+if ($PublishClientClassList -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'PublishClientClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
+}
 if ($BuildOwnedNetworkTableRoots -and -not $BuildOwnedClassDescriptors) {
   throw 'BuildOwnedNetworkTableRoots requires BuildOwnedClassDescriptors, CaptureClassRegistry and both source-authenticated class getters before game startup'
 }
@@ -205,6 +224,7 @@ $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SI
 $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
+$previousPublishedClient = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES','Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -225,6 +245,8 @@ $ownedDescriptorSetting='0'
 if ($BuildOwnedClassDescriptors) { $ownedDescriptorSetting='1' }
 $ownedNetworkRootsSetting='0'
 if ($BuildOwnedNetworkTableRoots) { $ownedNetworkRootsSetting='1' }
+$publishedClientSetting='0'
+if ($PublishClientClassList) { $publishedClientSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -237,6 +259,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $publishedClientSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -259,14 +282,23 @@ try {
     $sawEngine = $false
     $sawClient = $false
     $sawServer = $false
+    $modulePolls=0
+    $moduleSamples=0
+    $moduleReadErrors=0
+    $moduleEarlyExit=$false
     $expectedClient = [System.IO.Path]::GetFullPath((Join-Path $bin 'client.dll'))
     $expectedServer = [System.IO.Path]::GetFullPath((Join-Path $bin 'server.dll'))
     $rounds = [Math]::Max(1, ($BootObservationSeconds * 4))
     for ($tick = 0; $tick -lt $rounds; ++$tick) {
-      if ($game.HasExited) { break }
+      ++$modulePolls
       try {
         $game.Refresh()
+        if ($game.HasExited) {
+          $moduleEarlyExit=$true
+          break
+        }
         $modules = @($game.Modules)
+        ++$moduleSamples
         $sawEngine = $sawEngine -or (@($modules | Where-Object {
           $_.ModuleName -eq 'engine.dll' }).Count -gt 0)
         $sawClient = $sawClient -or (@($modules | Where-Object {
@@ -282,15 +314,17 @@ try {
           break
         }
       } catch {
-        # Different bitness/permission or early process exit may
-        # prevent read-only module enumeration, not evidence of boot.
+        # Different bitness, permissions or a racing exit may prevent
+        # read-only module enumeration; count errors, not private paths.
+        ++$moduleReadErrors
       }
       Start-Sleep -Milliseconds 250
     }
     if ($sawAll) {
       Write-Output ("ORIGINAL_ENGINE_MODULES_OBSERVED: pid={0} engine.dll=1 staged_client.dll=1 staged_server.dll=1; this is MODULE LOAD, not level spawn or reconstructed Init success" -f $game.Id)
     } else {
-      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} staged_client.dll={2} staged_server.dll={3}. A game launcher may spawn a child process; do not infer boot success" -f $game.Id,$sawEngine,$sawClient,$sawServer)
+      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} staged_client.dll={2} staged_server.dll={3} polls={4} successful_enumerations={5} enumeration_errors={6} observed_process_exit={7}; read-only inventory inconclusive; same-PID native Init verified separately" -f
+        $game.Id,$sawEngine,$sawClient,$sawServer,$modulePolls,$moduleSamples,$moduleReadErrors,$moduleEarlyExit)
     }
     # Phase1840: observe the SAME game PID after its initial DLL load.
     # This independent x86 helper reads only source ServerClass names
@@ -312,6 +346,7 @@ try {
     $game.Refresh()
   }
   Write-Output ("Game launcher exit code: {0}" -f $game.ExitCode)
+  Write-Output (Format-SiNOwnerExitDiagnostic -ExitCode ([int]$game.ExitCode) -LaunchedPid ([int]$game.Id))
 } finally {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', $previous, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $previousGrunt, 'Process')
@@ -324,6 +359,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $previousPublishedClient, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -505,6 +541,29 @@ if ($InitWitness) {
         }
       }
     }
+    if ($PublishClientClassList) {
+      # Engine-facing 191 owned ClientClass structures, but original
+      # network tables and create callbacks deliberately remain borrowed.
+      $armed=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-armed') }).Count -gt 0
+      $built=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-built') -and
+        $_ -match '(?:^|\s)detail=191\s*$' }).Count -gt 0
+      $borrowed=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-borrowed-recvtables') -and
+        $_ -match '(?:^|\s)detail=191\s*$' }).Count -gt 0
+      $returned=@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-returned') -and
+        $_ -match '(?:^|\s)detail=191\s*$' }).Count -gt 0
+      if ($armed -and $built -and $borrowed -and $returned) {
+        Write-Output ("ORIGINAL_CLIENT_OWN_CLASS_LIST_ENGINE_RETURNED: pid={0} owned_nodes=191 borrowed_original_recvtables=191; native GetAllClasses returns independent class nodes to the REAL engine; original creators and networking BORROWED" -f $witnessPid)
+      } elseif (@($logLines | Where-Object {
+        $_.Contains('role=client phase=client-published-class-list-rejected') }).Count -gt 0) {
+        Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_REJECTED: pid={0} source metadata validation failed; original getter pointer returned" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_UNPROVEN: pid={0} missing native 191-node publication witness" -f $witnessPid)
+      }
+    }
     if ($BuildOwnedNetworkTableRoots) {
       # Phase1842 private 20B RecvTable/SendTable root metadata headers.
       # These contain copied names and SOURCE DECLARED prop counts;
@@ -604,6 +663,10 @@ if ($InitWitness) {
     if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
       Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
       $bothFound = $true
+      if ($ObserveEngineModules -and -not $sawAll -and
+          $witnessPid -ceq [string]$game.Id) {
+        Write-Output ("OWNER_SAME_PID_PROXY_INIT_WITHOUT_MODULE_ENUMERATION: pid={0} both source-authenticated proxy Init witnesses executed; independent engine.dll module inventory NOT PROVEN" -f $witnessPid)
+      }
     }
   }
   if (-not $bothFound) {
