@@ -273,10 +273,22 @@ static float sin_server_tick_interval_engine(
     if(!sin_page_allows(vtable,8u*sizeof(void*),0))
         return 0.015f;
     memcpy(&check_parm,&vtable[3],sizeof(check_parm));
-    memcpy(&parm_int,&vtable[7],sizeof(parm_int));
-    if(check_parm==NULL || parm_int==NULL)return 0.015f;
+    if(check_parm==NULL)return 0.015f;
     if(check_parm(commandline,"-tickrate",NULL)==NULL)
         return 0.015f;
+    /* The original 97-byte body invokes CommandLine() a SECOND
+     * time after CheckParm, then reads the NEW object's vtable
+     * slot7 ParmValue(int). Do not cache the first interface.
+     */
+    commandline=accessor();
+    if(commandline==NULL ||
+       !sin_page_allows(commandline,sizeof(void*),0))
+        return 0.015f;
+    memcpy(&vtable,commandline,sizeof(vtable));
+    if(!sin_page_allows(vtable,8u*sizeof(void*),0))
+        return 0.015f;
+    memcpy(&parm_int,&vtable[7],sizeof(parm_int));
+    if(parm_int==NULL)return 0.015f;
     tickrate=parm_int(commandline,"-tickrate",0);
     if(tickrate<=10)return 0.015f;
     *used_override=1;
