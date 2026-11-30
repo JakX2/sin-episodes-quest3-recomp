@@ -14,6 +14,7 @@ struct Item {
     float time;
     std::uint16_t index;
     unsigned original_position;
+    std::uint16_t original_inverse;
 };
 int run(State* state,const Bindings* hooks,Result* result) noexcept {
     if(!result)return 0;
@@ -25,20 +26,30 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
        (state->count>1&&(!hooks||!hooks->next_think_time)))
         return 0;
 
+    // Snapshot the descriptor BEFORE any owner callback. A think-time
+    // resolver can synchronously register/remove an entity and resize its
+    // index arrays. Never use a callback-mutated count or pointer to write
+    // past our fixed-size temporary buffer or into a replacement list.
+    const unsigned count=state->count;
+    const unsigned capacity=state->capacity;
+    const unsigned inverse_capacity=state->inverse_capacity;
+    auto* const indices=state->active_indices;
+    auto* const inverse=state->inverse_positions;
     // Validate all indices first. No modification happens until sorting
     // and callback validation are completely finished.
     std::array<bool,maximum_entities> seen{};
     std::array<Item,maximum_entities> items{};
-    for(unsigned i=0;i<state->count;++i) {
-        const auto index=state->active_indices[i];
-        if(index>=state->inverse_capacity || seen[index])return 0;
+    for(unsigned i=0;i<count;++i) {
+        const auto index=indices[i];
+        if(index>=inverse_capacity || seen[index])return 0;
         seen[index]=true;
         items[i].index=index;
         items[i].original_position=i;
+        items[i].original_inverse=inverse[index];
     }
-    result->visited=state->count;
-    if(state->count>1) {
-        for(unsigned i=0;i<state->count;++i) {
+    result->visited=count;
+    if(count>1) {
+        for(unsigned i=0;i<count;++i) {
             float time=0;
             if(!hooks->next_think_time(hooks->context,items[i].index,&time)||
                !std::isfinite(time))
@@ -48,13 +59,13 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
         // Unique finite times preserve the original numeric ordering.
         // Ties use a deterministic input-order policy; the old CRT qsort
         // tie permutation is not proven. Flag that evidence gap.
-        std::sort(items.begin(),items.begin()+state->count,
+        std::sort(items.begin(),items.begin()+count,
             [](const Item& a,const Item& b) noexcept {
                 if(a.time<b.time)return true;
                 if(a.time>b.time)return false;
                 return a.original_position<b.original_position;
             });
-        for(unsigned i=1;i<state->count;++i) {
+        for(unsigned i=1;i<count;++i) {
             if(items[i-1].time==items[i].time) {
                 ++result->equal_time_pairs;
                 result->tie_order_not_original_verified=1;
@@ -62,18 +73,23 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
         }
         result->sorted=1;
     }
-    // Host callbacks must not mutate the index list while we are
-    // retrieving timestamps. The original sorting code owns the live
-    // iteration; this bounded replacement refuses a changed owner list
-    // rather than overwriting an intervening mutation.
-    for(unsigned i=0;i<state->count;++i) {
+    // Host callbacks must not mutate the list, inverse-map slots or
+    // storage descriptor while retrieving timestamps. Refuse changes
+    // without committing any sorted elements to the active list.
+    if(state->count!=count || state->capacity!=capacity ||
+       state->inverse_capacity!=inverse_capacity ||
+       state->active_indices!=indices || state->inverse_positions!=inverse)
+        return 0;
+    for(unsigned i=0;i<count;++i) {
         const auto& item=items[i];
-        if(state->active_indices[item.original_position]!=item.index)return 0;
+        if(indices[item.original_position]!=item.index ||
+           inverse[item.index]!=item.original_inverse)
+            return 0;
     }
-    for(unsigned i=0;i<state->count;++i)
-        state->active_indices[i]=items[i].index;
-    for(unsigned i=0;i<state->count;++i) {
-        state->inverse_positions[items[i].index]=static_cast<std::uint16_t>(i);
+    for(unsigned i=0;i<count;++i)
+        indices[i]=items[i].index;
+    for(unsigned i=0;i<count;++i) {
+        inverse[items[i].index]=static_cast<std::uint16_t>(i);
         ++result->reversed;
     }
     result->completed=1;
