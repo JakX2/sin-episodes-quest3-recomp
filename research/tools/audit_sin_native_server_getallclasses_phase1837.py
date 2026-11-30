@@ -132,19 +132,19 @@ def source_check() -> None:
         "sin_page_allows(server_slot10_global,sizeof(void*),0)",
         "base+0x1E7C30u",
         "base+0x589050u",
-        "sin_phase1837_install_original(",
+        "sin_phase1838_install_original(",
     ):
         if marker not in bridge:
             raise ValueError("Phase1837 native source missing " + marker)
     for marker in (
         'sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES")',
-        "sin_phase1837_install_original(",
+        "sin_phase1838_install_original(",
         "server-slot10-recompiled-armed",
         "sin_original_factory(name, return_code)",
     ):
         if marker not in proxy:
             raise ValueError("Phase1837 factory source missing " + marker)
-    if proxy.index("sin_original_factory(name, return_code)") > proxy.index("sin_phase1837_install_original("):
+    if proxy.index("sin_original_factory(name, return_code)") > proxy.index("sin_phase1838_install_original("):
         raise ValueError("server replacement attempted before original factory")
     for marker in (
         "RecompileServerGetAllClasses",
