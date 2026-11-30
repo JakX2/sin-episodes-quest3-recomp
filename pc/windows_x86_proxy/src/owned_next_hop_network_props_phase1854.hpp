@@ -104,11 +104,11 @@ inline Status Build(const RootImage& roots,std::uint32_t rootBase,
                    !read(context,table,out.headers[tables],
                          sizeof(out.headers[tables])))
                     return Status::Unreadable;
-                const auto props=readWordFromHeader(
+                const auto props=root::ReadWord(
                     out.headers[tables],kTablePropsOffset);
-                const auto count=readWordFromHeader(
+                const auto count=root::ReadWord(
                     out.headers[tables],kTableCountOffset);
-                const auto namePtr=readWordFromHeader(
+                const auto namePtr=root::ReadWord(
                     out.headers[tables],kTableNameOffset);
                 if(count>aux::kMaxTableProps ||
                    (count>0u && !guard::GoodPointer(props)) ||
@@ -211,14 +211,6 @@ inline Status Build(const RootImage& roots,std::uint32_t rootBase,
     out.failureSlot=aux::kMaxTableProps;
     out.ready=true;
     return Status::Ok;
-}
-/* ReadWord in Phase1846 is typed for fixed-size byte arrays;
- * this stable local overload supports the header array format.
- */
-template<std::size_t N>
-inline std::uint32_t readWordFromHeader(
-   const std::uint8_t (&record)[N],std::size_t offset) noexcept {
-    return root::ReadWord(record,offset);
 }
 inline Status BuildClient(const root::ClientPropImage& roots,
                           std::uint32_t rootBase,
