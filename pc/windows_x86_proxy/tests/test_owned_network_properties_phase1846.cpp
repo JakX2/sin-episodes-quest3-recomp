@@ -9,6 +9,7 @@
 #include "../src/owned_aux_network_props_phase1851.hpp"
 #include "../src/aux_child_pointer_census_phase1852.hpp"
 #include "../src/next_hop_aux_network_survey_phase1853.hpp"
+#include "../src/owned_next_hop_network_props_phase1854.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +37,10 @@ static sin_phase1846::ClientPropImage clients{};
 static sin_phase1846::ServerPropImage servers{};
 static sin_phase1851::ClientImage auxClientOwned{};
 static sin_phase1851::ServerImage auxServerOwned{};
+static sin_phase1851::ClientImage nextClientOwned{};
+static sin_phase1851::ServerImage nextServerOwned{};
+constexpr std::uint32_t kOwnNextClient=0x44000000u;
+constexpr std::uint32_t kOwnNextServer=0x46000000u;
 constexpr std::uint32_t kOwnAuxClient=0x40000000u;
 constexpr std::uint32_t kOwnAuxServer=0x42000000u;
 static bool denyRead=false;
@@ -1066,6 +1071,221 @@ int main() {
          std::memcmp(&fake,&originalClient,sizeof(fake))==0,
          "Phase1853 client 60B/20B next-hop RecvTable guarded survey failed"))
         return 504;
-    std::puts("PASS Phase1853: original-free guarded read-only next-hop Source 20B RecvTable/SendTable headers and 60B/76B raw array descriptors; dedup, bad count, unreadable/invalid source, zero original mutation or engine publication");
+    // Phase1854 is a PRIVATE copy-building primitive only. It is not
+    // wired into the live original-game proxy until the Phase1853
+    // owner evidence validates real next-hop source header counts.
+    // Build an independent, complete 939-root RecvProps synthetic
+    // image and one first-level auxiliary table with two children.
+    Setup(false);
+    if(!Check(sin_phase1846::BuildClient(
+        source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+          sin_phase1846::Status::Ok,
+          "Phase1854 client 939 root props unavailable"))return 600;
+    extraRecv=sin_phase1842::RecvTable32{};
+    extraRecv.props=auxPropsAddr;
+    extraRecv.propCount=2;
+    extraRecv.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraRecv,sizeof(extraRecv));
+    Write(auxTableNameAddr,kAuxRecvName,sizeof(kAuxRecvName));
+    for(std::uint32_t j=0u;j<2u;++j) {
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_Phase1854FirstRecv_%u",j);
+        const std::uint32_t namePtr=auxChildNames+j*64u;
+        const std::uint32_t type=5u;
+        std::uint8_t raw[sin_phase1846::kRecvSize]{};
+        std::memcpy(raw,&namePtr,4u);
+        std::memcpy(raw+4u,&type,4u);
+        Write(auxPropsAddr+j*sin_phase1846::kRecvSize,raw,sizeof(raw));
+        Write(namePtr,label,std::strlen(label)+1u);
+    }
+    std::memcpy(clients.data[clientType5[0]]+
+      offsetof(sin_phase1849::RecvProp32,dataTable),&clientAux,4u);
+    if(!Check(sin_phase1851::BuildClient(
+        clients,kOwnClient,kOwnAuxClient,Read,&fake,auxClientOwned)==
+          sin_phase1851::Status::Ok,
+          "Phase1854 client first-hop source graph unavailable"))return 601;
+    // Private second-hop table with two RecvProp60 children.
+    constexpr std::uint32_t secondRecvProps=kBase+0x78000u;
+    constexpr std::uint32_t secondRecvNames=kBase+0x78100u;
+    recvSecond=sin_phase1842::RecvTable32{};
+    recvSecond.props=secondRecvProps;
+    recvSecond.propCount=2;
+    recvSecond.name=secondRecvName;
+    Write(secondRecvTable,&recvSecond,sizeof(recvSecond));
+    Write(secondRecvName,kSecondName,sizeof(kSecondName));
+    for(std::uint32_t j=0u;j<2u;++j) {
+        const std::uint32_t nm=secondRecvNames+j*64u;
+        const std::uint32_t type=0u;
+        std::uint8_t raw[sin_phase1846::kRecvSize]{};
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_Phase1854Recv_%u",j);
+        std::memcpy(raw,&nm,4u);
+        std::memcpy(raw+4u,&type,4u);
+        Write(secondRecvProps+j*sin_phase1846::kRecvSize,raw,sizeof(raw));
+        Write(nm,label,std::strlen(label)+1u);
+    }
+    for(std::uint32_t j=0u;j<2u;++j)
+        std::memcpy(auxClientOwned.children[j]+
+          offsetof(sin_phase1849::RecvProp32,dataTable),
+          &secondRecvTable,4u);
+    std::memcpy(&originalClient,&fake,sizeof(fake));
+    if(!Check(sin_phase1854::BuildClient(
+          clients,kOwnClient,auxClientOwned,kOwnAuxClient,
+          kOwnNextClient,Read,&fake,nextClientOwned)==
+            sin_phase1854::Status::Ok &&
+          sin_phase1851::ValidateClient(nextClientOwned,kOwnNextClient) &&
+          nextClientOwned.tables==1u &&
+          nextClientOwned.childCount==2u &&
+          nextClientOwned.arrayCount==0u &&
+          nextClientOwned.first[0]==0u &&
+          nextClientOwned.first[1]==2u &&
+          nextClientOwned.sourceAuxTables[0]==secondRecvTable &&
+          nextClientOwned.sourceAuxProps[0]==secondRecvProps &&
+          std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+          "Phase1854 second-hop RecvProp60 own-copy, dedup and source immutability failed"))
+        return 602;
+    std::uint32_t ownSecondRecvName=0u,ownSecondRecvProps=0u;
+    if(!Check(sin_phase1841::Relocated(
+           kOwnNextClient,sizeof(nextClientOwned),
+           offsetof(sin_phase1851::ClientImage,childNames),
+           ownSecondRecvName) &&
+          sin_phase1841::Relocated(
+           kOwnNextClient,sizeof(nextClientOwned),
+           offsetof(sin_phase1851::ClientImage,children),
+           ownSecondRecvProps) &&
+          sin_phase1846::ReadWord(nextClientOwned.children[0],0u)==
+              ownSecondRecvName &&
+          sin_phase1846::ReadWord(nextClientOwned.headers[0],0u)==
+              ownSecondRecvProps,
+          "Phase1854 client second-hop property-name/table array pointers are borrowed"))
+        return 603;
+    WriteWord(secondRecvProps,0u);
+    if(!Check(sin_phase1854::BuildClient(
+          clients,kOwnClient,auxClientOwned,kOwnAuxClient,
+          kOwnNextClient,Read,&fake,nextClientOwned)==
+            sin_phase1854::Status::InvalidProp &&
+          !nextClientOwned.ready,
+          "Phase1854 rejected client second-hop invalid child name not fail-closed"))
+        return 604;
+
+    Setup(true);
+    if(!Check(sin_phase1846::BuildServer(
+        source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+          sin_phase1846::Status::Ok,
+          "Phase1854 server 858 root props unavailable"))return 605;
+    extraSend=sin_phase1842::SendTable32{};
+    extraSend.props=auxPropsAddr;
+    extraSend.propCount=2;
+    extraSend.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraSend,sizeof(extraSend));
+    Write(auxTableNameAddr,kAuxSendName,sizeof(kAuxSendName));
+    for(std::uint32_t j=0u;j<2u;++j) {
+        const std::uint32_t nm=auxChildNames+j*64u;
+        const std::uint32_t type=(j==0u?5u:4u);
+        const std::uint32_t fakeVptr=0x50070000u;
+        std::uint8_t raw[sin_phase1846::kSendSize]{};
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_Phase1854FirstSend_%u",j);
+        std::memcpy(raw,&fakeVptr,4u);
+        std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+        std::memcpy(raw+sin_phase1848_abi::kNameOffset,&nm,4u);
+        Write(auxPropsAddr+j*sin_phase1846::kSendSize,raw,sizeof(raw));
+        Write(nm,label,std::strlen(label)+1u);
+    }
+    std::memcpy(servers.data[serverType5[0]]+
+      offsetof(sin_phase1848_abi::SendProp32,dataTable),&serverAux,4u);
+    if(!Check(sin_phase1851::BuildServer(
+        servers,kOwnServer,kOwnAuxServer,Read,&fake,auxServerOwned)==
+          sin_phase1851::Status::Ok,
+          "Phase1854 server first-hop source graph unavailable"))return 606;
+    const std::uint32_t secondSendProps=kBase+0x79000u;
+    const std::uint32_t secondSendNames=kBase+0x79200u;
+    extraSend=sin_phase1842::SendTable32{};
+    extraSend.props=secondSendProps;
+    extraSend.propCount=2;
+    extraSend.name=secondTableName;
+    Write(secondTable,&extraSend,sizeof(extraSend));
+    Write(secondTableName,kSecondName,sizeof(kSecondName));
+    for(std::uint32_t j=0u;j<2u;++j) {
+        const std::uint32_t nm=secondSendNames+j*64u;
+        const std::uint32_t type=(j==0u?5u:0u);
+        const std::uint32_t fakeVptr=0x50070000u;
+        std::uint8_t raw[sin_phase1846::kSendSize]{};
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_Phase1854Send_%u",j);
+        std::memcpy(raw,&fakeVptr,4u);
+        std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+        std::memcpy(raw+sin_phase1848_abi::kNameOffset,&nm,4u);
+        Write(secondSendProps+j*sin_phase1846::kSendSize,raw,sizeof(raw));
+        Write(nm,label,std::strlen(label)+1u);
+    }
+    Write(secondArray,rawSecondArray,sizeof(rawSecondArray));
+    Write(secondArrayName,kSecondArrayName,sizeof(kSecondArrayName));
+    for(std::uint32_t j=0u;j<2u;++j)
+        std::memcpy(auxServerOwned.children[j]+
+           offsetof(sin_phase1848_abi::SendProp32,dataTable),
+           &secondTable,4u);
+    std::memcpy(auxServerOwned.children[1]+
+       offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+       &secondArray,4u);
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1854::BuildServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          kOwnNextServer,Read,&fake,nextServerOwned)==
+            sin_phase1854::Status::Ok &&
+          sin_phase1851::ValidateServer(nextServerOwned,kOwnNextServer) &&
+          nextServerOwned.tables==1u &&
+          nextServerOwned.childCount==2u &&
+          nextServerOwned.arrayCount==1u &&
+          nextServerOwned.sourceAuxTables[0]==secondTable &&
+          nextServerOwned.sourceAuxProps[0]==secondSendProps &&
+          nextServerOwned.sourceAuxArrays[0]==secondArray &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "Phase1854 second-hop SendProp76 own-copy, raw array candidate and source immutability failed"))
+        return 607;
+    std::uint32_t ownSecondSendName=0u,ownSecondArrayName=0u;
+    if(!Check(sin_phase1841::Relocated(
+            kOwnNextServer,sizeof(nextServerOwned),
+            offsetof(sin_phase1851::ServerImage,childNames),
+            ownSecondSendName) &&
+          sin_phase1841::Relocated(
+            kOwnNextServer,sizeof(nextServerOwned),
+            offsetof(sin_phase1851::ServerImage,arrayNames),
+            ownSecondArrayName) &&
+          sin_phase1846::ReadWord(nextServerOwned.children[0],
+            sin_phase1848_abi::kNameOffset)==ownSecondSendName &&
+          sin_phase1846::ReadWord(nextServerOwned.arrays[0],
+            sin_phase1848_abi::kNameOffset)==ownSecondArrayName &&
+          sin_phase1846::ReadWord(nextServerOwned.children[0],0u)==
+            0x50070000u,
+          "Phase1854 second-hop server original C++ vptr or owned 76B names invalid"))
+        return 608;
+    extraSend.propCount=257;
+    Write(secondTable,&extraSend,sizeof(extraSend));
+    if(!Check(sin_phase1854::BuildServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          kOwnNextServer,Read,&fake,nextServerOwned)==
+            sin_phase1854::Status::InvalidHeader &&
+          !nextServerOwned.ready,
+          "Phase1854 malformed 257-child next-hop source header accepted"))
+        return 609;
+    denyRead=true;
+    if(!Check(sin_phase1854::BuildServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          kOwnNextServer,Read,&fake,nextServerOwned)==
+            sin_phase1854::Status::Unreadable &&
+          !nextServerOwned.ready,
+          "Phase1854 unreadable next-hop original pointer not fail-closed"))
+        return 610;
+    denyRead=false;
+    auxServerOwned.ready=false;
+    if(!Check(sin_phase1854::BuildServer(
+          servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+          kOwnNextServer,Read,&fake,nextServerOwned)==
+            sin_phase1854::Status::BadSnapshot &&
+          !nextServerOwned.ready,
+          "Phase1854 malformed borrowed first-hop image led to an unsafe read"))
+        return 611;
+    std::puts("PASS Phase1854: original-free independent private second-hop 60B RecvProp/76B SendProp records and names owned, table pointers relocated, bounded dedup, shallow array candidate, 257-child/invalid name/guarded unreadable/malformed snapshot rejected, no Source game publication");
     return 0;
 }
