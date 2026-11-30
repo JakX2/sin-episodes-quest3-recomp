@@ -1,0 +1,91 @@
+// Independent test-only composition of active-client and savegame restore
+// stages. The verified Source-era client activation contract uses this order.
+// Requires real host bindings for each remaining engine/game callback.
+// No retail code address, imported game DLL or vtable mutation.
+#include "native_server_client_active.h"
+#include <cstdint>
+
+extern "C" int __cdecl SiN_InvokeServerRestoreCompletion(
+    sin_port::native_level::State*,
+    const sin_port::native_level::Bindings*,
+    const sin_port::native_restore_completion::Bindings*,
+    sin_port::native_restore_completion::Result*) noexcept;
+
+namespace sin_port::native_client_active {
+namespace {
+int invoke(State* lifecycle,native_level::State* level,
+           const native_level::Bindings* owner,void* edict,bool loaded_game,
+           const Bindings* hooks,Result* result) noexcept {
+    if(!result)return 0;
+    *result={};
+    if(!lifecycle||!level||!owner||!hooks||!hooks->restore||
+       lifecycle->busy||lifecycle->failed||level->failed||level->busy||
+       !level->transition||!level->startup||
+       !level->startup->game_init_complete||!level->level_ready||
+       !hooks->base_client_active||!hooks->sort_simulation_thinks||
+       !hooks->resolve_player||!hooks->refresh_looping_sounds||
+       !hooks->scene_client_active)
+        return 0;
+
+    lifecycle->busy=true;
+    auto abort=[&]() noexcept -> int {
+        lifecycle->busy=false;
+        lifecycle->failed=true;
+        // A callback may already have changed game state. Refuse retries.
+        level->failed=true;
+        result->aborted=1;
+        return 0;
+    };
+
+    // ClientActive's base game/player behavior precedes completion of
+    // pending savegame restoration. The host must implement that behavior,
+    // including the bLoadGame-dependent branch.
+    if(!hooks->base_client_active(hooks->context,edict,loaded_game))
+        return abort();
+    result->base_called=1;
+
+    // The independently owned saved-entity and game-system work completes
+    // here before sort, sound and scene notifications. In the non-restore
+    // path the inner function is a healthy no-op, not another activation.
+    if(!SiN_InvokeServerRestoreCompletion(level,owner,hooks->restore,
+                                          &result->restore))
+        return abort();
+    result->restore_called=1;
+
+    if(!hooks->sort_simulation_thinks(hooks->context))
+        return abort();
+    result->sorted=1;
+
+    void* player=nullptr;
+    if(!hooks->resolve_player(hooks->context,edict,&player))
+        return abort();
+    result->player=player;
+    result->player_resolved=1;
+
+    if(!hooks->refresh_looping_sounds(hooks->context,player))
+        return abort();
+    result->sound_checked=1;
+
+    if(!hooks->scene_client_active(hooks->context,player))
+        return abort();
+    result->scene_notified=1;
+
+    lifecycle->busy=false;
+    ++lifecycle->successful_calls;
+    result->completed=1;
+    return 1;
+}
+} // namespace
+} // namespace sin_port::native_client_active
+
+#pragma comment(linker,"/EXPORT:SiN_InvokeIndependentServerClientActive=_SiN_InvokeIndependentServerClientActive")
+extern "C" __declspec(dllexport) int __cdecl SiN_InvokeIndependentServerClientActive(
+    sin_port::native_client_active::State* lifecycle,
+    sin_port::native_level::State* level,
+    const sin_port::native_level::Bindings* owner,
+    void* edict,bool loaded_game,
+    const sin_port::native_client_active::Bindings* hooks,
+    sin_port::native_client_active::Result* result) noexcept {
+    return sin_port::native_client_active::invoke(
+        lifecycle,level,owner,edict,loaded_game,hooks,result);
+}
