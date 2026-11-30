@@ -9,6 +9,7 @@ on:
       - 'pc/windows_x86_proxy/src/source_client_recvprop_types_phase1846.hpp'
       - 'pc/windows_x86_proxy/tests/test_owned_network_properties_phase1846.cpp'
       - 'research/tools/audit_sin_owned_network_properties_phase1846.py'
+      - 'research/tools/audit_sin_server_sendprop_types_phase1847.py'
       - 'include/sin_compat/original_client_native32_recvtable_manifest.hpp'
       - 'pc/windows_x86_proxy/src/server_classid_mirror_phase1845.hpp'
       - 'pc/windows_x86_proxy/tests/test_server_classid_mirror_phase1845.cpp'
@@ -110,6 +111,8 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_server_classid_mirror_phase1845.cpp -o /tmp/sin-phase1845-mirror
           /tmp/sin-phase1845-mirror
+      - name: Phase1847 separate Source SendProp type6 DataTable / type7 Int64 audit, with bounded failure diagnostics
+        run: python3 research/tools/audit_sin_server_sendprop_types_phase1847.py --self-test
       - name: Phase1846 exact 939 original RecvProp source type metadata and private 939/858 root-property copy audit
         run: python3 research/tools/audit_sin_owned_network_properties_phase1846.py --self-test
       - name: Phase1846 synthetic read-only original source 939/858 shallow properties, owned name relocation and type corruption negatives
@@ -172,6 +175,8 @@ jobs:
         run: python research/tools/audit_sin_published_server_classes_phase1844.py --self-test
       - name: Phase1845 original static server IDs mirror production SHA guard, all 164 names and no partial source mutation audit
         run: python research/tools/audit_sin_server_classid_mirror_phase1845.py --self-test
+      - name: Phase1847 strict SendProp 6/7 acceptance, client 0..5, indexed validation failures
+        run: python research/tools/audit_sin_server_sendprop_types_phase1847.py --self-test
       - name: Phase1846 original-root property source cardinality, exact client type parity and private native capture audit
         run: python research/tools/audit_sin_owned_network_properties_phase1846.py --self-test
       - name: Phase1835 atomic owner staged proxy upgrade test using fake SHA-pinned synthetic PE32 DLLs only

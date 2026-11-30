@@ -652,6 +652,21 @@ if ($InitWitness) {
         } elseif (@($logLines | Where-Object {
           $_.Contains("role=$role phase=$role-own-root-prop-image-rejected") }).Count -gt 0) {
           Write-Warning ("ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_REJECTED: pid={1}; source type/name/layout mismatch; game networking unchanged" -f $role.ToUpperInvariant(),$witnessPid)
+          if ($role -eq 'server') {
+            # Failure-only bounded source ordinal/type-enum metadata.
+            # No original pointer values, property names or DLL bytes.
+            $detail=@{}
+            foreach ($part in @('image-rejected','failure-root','failure-slot','failure-type')) {
+              $last=@($logLines | Where-Object {
+                $_.Contains("role=server phase=server-own-root-prop-$part") } | Select-Object -Last 1)
+              if ($last.Count -gt 0 -and $last[0] -match '(?:^|\s)detail=(\d+)\s*$') {
+                $detail[$part]=[int]$Matches[1]
+              }
+            }
+            if ($detail.Count -eq 4) {
+              Write-Output ("ORIGINAL_SERVER_PROP_CAPTURE_FAILURE_SITE: pid={0} status={1} root_ordinal={2} slot_ordinal={3} type_enum_bucket={4}; sentinel root164/slot128/type8=unknown_or_invalid; no original addresses or names" -f $witnessPid,$detail['image-rejected'],$detail['failure-root'],$detail['failure-slot'],$detail['failure-type'])
+            }
+          }
         } else {
           Write-Warning ("ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_UNPROVEN: pid={1}; no complete private shallow property snapshot" -f $role.ToUpperInvariant(),$witnessPid)
         }

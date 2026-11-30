@@ -862,6 +862,20 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
                        "client-own-root-prop-image-rejected",
                 (DWORD)(status!=sin_phase1846::Status::Ok?
                         status:sin_phase1846::Status::InvalidImage));
+        if(server) {
+            /* Only bounded root/slot/type ENUM diagnostics, no addresses,
+             * names, original byte strings or pointer values.
+             */
+            const auto root=g_private_sendprop_image.failedRoot;
+            const auto slot=g_private_sendprop_image.failedSlot;
+            const auto type=g_private_sendprop_image.failedType;
+            sin_log("server-own-root-prop-failure-root",
+                    root<164u?root:164u); /* 164 = unknown root */
+            sin_log("server-own-root-prop-failure-slot",
+                    slot<128u?slot:128u); /* 128 = no slot */
+            sin_log("server-own-root-prop-failure-type",
+                    type<=7u?type:8u);    /* 8 = invalid/unknown */
+        }
         InterlockedExchange(&g_private_prop_state,3L);
     }
 }

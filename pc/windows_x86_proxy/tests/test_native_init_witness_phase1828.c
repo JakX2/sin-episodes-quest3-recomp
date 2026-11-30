@@ -1482,7 +1482,7 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
             (void)snprintf(sendNames[index],sizeof(sendNames[index]),
                             "m_SendProperty_%u",(unsigned)index);
             const auto nameptr=(std::uint32_t)(uintptr_t)sendNames[index];
-            const std::uint32_t type=(std::uint32_t)((i+p)%6u);
+            const std::uint32_t type=(std::uint32_t)((i+p)%8u);
             memset(sendProps[index],0,sizeof(sendProps[index]));
             memcpy(sendProps[index],&nameptr,4u);
             memcpy(sendProps[index]+4u,&type,4u);
@@ -1521,6 +1521,47 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
     sin_phase1828_restore();
     if(!Check(server.vptr==server_table,"Phase1846 server restore failed"))
         return 0;
+
+    // Phase1847: a fake server SendProp type8 is invalid, and must
+    // diagnose its bounded root ordinal and slot without exposing
+    // original prop names, raw bytes or pointer values.
+    const std::uint32_t invalidSendType=8u;
+    std::uint32_t originalSendType=0u;
+    memcpy(&originalSendType,sendProps[0]+4u,4u);
+    memcpy(sendProps[0]+4u,&invalidSendType,4u);
+    memset(&server,0,sizeof(server));server.vptr=server_table;
+    ResetLogs();
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe) &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              sin_phase1846_enable_owned_network_property_images_test(),
+              "Phase1847 native server type8 negative source gating failed"))
+        return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&serverNodes[0],
+              "Phase1847 failed server shallow copy changed actual class list"))
+        return 0;
+    bool sawServerReject=false,sawRoot=false,sawSlot=false,sawType=false;
+    for(i=0u;i<observed;++i) {
+        if(strcmp(observations[i],"server-own-root-prop-image-rejected")==0 &&
+           results[i]==(std::uint32_t)sin_phase1846::Status::PropMismatch)
+            sawServerReject=true;
+        if(strcmp(observations[i],"server-own-root-prop-failure-root")==0 &&
+           results[i]==0u)sawRoot=true;
+        if(strcmp(observations[i],"server-own-root-prop-failure-slot")==0 &&
+           results[i]==0u)sawSlot=true;
+        if(strcmp(observations[i],"server-own-root-prop-failure-type")==0 &&
+           results[i]==8u)sawType=true;
+    }
+    if(!Check(sawServerReject && sawRoot && sawSlot && sawType,
+              "Phase1847 failed server capture did not report bounded index/type"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(server.vptr==server_table,
+              "Phase1847 negative server getter not restored"))return 0;
+    memcpy(sendProps[0]+4u,&originalSendType,4u);
 
     // A corrupted original RecvProp type must not reach ready state.
     std::uint32_t damaged=0u;
