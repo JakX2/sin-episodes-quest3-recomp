@@ -112,6 +112,13 @@ int sin_phase1838_install_original(
  */
 int sin_phase1839_enable_registry_snapshot(void);
 
+/* Phase1841: independently build ABI-sized 24B/20B descriptor images
+ * in native proxy-owned memory. Requires source-authenticated Phase1839
+ * snapshot and real opt-in; UNRESOLVED creator/RecvTable/SendTable fields
+ * are NULL and these images must NEVER be returned to Source engine.
+ */
+int sin_phase1841_enable_owned_class_descriptors(void);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -164,6 +171,9 @@ int sin_phase1838_install_synthetic_server_tickrate(
 /* Phase1839: test-only bypass of retail SHA gate on fabricated host
  * Win32 class records, never exported from production proxy DLLs. */
 int sin_phase1839_enable_registry_snapshot_test(void);
+
+/* Synthetic-only equivalent, no retail source SHA claims. */
+int sin_phase1841_enable_owned_class_descriptors_test(void);
 #endif
 
 #ifdef __cplusplus
