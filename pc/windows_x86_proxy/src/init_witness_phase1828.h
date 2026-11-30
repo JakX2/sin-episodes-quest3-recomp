@@ -55,6 +55,22 @@ int sin_phase1835_install_original(
     SinPhase1828Trace observer,
     int enable_client_slot29);
 
+/* Phase1836: optionally replace source-authenticated VClient011 slot5
+ * GetAllClasses() with an independent x86 getter that reads the current
+ * relocated original BSS ClientClass-list pointer, on EACH invocation.
+ * This is a hybrid state adapter, not an independent ClientClass registry.
+ * The existing slot29 GetSpriteSize opt-in remains independently selectable.
+ * Requires exact full original owner DLL SHA, complete original singleton
+ * layout, slot5 VA and a committed readable original global pointer.
+ */
+int sin_phase1836_install_original(
+    void *actual_original_interface,
+    HMODULE original_module,
+    int server_role,
+    SinPhase1828Trace observer,
+    int enable_client_slot29,
+    int enable_client_slot5);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -82,6 +98,13 @@ int sin_phase1835_install_synthetic_client_slot29(
     void *test_object,void **expected_test_vtable,
     void *expected_test_slot_zero,void *expected_test_slot29,
     SinPhase1828Trace observer);
+
+/* Test-only fake BSS pointer global and host vtable. Never in DLL. */
+int sin_phase1836_install_synthetic_client_slot5(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot5,
+    const void *synthetic_global,int enable_slot29,
+    void *expected_test_slot29,SinPhase1828Trace observer);
 #endif
 
 #ifdef __cplusplus
