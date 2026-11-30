@@ -22,6 +22,7 @@ param(
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
   [switch]$PublishClientClassList,
+  [switch]$PublishServerClassList,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -46,6 +47,9 @@ function Format-SiNOwnerExitDiagnostic {
     $LaunchedPid,$ExitCode,$hex,$classification)
 }
 
+if ($PublishServerClassList -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'PublishServerClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
+}
 if ($PublishClientClassList -and -not $BuildOwnedNetworkTableRoots) {
   throw 'PublishClientClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
 }
@@ -225,6 +229,7 @@ $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
 $previousPublishedClient = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES','Process')
+$previousPublishedServer = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES','Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -247,6 +252,8 @@ $ownedNetworkRootsSetting='0'
 if ($BuildOwnedNetworkTableRoots) { $ownedNetworkRootsSetting='1' }
 $publishedClientSetting='0'
 if ($PublishClientClassList) { $publishedClientSetting='1' }
+$publishedServerSetting='0'
+if ($PublishServerClassList) { $publishedServerSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -260,6 +267,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $publishedClientSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $publishedServerSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -360,6 +368,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $previousPublishedClient, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $previousPublishedServer, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -562,6 +571,470 @@ if ($InitWitness) {
         Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_REJECTED: pid={0} source metadata validation failed; original getter pointer returned" -f $witnessPid)
       } else {
         Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_UNPROVEN: pid={0} missing native 191-node publication witness" -f $witnessPid)
+      }
+    }
+    if ($PublishServerClassList) {
+      # Engine-facing 164 owned ServerClass nodes with borrowed original
+      # SendTables. Initial source IDs can be nonsequential pre-assignment.
+      $armed=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-armed') }).Count -gt 0
+      $built=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-built') -and
+        $_ -match '(?:^|\s)detail=164\s* 20B RecvTable/SendTable root metadata headers.
+      # These contain copied names and SOURCE DECLARED prop counts;
+      # NO actual RecvProps/SendProps, proxies or precalculated data.
+      # Neither the original class network pointers nor our owned
+      # ClassClass/ServerClass descriptor table pointer words change.
+      foreach ($rootRole in @('client','server')) {
+        $armed=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-armed' -f $rootRole)) }).Count -gt 0
+        $counts=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-count' -f $rootRole)) })
+        $refused=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-rejected' -f $rootRole)) })
+        if ($armed -and $counts.Count -gt 0) {
+          $cm=[regex]::Match($counts[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          $suffix=if($rootRole -eq 'client'){'recvprops'}else{'sendprops'}
+          $properties=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-declared-{1}' -f $rootRole,$suffix)) })
+          $unresolved=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-unresolved-{1}' -f $rootRole,$suffix)) })
+          if($cm.Success -and $properties.Count -gt 0 -and $unresolved.Count -gt 0) {
+            $pm=[regex]::Match($properties[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            $um=[regex]::Match($unresolved[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            if($pm.Success -and $um.Success) {
+              Write-Output ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_BUILT: pid={1} roots={2} source_declared_props={3} unresolved_props={4}; independent native 20-byte table headers, original networking retained, NOT engine-published" -f $rootRole.ToUpperInvariant(),$witnessPid,$cm.Groups[1].Value,$pm.Groups[1].Value,$um.Groups[1].Value)
+            } else {
+              Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} missing property count evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+            }
+          } else {
+            Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} incomplete metadata evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+          }
+        } elseif ($refused.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_REJECTED: pid={1} source snapshot or private table roots invalid; original networking unaffected" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} no successful independent table root construction" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
+    if ($RecompileServerTickInterval) {
+      $serverTickArmed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-armed') }).Count -gt 0
+      $serverTickCalls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-called') })
+      if ($serverTickArmed -and $serverTickCalls.Count -gt 0) {
+        $usedTickrateOverride = @($serverTickCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_TICK_INTERVAL_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot9 and engine CommandLine IAT verified; independently compiled GetTickInterval invoked by native Source engine; used_tickrate_override={1}; full independent game NOT PROVEN" -f $witnessPid,$usedTickrateOverride)
+      } elseif ($serverTickArmed) {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_UNPROVEN: pid={0} no independent tick interval install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileServerGetAllClasses) {
+      $serverSlot10Armed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-armed') }).Count -gt 0
+      $serverSlot10Calls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-called') })
+      if ($serverSlot10Armed -and $serverSlot10Calls.Count -gt 0) {
+        $nonNullAtFirstServerCall = @($serverSlot10Calls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot10 verified; native method read the relocated original BSS server-class list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstServerCall)
+      } elseif ($serverSlot10Armed) {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllServerClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientGetAllClasses) {
+      $recompiledClassGetterArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-armed') }).Count -gt 0
+      $classGetterCalls = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-called') })
+      if ($recompiledClassGetterArmed -and $classGetterCalls.Count -gt 0) {
+        $nonNullAtFirstCall = @($classGetterCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_CLIENT_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA/vtable/slot5 verified; independent native function read relocated original BSS class-list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstCall)
+      } elseif ($recompiledClassGetterArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientSlot29) {
+      $recompiledArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-armed') }).Count -gt 0
+      $recompiledCalled = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-called') }).Count -gt 0
+      if ($recompiledArmed -and $recompiledCalled) {
+        Write-Output ("ORIGINAL_CLIENT_SLOT29_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA-vtable verified; independent native function returned 48 and was invoked by live engine; full independent game NOT PROVEN" -f $witnessPid)
+      } elseif ($recompiledArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_NOT_CALLED: pid={0} installed but no engine slot29 invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_UNPROVEN: pid={0} no independent slot29 install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
+      Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
+      $bothFound = $true
+      if ($ObserveEngineModules -and -not $sawAll -and
+          $witnessPid -ceq [string]$game.Id) {
+        Write-Output ("OWNER_SAME_PID_PROXY_INIT_WITHOUT_MODULE_ENUMERATION: pid={0} both source-authenticated proxy Init witnesses executed; independent engine.dll module inventory NOT PROVEN" -f $witnessPid)
+      }
+    }
+  }
+  if (-not $bothFound) {
+    Write-Warning "ORIGINAL_INIT_BOTH_UNPROVEN: no SAME-PID evidence that both SHA-pinned original game DLL Init calls returned true. Check all launcher/proxy logs. Neither game boot nor the reconstructed replacement is established."
+  }
+}
+Write-Output "The logs stay on this PC. No original DLLs or pseudocode were uploaded."
+ }).Count -gt 0
+      $borrowed=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-borrowed-sendtables') -and
+        $_ -match '(?:^|\s)detail=164\s* 20B RecvTable/SendTable root metadata headers.
+      # These contain copied names and SOURCE DECLARED prop counts;
+      # NO actual RecvProps/SendProps, proxies or precalculated data.
+      # Neither the original class network pointers nor our owned
+      # ClassClass/ServerClass descriptor table pointer words change.
+      foreach ($rootRole in @('client','server')) {
+        $armed=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-armed' -f $rootRole)) }).Count -gt 0
+        $counts=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-count' -f $rootRole)) })
+        $refused=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-rejected' -f $rootRole)) })
+        if ($armed -and $counts.Count -gt 0) {
+          $cm=[regex]::Match($counts[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          $suffix=if($rootRole -eq 'client'){'recvprops'}else{'sendprops'}
+          $properties=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-declared-{1}' -f $rootRole,$suffix)) })
+          $unresolved=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-unresolved-{1}' -f $rootRole,$suffix)) })
+          if($cm.Success -and $properties.Count -gt 0 -and $unresolved.Count -gt 0) {
+            $pm=[regex]::Match($properties[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            $um=[regex]::Match($unresolved[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            if($pm.Success -and $um.Success) {
+              Write-Output ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_BUILT: pid={1} roots={2} source_declared_props={3} unresolved_props={4}; independent native 20-byte table headers, original networking retained, NOT engine-published" -f $rootRole.ToUpperInvariant(),$witnessPid,$cm.Groups[1].Value,$pm.Groups[1].Value,$um.Groups[1].Value)
+            } else {
+              Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} missing property count evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+            }
+          } else {
+            Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} incomplete metadata evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+          }
+        } elseif ($refused.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_REJECTED: pid={1} source snapshot or private table roots invalid; original networking unaffected" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} no successful independent table root construction" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
+    if ($RecompileServerTickInterval) {
+      $serverTickArmed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-armed') }).Count -gt 0
+      $serverTickCalls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-called') })
+      if ($serverTickArmed -and $serverTickCalls.Count -gt 0) {
+        $usedTickrateOverride = @($serverTickCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_TICK_INTERVAL_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot9 and engine CommandLine IAT verified; independently compiled GetTickInterval invoked by native Source engine; used_tickrate_override={1}; full independent game NOT PROVEN" -f $witnessPid,$usedTickrateOverride)
+      } elseif ($serverTickArmed) {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_UNPROVEN: pid={0} no independent tick interval install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileServerGetAllClasses) {
+      $serverSlot10Armed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-armed') }).Count -gt 0
+      $serverSlot10Calls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-called') })
+      if ($serverSlot10Armed -and $serverSlot10Calls.Count -gt 0) {
+        $nonNullAtFirstServerCall = @($serverSlot10Calls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot10 verified; native method read the relocated original BSS server-class list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstServerCall)
+      } elseif ($serverSlot10Armed) {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllServerClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientGetAllClasses) {
+      $recompiledClassGetterArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-armed') }).Count -gt 0
+      $classGetterCalls = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-called') })
+      if ($recompiledClassGetterArmed -and $classGetterCalls.Count -gt 0) {
+        $nonNullAtFirstCall = @($classGetterCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_CLIENT_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA/vtable/slot5 verified; independent native function read relocated original BSS class-list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstCall)
+      } elseif ($recompiledClassGetterArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientSlot29) {
+      $recompiledArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-armed') }).Count -gt 0
+      $recompiledCalled = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-called') }).Count -gt 0
+      if ($recompiledArmed -and $recompiledCalled) {
+        Write-Output ("ORIGINAL_CLIENT_SLOT29_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA-vtable verified; independent native function returned 48 and was invoked by live engine; full independent game NOT PROVEN" -f $witnessPid)
+      } elseif ($recompiledArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_NOT_CALLED: pid={0} installed but no engine slot29 invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_UNPROVEN: pid={0} no independent slot29 install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
+      Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
+      $bothFound = $true
+      if ($ObserveEngineModules -and -not $sawAll -and
+          $witnessPid -ceq [string]$game.Id) {
+        Write-Output ("OWNER_SAME_PID_PROXY_INIT_WITHOUT_MODULE_ENUMERATION: pid={0} both source-authenticated proxy Init witnesses executed; independent engine.dll module inventory NOT PROVEN" -f $witnessPid)
+      }
+    }
+  }
+  if (-not $bothFound) {
+    Write-Warning "ORIGINAL_INIT_BOTH_UNPROVEN: no SAME-PID evidence that both SHA-pinned original game DLL Init calls returned true. Check all launcher/proxy logs. Neither game boot nor the reconstructed replacement is established."
+  }
+}
+Write-Output "The logs stay on this PC. No original DLLs or pseudocode were uploaded."
+ }).Count -gt 0
+      $returned=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-returned') -and
+        $_ -match '(?:^|\s)detail=164\s* 20B RecvTable/SendTable root metadata headers.
+      # These contain copied names and SOURCE DECLARED prop counts;
+      # NO actual RecvProps/SendProps, proxies or precalculated data.
+      # Neither the original class network pointers nor our owned
+      # ClassClass/ServerClass descriptor table pointer words change.
+      foreach ($rootRole in @('client','server')) {
+        $armed=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-armed' -f $rootRole)) }).Count -gt 0
+        $counts=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-count' -f $rootRole)) })
+        $refused=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-rejected' -f $rootRole)) })
+        if ($armed -and $counts.Count -gt 0) {
+          $cm=[regex]::Match($counts[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          $suffix=if($rootRole -eq 'client'){'recvprops'}else{'sendprops'}
+          $properties=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-declared-{1}' -f $rootRole,$suffix)) })
+          $unresolved=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-unresolved-{1}' -f $rootRole,$suffix)) })
+          if($cm.Success -and $properties.Count -gt 0 -and $unresolved.Count -gt 0) {
+            $pm=[regex]::Match($properties[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            $um=[regex]::Match($unresolved[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            if($pm.Success -and $um.Success) {
+              Write-Output ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_BUILT: pid={1} roots={2} source_declared_props={3} unresolved_props={4}; independent native 20-byte table headers, original networking retained, NOT engine-published" -f $rootRole.ToUpperInvariant(),$witnessPid,$cm.Groups[1].Value,$pm.Groups[1].Value,$um.Groups[1].Value)
+            } else {
+              Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} missing property count evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+            }
+          } else {
+            Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} incomplete metadata evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+          }
+        } elseif ($refused.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_REJECTED: pid={1} source snapshot or private table roots invalid; original networking unaffected" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} no successful independent table root construction" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
+    if ($RecompileServerTickInterval) {
+      $serverTickArmed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-armed') }).Count -gt 0
+      $serverTickCalls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-called') })
+      if ($serverTickArmed -and $serverTickCalls.Count -gt 0) {
+        $usedTickrateOverride = @($serverTickCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_TICK_INTERVAL_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot9 and engine CommandLine IAT verified; independently compiled GetTickInterval invoked by native Source engine; used_tickrate_override={1}; full independent game NOT PROVEN" -f $witnessPid,$usedTickrateOverride)
+      } elseif ($serverTickArmed) {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_UNPROVEN: pid={0} no independent tick interval install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileServerGetAllClasses) {
+      $serverSlot10Armed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-armed') }).Count -gt 0
+      $serverSlot10Calls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-called') })
+      if ($serverSlot10Armed -and $serverSlot10Calls.Count -gt 0) {
+        $nonNullAtFirstServerCall = @($serverSlot10Calls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot10 verified; native method read the relocated original BSS server-class list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstServerCall)
+      } elseif ($serverSlot10Armed) {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllServerClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientGetAllClasses) {
+      $recompiledClassGetterArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-armed') }).Count -gt 0
+      $classGetterCalls = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-called') })
+      if ($recompiledClassGetterArmed -and $classGetterCalls.Count -gt 0) {
+        $nonNullAtFirstCall = @($classGetterCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_CLIENT_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA/vtable/slot5 verified; independent native function read relocated original BSS class-list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstCall)
+      } elseif ($recompiledClassGetterArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientSlot29) {
+      $recompiledArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-armed') }).Count -gt 0
+      $recompiledCalled = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-called') }).Count -gt 0
+      if ($recompiledArmed -and $recompiledCalled) {
+        Write-Output ("ORIGINAL_CLIENT_SLOT29_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA-vtable verified; independent native function returned 48 and was invoked by live engine; full independent game NOT PROVEN" -f $witnessPid)
+      } elseif ($recompiledArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_NOT_CALLED: pid={0} installed but no engine slot29 invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_UNPROVEN: pid={0} no independent slot29 install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
+      Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
+      $bothFound = $true
+      if ($ObserveEngineModules -and -not $sawAll -and
+          $witnessPid -ceq [string]$game.Id) {
+        Write-Output ("OWNER_SAME_PID_PROXY_INIT_WITHOUT_MODULE_ENUMERATION: pid={0} both source-authenticated proxy Init witnesses executed; independent engine.dll module inventory NOT PROVEN" -f $witnessPid)
+      }
+    }
+  }
+  if (-not $bothFound) {
+    Write-Warning "ORIGINAL_INIT_BOTH_UNPROVEN: no SAME-PID evidence that both SHA-pinned original game DLL Init calls returned true. Check all launcher/proxy logs. Neither game boot nor the reconstructed replacement is established."
+  }
+}
+Write-Output "The logs stay on this PC. No original DLLs or pseudocode were uploaded."
+ }).Count -gt 0
+      if ($armed -and $built -and $borrowed -and $returned) {
+        Write-Output ("ORIGINAL_SERVER_OWN_CLASS_LIST_ENGINE_RETURNED: pid={0} owned_nodes=164 borrowed_original_sendtables=164; original SendProps and network callbacks BORROWED; static source server IDs not updated" -f $witnessPid)
+      } elseif (@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-rejected') }).Count -gt 0) {
+        Write-Warning ("ORIGINAL_SERVER_OWN_CLASS_LIST_REJECTED: pid={0} source table metadata verification failed; original server getter used" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_OWN_CLASS_LIST_UNPROVEN: pid={0} missing native 164-node publication witness" -f $witnessPid)
+      }
+      if (@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-assigned-ids-observed') -and
+        $_ -match '(?:^|\s)detail=164\s* 20B RecvTable/SendTable root metadata headers.
+      # These contain copied names and SOURCE DECLARED prop counts;
+      # NO actual RecvProps/SendProps, proxies or precalculated data.
+      # Neither the original class network pointers nor our owned
+      # ClassClass/ServerClass descriptor table pointer words change.
+      foreach ($rootRole in @('client','server')) {
+        $armed=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-armed' -f $rootRole)) }).Count -gt 0
+        $counts=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-count' -f $rootRole)) })
+        $refused=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-network-roots-rejected' -f $rootRole)) })
+        if ($armed -and $counts.Count -gt 0) {
+          $cm=[regex]::Match($counts[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          $suffix=if($rootRole -eq 'client'){'recvprops'}else{'sendprops'}
+          $properties=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-declared-{1}' -f $rootRole,$suffix)) })
+          $unresolved=@($logLines | Where-Object {
+            $_.Contains(('role={0} phase={0}-own-network-roots-unresolved-{1}' -f $rootRole,$suffix)) })
+          if($cm.Success -and $properties.Count -gt 0 -and $unresolved.Count -gt 0) {
+            $pm=[regex]::Match($properties[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            $um=[regex]::Match($unresolved[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+            if($pm.Success -and $um.Success) {
+              Write-Output ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_BUILT: pid={1} roots={2} source_declared_props={3} unresolved_props={4}; independent native 20-byte table headers, original networking retained, NOT engine-published" -f $rootRole.ToUpperInvariant(),$witnessPid,$cm.Groups[1].Value,$pm.Groups[1].Value,$um.Groups[1].Value)
+            } else {
+              Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} missing property count evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+            }
+          } else {
+            Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} incomplete metadata evidence" -f $rootRole.ToUpperInvariant(),$witnessPid)
+          }
+        } elseif ($refused.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_REJECTED: pid={1} source snapshot or private table roots invalid; original networking unaffected" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_NETWORK_ROOTS_UNPROVEN: pid={1} no successful independent table root construction" -f $rootRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
+    if ($RecompileServerTickInterval) {
+      $serverTickArmed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-armed') }).Count -gt 0
+      $serverTickCalls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-called') })
+      if ($serverTickArmed -and $serverTickCalls.Count -gt 0) {
+        $usedTickrateOverride = @($serverTickCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_TICK_INTERVAL_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot9 and engine CommandLine IAT verified; independently compiled GetTickInterval invoked by native Source engine; used_tickrate_override={1}; full independent game NOT PROVEN" -f $witnessPid,$usedTickrateOverride)
+      } elseif ($serverTickArmed) {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_UNPROVEN: pid={0} no independent tick interval install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileServerGetAllClasses) {
+      $serverSlot10Armed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-armed') }).Count -gt 0
+      $serverSlot10Calls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-called') })
+      if ($serverSlot10Armed -and $serverSlot10Calls.Count -gt 0) {
+        $nonNullAtFirstServerCall = @($serverSlot10Calls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot10 verified; native method read the relocated original BSS server-class list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstServerCall)
+      } elseif ($serverSlot10Armed) {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllServerClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientGetAllClasses) {
+      $recompiledClassGetterArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-armed') }).Count -gt 0
+      $classGetterCalls = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot5-recompiled-called') })
+      if ($recompiledClassGetterArmed -and $classGetterCalls.Count -gt 0) {
+        $nonNullAtFirstCall = @($classGetterCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_CLIENT_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA/vtable/slot5 verified; independent native function read relocated original BSS class-list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstCall)
+      } elseif ($recompiledClassGetterArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllClasses install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($RecompileClientSlot29) {
+      $recompiledArmed = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-armed') }).Count -gt 0
+      $recompiledCalled = @($logLines | Where-Object {
+        $_.Contains('role=client phase=client-slot29-recompiled-called') }).Count -gt 0
+      if ($recompiledArmed -and $recompiledCalled) {
+        Write-Output ("ORIGINAL_CLIENT_SLOT29_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA-vtable verified; independent native function returned 48 and was invoked by live engine; full independent game NOT PROVEN" -f $witnessPid)
+      } elseif ($recompiledArmed) {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_NOT_CALLED: pid={0} installed but no engine slot29 invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_CLIENT_SLOT29_UNPROVEN: pid={0} no independent slot29 install evidence for this PID" -f $witnessPid)
+      }
+    }
+    if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
+      Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
+      $bothFound = $true
+      if ($ObserveEngineModules -and -not $sawAll -and
+          $witnessPid -ceq [string]$game.Id) {
+        Write-Output ("OWNER_SAME_PID_PROXY_INIT_WITHOUT_MODULE_ENUMERATION: pid={0} both source-authenticated proxy Init witnesses executed; independent engine.dll module inventory NOT PROVEN" -f $witnessPid)
+      }
+    }
+  }
+  if (-not $bothFound) {
+    Write-Warning "ORIGINAL_INIT_BOTH_UNPROVEN: no SAME-PID evidence that both SHA-pinned original game DLL Init calls returned true. Check all launcher/proxy logs. Neither game boot nor the reconstructed replacement is established."
+  }
+}
+Write-Output "The logs stay on this PC. No original DLLs or pseudocode were uploaded."
+ }).Count -gt 0) {
+        Write-Output ("ORIGINAL_SERVER_OWN_CLASS_IDS_SEQUENTIAL_ON_GETTER: pid={0} class_ids=0..163; observed only if server getter called again after assignment" -f $witnessPid)
       }
     }
     if ($BuildOwnedNetworkTableRoots) {
