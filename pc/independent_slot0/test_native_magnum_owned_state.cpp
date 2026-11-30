@@ -1,9 +1,9 @@
 // Actual loaded independent server module, not a retail engine test.
-#include "native_magnum_frame_admission.h"
-#include "test_magnum_resolved_hits.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include "native_magnum_frame_admission.h"
+#include "test_magnum_resolved_hits.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>

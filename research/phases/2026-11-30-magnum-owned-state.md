@@ -226,3 +226,9 @@ collision, health changes, owner runtime or W1 completion is claimed.
 Next evidence target is the actual FireBullets/MultiDamage handoff,
 including live owner frame and engine trace observations. W1/W2 remain
 open; Q0 remains blocked.
+
+
+The test now clears NDEBUG before including the fixture header so its
+assertions remain active in Release. An additional explicit -DNDEBUG
+build of the loader test passed all 46 cases under GCC -O2 and Clang
+ASan/UBSan against the same portable modules. No Windows claim follows.
