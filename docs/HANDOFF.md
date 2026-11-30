@@ -1,5 +1,7 @@
 # Maintainer handoff / start here
 
+> **Active work plan (2026-11-30):** Before beginning a new SiN reverse-engineering session, read [Master Issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874) and [the executable-independence/Quest plan](EXECUTION_PLAN_2026-11-30.md). The historic Phase 56 baseline below describes **main**, not all feature-branch work. Current priorities: Quest engine source/ABI feasibility, independently owned Magnum gameplay, and safe branch integration. Update the issue with tested commits, remaining retail-DLL dependencies and the next blocker.
+
 This file exists so the project can be continued even if its original
 organizer becomes unavailable. **No private chat history is required to start.**
 
