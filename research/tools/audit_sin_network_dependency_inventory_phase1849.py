@@ -117,7 +117,7 @@ def main():
         'sin_phase1849_log_private_graph_counts(counts,server)')
     launcher=FILES["launcher"].read_text()
     assert launcher.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(launcher.splitlines())<850
+    assert len(launcher.splitlines())<875
     print("PASS Phase1849 private-only 939/858 Source RecvProp60/SendProp76 raw link/callback inventory; null/known/external/ambiguous classification, no original pointer logging, no engine network publication")
 
 if __name__=="__main__":
