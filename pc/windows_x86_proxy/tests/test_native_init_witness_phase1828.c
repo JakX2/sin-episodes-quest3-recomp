@@ -43,7 +43,7 @@ static size_t observed=0;
 
 static void __cdecl Observe(const char *event,DWORD outcome) {
     size_t i;
-    if(observed>=8)return;
+    if(observed>=sizeof(observations)/sizeof(observations[0]))return;
     for(i=0;i<sizeof(observations[0])-1 &&
              event[i]!=0;++i)
         observations[observed][i]=event[i];
