@@ -112,7 +112,7 @@ void Setup(bool server) {
             const auto nameAddr=kBase+kPropNames+
               static_cast<std::uint32_t>(ordinal*64u);
             const std::uint32_t type=server?
-              static_cast<std::uint32_t>((i+p)%6u):
+              static_cast<std::uint32_t>((i+p)%8u):
               sin_phase1846_types::Type(ordinal);
             std::uint8_t raw[sin_phase1846::kSendSize]{};
             std::uint32_t marker=0xabc00000u+
@@ -182,6 +182,17 @@ int main() {
           std::memcmp(&fake,&originalServer,sizeof(fake))==0,
           "server 858 raw SendProps and own names not captured"))
         return 7;
+    // Source SendPropType differs from the client 0..5 RecvType set:
+    // DataTable=6, Int64=7. Both must survive validation and copying.
+    std::uint32_t serverType6=0u,serverType7=0u;
+    for(std::size_t i=0u;i<sin_phase1846::kSendProps;++i) {
+        const auto type=sin_phase1846::ReadWord(servers.data[i],4u);
+        if(type==6u)++serverType6;
+        if(type==7u)++serverType7;
+    }
+    if(!Check(serverType6>0u && serverType7>0u,
+              "actual 6/7 Source SendProp types missing from native-owned image"))
+        return 81;
     // Preserve all unparsed callback/proxy/data table fields (+8 onward).
     for(std::size_t i=0u;i<sin_phase1846::kSendProps;++i) {
         if(!Check(sin_phase1846::ReadWord(servers.data[i],8u)==
@@ -199,12 +210,39 @@ int main() {
          source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
            sin_phase1846::Status::PropMismatch && !clients.ready,
            "forged original client RecvProp type was accepted"))return 10;
+    // Explicit server 6/7 acceptance (beyond the full 858 fixture).
     Setup(true);
     WriteWord(kBase+kProps+4u,6u);
     if(!Check(sin_phase1846::BuildServer(
          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
-           sin_phase1846::Status::PropMismatch && !servers.ready,
-           "out-of-range SendProp type was accepted"))return 11;
+           sin_phase1846::Status::Ok &&
+         sin_phase1846::ValidateServer(servers,kOwnServer) &&
+         sin_phase1846::ReadWord(servers.data[0],4u)==6u,
+           "valid server DataTable=6 incorrectly rejected"))return 11;
+    Setup(true);
+    WriteWord(kBase+kProps+4u,7u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::Ok &&
+         sin_phase1846::ReadWord(servers.data[0],4u)==7u,
+           "valid server Int64=7 incorrectly rejected"))return 111;
+    Setup(true);
+    WriteWord(kBase+kProps+4u,8u);
+    if(!Check(sin_phase1846::BuildServer(
+         source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+           sin_phase1846::Status::PropMismatch && !servers.ready &&
+           servers.failedRoot==0u && servers.failedSlot==0u &&
+           servers.failedType==8u,
+           "invalid type8 server SendProp accepted or failure site absent"))
+        return 112;
+    // A client RecvProp type6 stays invalid despite the server fix.
+    Setup(false);
+    WriteWord(kBase+kProps+4u,6u);
+    if(!Check(sin_phase1846::BuildClient(
+         source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+           sin_phase1846::Status::PropMismatch && !clients.ready,
+           "server-only send type extension leaked into client RecvProp"))
+        return 113;
     Setup(false);
     WriteWord(kBase+kProps,0u);
     if(!Check(sin_phase1846::BuildClient(
@@ -216,8 +254,10 @@ int main() {
     WriteWord(malformedRoot,0u);
     if(!Check(sin_phase1846::BuildServer(
          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
-           sin_phase1846::Status::RootMismatch && !servers.ready,
-           "missing SendTable props array accepted"))return 13;
+           sin_phase1846::Status::RootMismatch && !servers.ready &&
+           servers.failedRoot==0u && servers.failedSlot==UINT32_MAX,
+           "missing SendTable props array accepted or root index not retained"))
+        return 13;
     Setup(false);
     source.rows[0].name[0]='X';
     if(!Check(sin_phase1846::BuildClient(
@@ -236,6 +276,6 @@ int main() {
          source,kBase+kNodes,0xffffff00u,Read,&fake,clients)==
            sin_phase1846::Status::BadAddress && !clients.ready,
            "overflowing own PE32 relocation was accepted"))return 16;
-    std::puts("PASS Phase1846 original-free private 939 client root RecvProp + 858 server root SendProp raw shallow snapshots, client type source parity, owned names, untouched source, malformed fallback; never engine-published");
+    std::puts("PASS Phase1847: 939 source-typed client RecvProps (0..5), 858 server SendProps with DataTable=6/Int64=7, type8 fail-closed indexed diagnosis, unchanged borrowed callbacks, original source untouched, never engine-published");
     return 0;
 }
