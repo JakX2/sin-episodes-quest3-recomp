@@ -449,6 +449,21 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                                    "client-registry-snapshot-unavailable"),
                     name,armed?1u:0u);
             }
+            /* Phase1841: separately opted-in OWNED class-descriptor
+             * construction. Unlike GetAllClasses, these native objects
+             * have NULL creators and NULL RecvTable/SendTable pointers.
+             * They are private, never engine-published or returned.
+             */
+            if(sin_trace_enabled("SIN_PC_OWN_CLASS_DESCRIPTORS")) {
+                const int armed=installed &&
+                    sin_phase1841_enable_owned_class_descriptors();
+                sin_trace_event(
+                    server_role?(armed?"server-own-descriptor-armed":
+                                   "server-own-descriptor-unavailable"):
+                                (armed?"client-own-descriptor-armed":
+                                   "client-own-descriptor-unavailable"),
+                    name,armed?1u:0u);
+            }
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",

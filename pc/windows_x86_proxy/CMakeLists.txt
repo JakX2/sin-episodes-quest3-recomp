@@ -100,6 +100,21 @@ sin_pc_configure(sin_phase1840_server_classid_lifecycle_test
 add_test(NAME sin_phase1840_postassignment_server_classids_originalfree
   COMMAND $<TARGET_FILE:sin_phase1840_server_classid_lifecycle_test>)
 
+# Phase1841: independently allocated, relocatable real-original-shaped
+# 24-byte ClientClass and 20-byte ServerClass metadata images. They
+# own ALL names and next links but have NULL creator/RecvTable/SendTable
+# fields and therefore are NEVER exposed to the Source engine.
+# The same portable C++17 implementation is exercised under Linux
+# GCC and native Windows PE32 x86 MSVC with strict /W4 /WX.
+add_executable(sin_phase1841_owned_class_descriptors_test
+  tests/test_owned_class_descriptors_phase1841.cpp)
+set_target_properties(sin_phase1841_owned_class_descriptors_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1841_owned_class_descriptors_test
+  sin_phase1841_owned_class_descriptors_test)
+add_test(NAME sin_phase1841_originalfree_owned_descriptor_abi
+  COMMAND $<TARGET_FILE:sin_phase1841_owned_class_descriptors_test>)
+
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)
 target_compile_definitions(sin_pc_fake_server PRIVATE SIN_PC_FAKE_SERVER=1)

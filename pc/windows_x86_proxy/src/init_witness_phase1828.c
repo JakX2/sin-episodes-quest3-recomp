@@ -16,6 +16,7 @@
  */
 #include "init_witness_phase1828.h"
 #include "class_registry_snapshot_phase1839.hpp"
+#include "owned_class_descriptors_phase1841.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -60,6 +61,15 @@ static volatile LONG g_server_slot9_logged=0;
 static sin_phase1839::Snapshot g_registry_snapshot={};
 static volatile LONG g_registry_snapshot_requested=0;
 static volatile LONG g_registry_snapshot_state=0; /* 0 untried,1 busy,2 ready,3 rejected */
+/* Phase1841: independently allocated, native 24B/20B descriptor images
+ * with OWN linked-list pointers and copied names. Client metadata gets
+ * a 164/27 source name join. Null creators/SendTables/RecvTables mean
+ * these images MUST NEVER be returned to the Source engine.
+ */
+static sin_phase1841::ClientImage g_owned_client_descriptors={};
+static sin_phase1841::ServerImage g_owned_server_descriptors={};
+static volatile LONG g_owned_descriptors_requested=0;
+static volatile LONG g_owned_descriptors_state=0; /* 0 idle,1 building,2 built,3 rejected */
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -180,6 +190,66 @@ static bool sin_phase1839_read_original(
     memcpy(output,(const void*)(uintptr_t)address,length);
     return true;
 }
+/* Phase1841: safe independent snapshot-to-descriptor conversion.
+ * This is ONLY native proxy memory, no original object writes.
+ * A complete source name-order fingerprint is mandatory. The
+ * 164-class server ID order is independently built from the source
+ * catalog confirmed by owner's Phase1840 runtime. Client class IDs
+ * are copied as observed; source-only 164/27 candidate name join
+ * lives outside the original 24-byte class records.
+ */
+static void sin_phase1841_build_descriptors(int server) {
+    sin_phase1841::Status status;
+    bool valid=false;
+    if(InterlockedCompareExchange(&g_owned_descriptors_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_descriptors_state,1L,0L)!=0L)
+        return;
+    if(server) {
+        const uintptr_t address=(uintptr_t)&g_owned_server_descriptors;
+        if(address>UINT32_MAX)
+            status=sin_phase1841::Status::UnsupportedAddress;
+        else {
+            const std::uint32_t base=(std::uint32_t)address;
+            status=sin_phase1841::BuildServer(
+                g_registry_snapshot,base,g_owned_server_descriptors);
+            valid=status==sin_phase1841::Status::Ok &&
+                sin_phase1841::ValidateServer(g_owned_server_descriptors,base);
+        }
+    } else {
+        const uintptr_t address=(uintptr_t)&g_owned_client_descriptors;
+        if(address>UINT32_MAX)
+            status=sin_phase1841::Status::UnsupportedAddress;
+        else {
+            const std::uint32_t base=(std::uint32_t)address;
+            status=sin_phase1841::BuildClient(
+                g_registry_snapshot,base,g_owned_client_descriptors);
+            valid=status==sin_phase1841::Status::Ok &&
+                sin_phase1841::ValidateClient(g_owned_client_descriptors,base);
+        }
+    }
+    if(valid) {
+        sin_log(server?"server-own-descriptor-count":
+                       "client-own-descriptor-count",
+                server?164u:191u);
+        if(server) {
+            sin_log("server-own-descriptor-source-id-count",164u);
+            sin_log("server-own-descriptor-unresolved-sendtables",164u);
+        } else {
+            sin_log("client-own-descriptor-candidate-matched",
+                    (DWORD)g_owned_client_descriptors.candidateMatched);
+            sin_log("client-own-descriptor-candidate-unmatched",
+                    (DWORD)(191u-g_owned_client_descriptors.candidateMatched));
+            sin_log("client-own-descriptor-unresolved-recvtables",191u);
+        }
+        InterlockedExchange(&g_owned_descriptors_state,2L);
+    } else {
+        sin_log(server?"server-own-descriptor-rejected":
+                       "client-own-descriptor-rejected",
+                (DWORD)(status!=sin_phase1841::Status::Ok?
+                        status:sin_phase1841::Status::InternalInvariant));
+        InterlockedExchange(&g_owned_descriptors_state,3L);
+    }
+}
 static void sin_phase1839_try_capture(void *original_head,int server) {
     const char *role=server?"server":"client";
     sin_phase1839::Status status;
@@ -201,6 +271,7 @@ static void sin_phase1839_try_capture(void *original_head,int server) {
         if(server)
             sin_log("server-registry-snapshot-ids-sequential",
                     g_registry_snapshot.serverIdsSequential?1u:0u);
+        sin_phase1841_build_descriptors(server);
         InterlockedExchange(&g_registry_snapshot_state,2L);
     } else {
         /* Error status only. No raw network names, pointer addresses,
@@ -224,6 +295,33 @@ int sin_phase1839_enable_registry_snapshot(void) {
     InterlockedExchange(&g_registry_snapshot_requested,1L);
     return 1;
 }
+int sin_phase1841_enable_owned_class_descriptors(void) {
+    if(!g_witness.installed || !g_witness.retail_source_authenticated ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L)
+        return 0;
+    if(g_witness.role_server) {
+        if(!g_witness.server_slot10_recompiled)return 0;
+    } else {
+        if(!g_witness.client_slot5_recompiled)return 0;
+    }
+    InterlockedExchange(&g_owned_descriptors_requested,1L);
+    return 1;
+}
+#ifdef SIN_PHASE1828_TEST_HOST
+int sin_phase1841_enable_owned_class_descriptors_test(void) {
+    if(!g_witness.installed ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L)
+        return 0;
+    if(g_witness.role_server) {
+        if(!g_witness.server_slot10_recompiled)return 0;
+    } else {
+        if(!g_witness.client_slot5_recompiled)return 0;
+    }
+    InterlockedExchange(&g_owned_descriptors_requested,1L);
+    return 1;
+}
+#endif
+
 #ifdef SIN_PHASE1828_TEST_HOST
 /* Test-only synthetic vtable sources. Production never skips SHA for
  * this observer. It permits native end-to-end getter hook testing
@@ -598,6 +696,10 @@ static int sin_install_exact(
     InterlockedExchange(&g_server_slot9_logged,0L);
     InterlockedExchange(&g_registry_snapshot_requested,0L);
     InterlockedExchange(&g_registry_snapshot_state,0L);
+    InterlockedExchange(&g_owned_descriptors_requested,0L);
+    InterlockedExchange(&g_owned_descriptors_state,0L);
+    g_owned_client_descriptors.ready=false;
+    g_owned_server_descriptors.ready=false;
     g_registry_snapshot.count=0u;
     g_registry_snapshot.orderedNameHash=0u;
     g_registry_snapshot.sourceManifestMatches=false;

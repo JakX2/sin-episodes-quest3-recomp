@@ -8,6 +8,7 @@
  * No 2006 game DLL or original game code is included in GitHub CI.
  */
 #include "../src/init_witness_phase1828.h"
+#include "class_registry_manifest_phase1839.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -860,6 +861,130 @@ static int TestPhase1839NativeRegistrySnapshot(void) {
                  "native server census failed to restore source virtual table");
 }
 
+/* Phase1841: a pair of EXACT public-source-name linked lists, built
+ * from FAKE HOST 24B/20B descriptor structs. The independent native
+ * getter must still return the same fake source pointer to the caller
+ * while our real compiled proxy builds a second OWNED descriptor image.
+ */
+static int TestPhase1841NativeOwnedClassDescriptors(void) {
+    static SyntheticClientClassNodePhase1839 clientNodes[191];
+    static SyntheticServerClassNodePhase1839 serverNodes[164];
+    void *client_table[48];
+    void *server_table[31];
+    SyntheticGameDLL client;
+    SyntheticGameDLL server;
+    void *client_global=NULL;
+    void *server_global=NULL;
+    void* (__fastcall *old_client_slot5)(void*,void*)=
+        SyntheticOriginalClientGetAllClasses;
+    void* (__fastcall *old_server_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    const auto clientFirst=sin_phase1839_test_manifest::kClientNames[0];
+    const auto serverFirst=sin_phase1839_test_manifest::kServerNames[0];
+    size_t i;
+    for(i=0u;i<191u;++i) {
+        memset(&clientNodes[i],0,sizeof(clientNodes[i]));
+        clientNodes[i].networkName=
+            sin_phase1839_test_manifest::kClientNames[i];
+        clientNodes[i].next=i+1u<191u?(void*)&clientNodes[i+1u]:NULL;
+        clientNodes[i].classId=-1;
+    }
+    for(i=0u;i<164u;++i) {
+        memset(&serverNodes[i],0,sizeof(serverNodes[i]));
+        serverNodes[i].networkName=
+            sin_phase1839_test_manifest::kServerNames[i];
+        serverNodes[i].next=i+1u<164u?(void*)&serverNodes[i+1u]:NULL;
+        serverNodes[i].classId=-1; /* source snapshot BEFORE AssignClassIds */
+    }
+    MakeClientTable(client_table);
+    memcpy(&client_table[5],&old_client_slot5,sizeof(old_client_slot5));
+    memset(&client,0,sizeof(client));
+    client.vptr=client_table;
+    client_global=&clientNodes[0];
+    ResetLogs();
+    if(!Check(!sin_phase1841_enable_owned_class_descriptors() &&
+              !sin_phase1841_enable_owned_class_descriptors_test(),
+              "Phase1841 native descriptor builder enabled before authenticated class getters"))return 0;
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+          &client,client_table,client_table[0],client_table[5],
+          &client_global,0,NULL,Observe),
+          "Phase1841 native client class getter not installed"))return 0;
+    if(!Check(!sin_phase1841_enable_owned_class_descriptors_test(),
+              "Phase1841 descriptor build allowed without class snapshot"))return 0;
+    if(!Check(sin_phase1839_enable_registry_snapshot_test(),
+              "Phase1841 client metadata census could not be armed"))return 0;
+    if(!Check(!sin_phase1841_enable_owned_class_descriptors() &&
+              sin_phase1841_enable_owned_class_descriptors_test(),
+              "Phase1841 client builder not restricted to original SHA or fake-source test"))return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&clientNodes[0] &&
+              client.other_calls==0u && observed==7u &&
+              strcmp(observations[0],"client-registry-snapshot-count")==0 &&
+              results[0]==191u &&
+              strcmp(observations[1],"client-registry-snapshot-source-match")==0 &&
+              results[1]==1u &&
+              strcmp(observations[2],"client-own-descriptor-count")==0 &&
+              results[2]==191u &&
+              strcmp(observations[3],"client-own-descriptor-candidate-matched")==0 &&
+              results[3]==164u &&
+              strcmp(observations[4],"client-own-descriptor-candidate-unmatched")==0 &&
+              results[4]==27u &&
+              strcmp(observations[5],"client-own-descriptor-unresolved-recvtables")==0 &&
+              results[5]==191u &&
+              strcmp(observations[6],"client-slot5-recompiled-called")==0,
+              "native client getter failed exact 191/164/27 independently owned descriptor construction"))return 0;
+    if(!Check(strcmp(clientNodes[0].networkName,clientFirst)==0 &&
+              clientNodes[0].next==&clientNodes[1] &&
+              clientNodes[0].classId==-1,
+              "client original fake source descriptor was modified"))return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&clientNodes[0] &&
+              observed==7u,
+              "client independent owned descriptors rebuilt twice"))return 0;
+    sin_phase1828_restore();
+    if(!Check(client.vptr==client_table,
+              "Phase1841 client original vptr not restored"))return 0;
+
+    MakeServerTable(server_table);
+    memcpy(&server_table[10],&old_server_slot10,sizeof(old_server_slot10));
+    memset(&server,0,sizeof(server));
+    server.vptr=server_table;
+    server_global=&serverNodes[0];
+    ResetLogs();
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &server,server_table,server_table[0],server_table[10],
+          &server_global,Observe),
+          "Phase1841 server original fake class getter not installed"))return 0;
+    if(!Check(sin_phase1839_enable_registry_snapshot_test() &&
+              !sin_phase1841_enable_owned_class_descriptors() &&
+              sin_phase1841_enable_owned_class_descriptors_test(),
+              "Phase1841 server owned-descriptor build arm not isolated to authenticated originals"))return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&serverNodes[0] &&
+              server.other_calls==0u && observed==7u &&
+              strcmp(observations[0],"server-registry-snapshot-count")==0 &&
+              results[0]==164u &&
+              strcmp(observations[1],"server-registry-snapshot-source-match")==0 &&
+              results[1]==1u &&
+              strcmp(observations[2],"server-registry-snapshot-ids-sequential")==0 &&
+              results[2]==0u &&
+              strcmp(observations[3],"server-own-descriptor-count")==0 &&
+              results[3]==164u &&
+              strcmp(observations[4],"server-own-descriptor-source-id-count")==0 &&
+              results[4]==164u &&
+              strcmp(observations[5],"server-own-descriptor-unresolved-sendtables")==0 &&
+              results[5]==164u &&
+              strcmp(observations[6],"server-slot10-recompiled-called")==0,
+              "native server getter failed independently owned 164-node source ID descriptors"))return 0;
+    if(!Check(strcmp(serverNodes[0].networkName,serverFirst)==0 &&
+              serverNodes[0].next==&serverNodes[1] &&
+              serverNodes[0].classId==-1,
+              "server original preassignment nodes modified by independent builder"))return 0;
+    if(!Check(ServerGetClassesMethod(server.vptr)(&server)==&serverNodes[0] &&
+              observed==7u,
+              "server native descriptor source getter rebuilt snapshot twice"))return 0;
+    sin_phase1828_restore();
+    return Check(server.vptr==server_table,
+        "Phase1841 server original vptr not restored");
+}
+
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -939,6 +1064,7 @@ int main(void) {
     if(!TestServerGetAllClassesRecompiled())return 14;
     if(!TestServerTickIntervalRecompiled())return 15;
     if(!TestPhase1839NativeRegistrySnapshot())return 16;
+    if(!TestPhase1841NativeOwnedClassDescriptors())return 17;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.

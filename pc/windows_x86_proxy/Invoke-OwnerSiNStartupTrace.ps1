@@ -19,6 +19,7 @@ param(
   [switch]$RecompileServerGetAllClasses,
   [switch]$RecompileServerTickInterval,
   [switch]$CaptureClassRegistry,
+  [switch]$BuildOwnedClassDescriptors,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -28,6 +29,9 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($BuildOwnedClassDescriptors -and -not $CaptureClassRegistry) {
+  throw 'BuildOwnedClassDescriptors requires CaptureClassRegistry with both source-authenticated class getters, before original game startup'
+}
 if ($ObservePostAssignmentServerClassIds -and
     (-not $CaptureClassRegistry -or -not $ObserveEngineModules)) {
   throw 'ObservePostAssignmentServerClassIds requires CaptureClassRegistry and ObserveEngineModules: source-authenticated server data and live process PID are essential'
@@ -195,6 +199,7 @@ $previousRecompileGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_
 $previousRecompileServerGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', 'Process')
 $previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', 'Process')
 $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', 'Process')
+$previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -211,6 +216,8 @@ $tickIntervalSetting='0'
 if ($RecompileServerTickInterval) { $tickIntervalSetting = '1' }
 $classRegistrySetting='0'
 if ($CaptureClassRegistry) { $classRegistrySetting='1' }
+$ownedDescriptorSetting='0'
+if ($BuildOwnedClassDescriptors) { $ownedDescriptorSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -221,6 +228,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $getAllServerClassesSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $tickIntervalSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $classRegistrySetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -306,6 +314,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $previousRecompileServerGetAllClasses, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $previousRecompileServerTickInterval, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_CLASS_REGISTRY_SNAPSHOT', $previousRegistrySnapshot, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -440,6 +449,50 @@ if ($InitWitness) {
           Write-Warning ("ORIGINAL_{0}_REGISTRY_SNAPSHOT_REJECTED: pid={1} native reader rejected an unreadable/malformed class chain" -f $registryRole.ToUpperInvariant(),$witnessPid)
         } else {
           Write-Warning ("ORIGINAL_{0}_REGISTRY_SNAPSHOT_UNPROVEN: pid={1} no successful source-authenticated class snapshot observed" -f $registryRole.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
+    if ($BuildOwnedClassDescriptors) {
+      # Phase1841: each DLL builds its own 24B/20B descriptor image.
+      # These images have NULL networking tables/creators, so they're
+      # NOT safe to publish to the Source engine. Same-PID counts only.
+      foreach ($descriptorRole in @('client','server')) {
+        $armed=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-descriptor-armed' -f $descriptorRole)) }).Count -gt 0
+        $counts=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-descriptor-count' -f $descriptorRole)) })
+        $refused=@($logLines | Where-Object {
+          $_.Contains(('role={0} phase={0}-own-descriptor-rejected' -f $descriptorRole)) })
+        if ($armed -and $counts.Count -gt 0) {
+          $m=[regex]::Match($counts[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+          if ($m.Success) {
+            $count=[int]$m.Groups[1].Value
+            if ($descriptorRole -eq 'client') {
+              $paired=@($logLines | Where-Object {
+                $_.Contains('role=client phase=client-own-descriptor-candidate-matched') })
+              $unmatched=@($logLines | Where-Object {
+                $_.Contains('role=client phase=client-own-descriptor-candidate-unmatched') })
+              if ($paired.Count -gt 0 -and $unmatched.Count -gt 0) {
+                $pm=[regex]::Match($paired[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+                $um=[regex]::Match($unmatched[0], '(?:^|\s)detail=(\d+)(?:\s|$)')
+                if ($pm.Success -and $um.Success) {
+                  Write-Output ("ORIGINAL_CLIENT_OWN_DESCRIPTOR_IMAGE_BUILT: pid={0} descriptors={1} candidate_server_matches={2} client_only={3} recv_tables_unresolved={1}; independent native 24-byte descriptors, NOT engine-published" -f $witnessPid,$count,$pm.Groups[1].Value,$um.Groups[1].Value)
+                } else {
+                  Write-Warning ("ORIGINAL_CLIENT_OWN_DESCRIPTOR_IMAGE_UNPROVEN: pid={0} candidate ID diagnostics missing" -f $witnessPid)
+                }
+              } else {
+                Write-Warning ("ORIGINAL_CLIENT_OWN_DESCRIPTOR_IMAGE_UNPROVEN: pid={0} client/server name pairing evidence missing" -f $witnessPid)
+              }
+            } else {
+              Write-Output ("ORIGINAL_SERVER_OWN_DESCRIPTOR_IMAGE_BUILT: pid={0} descriptors={1} modeled_server_ids=0..163 send_tables_unresolved={1}; independent native 20-byte descriptors, NOT engine-published" -f $witnessPid,$count)
+            }
+          } else {
+            Write-Warning ("ORIGINAL_{0}_OWN_DESCRIPTOR_IMAGE_UNPARSEABLE: pid={1}" -f $descriptorRole.ToUpperInvariant(),$witnessPid)
+          }
+        } elseif ($refused.Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_OWN_DESCRIPTOR_IMAGE_REJECTED: pid={1} source list incomplete, unsafe or incompatible; game getters unchanged" -f $descriptorRole.ToUpperInvariant(),$witnessPid)
+        } else {
+          Write-Warning ("ORIGINAL_{0}_OWN_DESCRIPTOR_IMAGE_UNPROVEN: pid={1} no successful source-authenticated independent descriptor construction observed" -f $descriptorRole.ToUpperInvariant(),$witnessPid)
         }
       }
     }
