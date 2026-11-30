@@ -198,6 +198,28 @@ int main(int argc,char** argv){
            !mutating.state.transition_count&&!mutating.transition&&
            mutating.seq=="(r)(o)Dw(A)(Y)ZEHVG");
 
+    // Identical valid saved handles are not silently deduplicated.
+    Fixture duplicated;duplicated.transition=true;duplicated.state.level_ready=true;
+    unsigned duplicate_handles[2]{0x5000u,0x5000u};
+    duplicated.state.transition_vector=duplicate_handles;
+    duplicated.state.transition_cache=duplicate_handles;
+    duplicated.state.transition_count=duplicated.state.transition_capacity=2;
+    duplicated.state.transition_grow=-1;
+    sin_independent::EntityHandleEntry duplicated_entries[1]{};
+    duplicated_entries[0].serial=5;
+    duplicated_entries[0].entity=reinterpret_cast<CBaseEntity*>(duplicated.actor);
+    RestoreObserver duplicated_observer{&duplicated,nullptr};
+    rc::Bindings duplicated_bind=mutating_bind;
+    duplicated_bind.context=&duplicated_observer;
+    duplicated_bind.entries=duplicated_entries;
+    duplicated_bind.entry_count=1;
+    b=duplicated.bind();rc::Result duplicated_out{};
+    assert(finish_restore(&duplicated.state,&b,&duplicated_bind,&duplicated_out)&&
+           duplicated_out.handles_seen==2&&duplicated_out.entities_restored==2&&
+           duplicated_observer.calls==2&&!duplicated_out.handles_skipped&&
+           duplicated_out.systems_restored==1&&
+           duplicated.seq=="(r)(r)(o)Dw(A)(Y)ZEHVG");
+
     // A restoration callback failure is not a successful load; its engine
     // scope is still closed, state stays active, and repeated delivery fails.
     Fixture rejected;rejected.transition=true;rejected.state.level_ready=true;
