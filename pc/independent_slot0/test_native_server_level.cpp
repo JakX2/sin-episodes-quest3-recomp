@@ -524,6 +524,7 @@ int main(int argc,char** argv){
         float by_index[4]{5.f,1.f,10.f,3.f};
         unsigned queried=0;
         bool fail=false;
+        std::uint16_t* mutate_indices=nullptr;
     } think_times;
     st::Bindings think_bind{};
     think_bind.context=&think_times;
@@ -531,6 +532,7 @@ int main(int argc,char** argv){
         auto& f=*static_cast<ThinkTimes*>(p);
         assert(index<4u && next);
         ++f.queried;
+        if(f.mutate_indices)f.mutate_indices[0]=3u;
         if(f.fail)return 0;
         *next=f.by_index[index];
         return 1;
@@ -600,6 +602,14 @@ int main(int argc,char** argv){
     assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
            !reject_sort_result.completed&&reject_inverse[0]==9u);
     think_times.by_index[0]=5.f;
+    // If a host callback changes the live active-index list, refuse
+    // stale-sort commit. Do not write to the inverse-position map.
+    think_times.mutate_indices=reject_order;
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&reject_order[0]==3u&&
+           reject_order[1]==0u&&reject_inverse[0]==9u);
+    think_times.mutate_indices=nullptr;
+    reject_order[0]=2u;
     // Equal-time sorting is deterministic here but not claimed
     // byte-identical to the original CRT qsort tie permutation.
     think_times.by_index[2]=5.f;
