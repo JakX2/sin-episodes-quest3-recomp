@@ -79,6 +79,27 @@ sin_pc_configure(sin_phase1839_class_registry_snapshot_test
 add_test(NAME sin_phase1839_native_client_server_owned_class_metadata
   COMMAND $<TARGET_FILE:sin_phase1839_class_registry_snapshot_test>)
 
+# Phase1840: owner-only external read-only source ServerClass post-ID
+# lifecycle verifier. This is a separate Win32 process executable:
+# OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION) ONLY;
+# Toolhelp32 loaded-original module path, ReadProcessMemory only.
+# No game DLL or engine code is modified; original binary absent in CI.
+add_executable(sin_phase1840_server_classid_observer
+  src/owner_server_class_id_observer_phase1840.cpp)
+set_target_properties(sin_phase1840_server_classid_observer PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1840_server_classid_observer
+  sin_phase1840_server_classid_observer)
+
+add_executable(sin_phase1840_server_classid_lifecycle_test
+  tests/test_server_class_id_lifecycle_phase1840.cpp)
+set_target_properties(sin_phase1840_server_classid_lifecycle_test PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+sin_pc_configure(sin_phase1840_server_classid_lifecycle_test
+  sin_phase1840_server_classid_lifecycle_test)
+add_test(NAME sin_phase1840_postassignment_server_classids_originalfree
+  COMMAND $<TARGET_FILE:sin_phase1840_server_classid_lifecycle_test>)
+
 # Test-only synthetic originals: NEVER bundle commercial SiN DLL bytes in CI.
 add_library(sin_pc_fake_server SHARED tests/fake_original.c tests/fake_server.def)
 target_compile_definitions(sin_pc_fake_server PRIVATE SIN_PC_FAKE_SERVER=1)
