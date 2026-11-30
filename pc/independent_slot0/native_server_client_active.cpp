@@ -44,6 +44,13 @@ int invoke(State* lifecycle,native_level::State* level,
        !hooks->refresh_looping_sounds||!hooks->scene_client_active)
         return 0;
 
+    // Owner callbacks below are allowed to register or uninstall hooks.
+    // Copy the admitted callback table before making any calls, so a
+    // valid entry-time binding cannot turn into a null later-stage call.
+    // The host still pins each referenced callback context/state.
+    const Bindings prepared=*hooks;
+    hooks=&prepared;
+
     lifecycle->busy=true;
     auto abort=[&]() noexcept -> int {
         lifecycle->busy=false;
