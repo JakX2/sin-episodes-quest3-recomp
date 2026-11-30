@@ -18,8 +18,8 @@ def source_check():
  'CMake source-linked actual DLL targets':(cmake,('src/factory_proxy.c','src/init_witness_phase1828.c','src/client.def','src/server.def','sin_phase1832_client','sin_phase1832_server','SIN_PC_PROXY_CLIENT=1','SIN_PC_PROXY_SERVER=1','native_fake_game_original.cpp','native_fake_source_engine_boot.cpp','fake_client.def','fake_server.def')),
  'Original-free fake full client/server x86 vtables':(fake,('kBootSlotCount=31u','kBootSlotCount=48u','FakeOriginalClientInit','FakeOriginalServerInit','__fastcall','InitReturn','extern "C" void* __cdecl CreateInterface','SIN_PHASE1832_BOOT_FAKE_SERVER','SIN_PHASE1832_BOOT_FAKE_CLIENT')),
  'Actual engine dynamic Windows loader and original Init calls':(engine,('LoadLibraryW(server?L"server.dll":L"client.dll")','"CreateInterface"','ServerInit','ClientInit','__thiscall','server.originalInterface','client.originalInterface','server.setReturn(0u)','client.setReturn(0u)','FreeLibrary(','?Detonate@CGrenadeSpitPoison@@UAEXXZ','GetModuleHandleW(', 'SIN_PC_INIT_WITNESS')),
- 'Original SHA verification never disabled in production proxy':(production,('sin_phase1837_install_original(','sin_original_factory(name, return_code)')),
- 'Original whole DLL SHA pinned even when fake owner DLL is present':(witness,('sin_full_original_sha256(original,server_role)','sin_install_exact(object,(void**)expected_vtable','enable_client_slot29','base+0x0FDC70u','enable_client_slot5','base+0x33FD90u','enable_server_slot10','base+0x589050u'))
+ 'Original SHA verification never disabled in production proxy':(production,('sin_phase1838_install_original(','sin_original_factory(name, return_code)')),
+ 'Original whole DLL SHA pinned even when fake owner DLL is present':(witness,('sin_full_original_sha256(original,server_role)','sin_install_exact(object,(void**)expected_vtable','enable_client_slot29','base+0x0FDC70u','enable_client_slot5','base+0x33FD90u','enable_server_slot10','base+0x589050u','enable_server_slot9','base+0x3D2180u'))
  }
  for label,(text,needles) in checks.items():
   for needle in needles:
