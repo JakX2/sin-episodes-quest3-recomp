@@ -28,7 +28,7 @@ def main():
     native = fixture.parents[1] / "pc" / "independent_slot0"
     source = (native / "server_fixed_difficulty_service.cpp").read_text()
     root = fixture.parents[1]
-    flags = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(native), "-I", str(root / "include")]
+    flags = ["-std=c++17", "-DNDEBUG", "-Wall", "-Wextra", "-Werror", "-I", str(native), "-I", str(root / "include")]
     flags += ["-g", "-fsanitize=address,undefined"] if args.sanitize else ["-O2"]
     with tempfile.TemporaryDirectory(prefix="sin-portable-magnum-") as temp:
         work = Path(temp)

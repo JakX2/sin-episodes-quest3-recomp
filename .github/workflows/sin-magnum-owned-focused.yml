@@ -1,0 +1,72 @@
+name: SiN Magnum owned-state focused validation
+# Run the staged W1 suite without opening another broad historical PR.
+on:
+  push:
+    branches:
+      - staging/sin-magnum-owned-20261130
+    paths:
+      - 'pc/independent_slot0/native_magnum_*.h'
+      - 'pc/independent_slot0/test_magnum_*.h'
+      - 'pc/independent_slot0/test_magnum_inventory_contract.cpp'
+      - 'pc/independent_slot0/test_native_magnum_owned_state.cpp'
+      - 'pc/independent_slot0/server_fixed_difficulty_service.*'
+      - 'pc/independent_slot0/weapon_network_contract.h'
+      - 'pc/independent_slot0/original_ammo_definitions.*'
+      - 'pc/independent_slot0/CMakeLists.txt'
+      - 'include/sin_compat/original_alive_damage.hpp'
+      - 'include/sin_compat/original_bullet_target_dispatch.hpp'
+      - 'include/sin_compat/weapon_entity_io.hpp'
+      - 'src/original_alive_damage.cpp'
+      - 'src/original_bullet_target_dispatch.cpp'
+      - 'research/portable_magnum/**'
+      - '.github/workflows/sin-magnum-owned-focused.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  portable-full-header:
+    name: Full repository header portable fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: GCC portable Magnum and actual header declarations
+        run: python3 research/portable_magnum/run.py --compiler g++
+      - name: Clang sanitized portable Magnum and actual header declarations
+        run: python3 research/portable_magnum/run.py --compiler clang++ --sanitize
+      - name: Standalone inventory contract with full header
+        run: |
+          g++ -std=c++17 -DNDEBUG -O2 -Wall -Wextra -Werror -Ipc/independent_slot0 pc/independent_slot0/test_magnum_inventory_contract.cpp -o /tmp/sin_inventory_test
+          /tmp/sin_inventory_test
+  independent-win32:
+    name: Loaded independent Win32 server DLL Magnum tests
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 test
+        run: cmake -S pc/independent_slot0 -B build-magnum -G "Visual Studio 17 2022" -A Win32
+      - name: Build actual independent server and both Magnum test executables
+        run: >-
+          cmake --build build-magnum --config Release --parallel
+          --target sin_native_magnum_owned_state_test sin_magnum_inventory_contract_test
+      - name: Verify native x86 independent module
+        shell: pwsh
+        run: |
+          $bin = 'build-magnum/bin/Release/server.dll'
+          if (!(Test-Path $bin)) { throw "Independent PE32 server.dll missing" }
+          $pe = [System.IO.File]::ReadAllBytes($bin)
+          if ($pe[0] -ne 0x4D -or $pe[1] -ne 0x5A) { throw 'PE MZ signature missing' }
+          $offset = [BitConverter]::ToInt32($pe,0x3C)
+          if ([BitConverter]::ToUInt16($pe,$offset+4) -ne 0x014c) { throw 'Not native x86 PE32' }
+          $ascii = [System.Text.Encoding]::ASCII.GetString($pe)
+          if ($ascii.Contains('sin_original_server.dll') -or $ascii.Contains('sin_original_client.dll')) {
+            throw 'Unexpected original-game DLL import'
+          }
+      - name: Execute actual Windows DLL loader and contract tests
+        run: >-
+          ctest --test-dir build-magnum -C Release --output-on-failure --no-tests=error
+          -R "^independent_(native_magnum_owned_state|magnum_inventory_contract)$"
