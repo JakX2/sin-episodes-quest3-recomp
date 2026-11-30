@@ -491,6 +491,19 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                                 "server-published-class-list-unavailable",
                                 name,armed?1u:0u);
             }
+            /* Phase1845: optional class-ID compatibility for server
+             * networkable GetServerClass() static original addresses.
+             * Only the original 164 class ID words are synchronized,
+             * after both snapshot and engine-owned ID assignment pass.
+             */
+            if(server_role &&
+               sin_trace_enabled("SIN_PC_MIRROR_SERVER_CLASSIDS")) {
+                const int armed=installed &&
+                    sin_phase1845_enable_server_classid_mirror();
+                sin_trace_event(armed?"server-source-classid-mirror-armed":
+                                "server-source-classid-mirror-unavailable",
+                                name,armed?1u:0u);
+            }
             /* Phase1843: opt-in real client class-list ownership test.
              * The client getter will return 191 OWNED class nodes and
              * copy only authenticated original creator/RecvTable pointers.
