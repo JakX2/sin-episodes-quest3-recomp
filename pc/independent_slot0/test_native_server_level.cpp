@@ -525,6 +525,8 @@ int main(int argc,char** argv){
         unsigned queried=0;
         bool fail=false;
         std::uint16_t* mutate_indices=nullptr;
+        st::State* mutate_descriptor=nullptr;
+        std::uint16_t* mutate_inverse=nullptr;
     } think_times;
     st::Bindings think_bind{};
     think_bind.context=&think_times;
@@ -533,6 +535,8 @@ int main(int argc,char** argv){
         assert(index<4u && next);
         ++f.queried;
         if(f.mutate_indices)f.mutate_indices[0]=3u;
+        if(f.mutate_descriptor)++f.mutate_descriptor->count;
+        if(f.mutate_inverse)f.mutate_inverse[2]=8u;
         if(f.fail)return 0;
         *next=f.by_index[index];
         return 1;
@@ -610,6 +614,41 @@ int main(int argc,char** argv){
            reject_order[1]==0u&&reject_inverse[0]==9u);
     think_times.mutate_indices=nullptr;
     reject_order[0]=2u;
+    // Callback mutation of the list descriptor must NOT drive longer
+    // loops or writes than the originally validated owned allocation.
+    think_times.mutate_descriptor=&reject_sort;
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&reject_sort.count==4u&&
+           reject_order[0]==2u&&reject_order[1]==0u&&
+           reject_order[2]==1u&&reject_inverse[0]==9u);
+    think_times.mutate_descriptor=nullptr;
+    reject_sort.count=3u;
+    // Inverse mapping is owner state too. A callback that mutates a
+    // visited slot cannot be overwritten by the sorted-index commit.
+    think_times.mutate_inverse=reject_inverse;
+    assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
+           !reject_sort_result.completed&&reject_inverse[2]==8u&&
+           reject_inverse[0]==9u&&reject_order[0]==2u&&
+           reject_order[1]==0u&&reject_order[2]==1u);
+    think_times.mutate_inverse=nullptr;
+    reject_inverse[2]=9u;
+    // Mutating just a pointer field must also abort before live writes.
+    std::uint16_t moved_order[3]{3u,3u,3u};
+    st::Bindings pointer_mutator=think_bind;
+    struct PointerMutation {st::State* state;std::uint16_t* target;};
+    PointerMutation changed_pointer{&reject_sort,moved_order};
+    pointer_mutator.context=&changed_pointer;
+    pointer_mutator.next_think_time=[](void* p,std::uint16_t,float* next) noexcept ->int{
+        auto& m=*static_cast<PointerMutation*>(p);
+        m.state->active_indices=m.target;*next=1.f;return 1;
+    };
+    assert(!native_sort(&reject_sort,&pointer_mutator,&reject_sort_result)&&
+           !reject_sort_result.completed&&
+           reject_sort.active_indices==moved_order&&
+           moved_order[0]==3u&&moved_order[1]==3u&&
+           reject_order[0]==2u&&reject_order[1]==0u&&
+           reject_inverse[0]==9u);
+    reject_sort.active_indices=reject_order;
     // Equal-time sorting is deterministic here but not claimed
     // byte-identical to the original CRT qsort tie permutation.
     think_times.by_index[2]=5.f;
