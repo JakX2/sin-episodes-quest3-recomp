@@ -20,11 +20,18 @@ param(
   [switch]$RecompileServerTickInterval,
   [switch]$CaptureClassRegistry,
   [switch]$ObserveEngineModules,
+  [switch]$ObservePostAssignmentServerClassIds,
+  [ValidateRange(2,50)][int]$ClassIdSamples=20,
+  [ValidateRange(100,5000)][int]$ClassIdIntervalMs=750,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($ObservePostAssignmentServerClassIds -and
+    (-not $CaptureClassRegistry -or -not $ObserveEngineModules)) {
+  throw 'ObservePostAssignmentServerClassIds requires CaptureClassRegistry and ObserveEngineModules: source-authenticated server data and live process PID are essential'
+}
 if ($CaptureClassRegistry -and
     (-not $InitWitness -or
      -not $RecompileClientGetAllClasses -or
@@ -78,6 +85,19 @@ $check = @(& $stager -Action Check -GameBin $bin)
 $staged = @($check | Where-Object { $_ -like 'STAGED:*' })
 if ($staged.Count -ne 2) {
   throw "Expected BOTH x86 proxy modules to be staged alongside SHA256-verified originals. Run the documented Install action first."
+}
+
+# Phase1840: external, READ-ONLY class-ID observer. This executable
+# only requests PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, validates
+# the *actual* loaded original server DLL path against the exact
+# SHA-authenticated staged sibling, and never modifies game memory.
+$phase1840Observer = $null
+if ($ObservePostAssignmentServerClassIds) {
+  $phase1840Observer = Join-Path $PSScriptRoot 'proxy\sin_phase1840_server_classid_observer.exe'
+  if (-not (Test-Path -LiteralPath $phase1840Observer -PathType Leaf)) {
+    throw 'Missing independently built Phase1840 read-only observer in proxy folder. Extract the Phase1840 owner kit first.'
+  }
+  $phase1840Observer = (Resolve-Path -LiteralPath $phase1840Observer).ProviderPath
 }
 
 # The Phase615 bridge is optional. Explicit -GruntBridgeProbe verifies an
@@ -255,6 +275,20 @@ try {
       Write-Output ("ORIGINAL_ENGINE_MODULES_OBSERVED: pid={0} engine.dll=1 staged_client.dll=1 staged_server.dll=1; this is MODULE LOAD, not level spawn or reconstructed Init success" -f $game.Id)
     } else {
       Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} staged_client.dll={2} staged_server.dll={3}. A game launcher may spawn a child process; do not infer boot success" -f $game.Id,$sawEngine,$sawClient,$sawServer)
+    }
+    # Phase1840: observe the SAME game PID after its initial DLL load.
+    # This independent x86 helper reads only source ServerClass names
+    # and IDs through ReadProcessMemory, without injection, hooks,
+    # original virtual calls, suspension or any game-file writes.
+    # It requires TWO consecutive 164/164 ID matches after
+    # original engine AssignClassIds to report a completed lifecycle.
+    if ($ObservePostAssignmentServerClassIds) {
+      $originalServer = Join-Path $bin 'sin_original_server.dll'
+      Write-Output ("PHASE1840_SERVER_CLASSID_MONITOR: pid={0} samples={1} interval_ms={2}; read-only cross-process metadata, no game modification" -f $game.Id,$ClassIdSamples,$ClassIdIntervalMs)
+      & $phase1840Observer --pid ([string]$game.Id) --original-server $originalServer --samples ([string]$ClassIdSamples) --interval-ms ([string]$ClassIdIntervalMs)
+      if ($LASTEXITCODE -ne 0) {
+        Write-Warning ("PHASE1840_SERVER_CLASSID_UNPROVEN: pid={0} observer_exit={1}; does not imply any gameplay failure" -f $game.Id,$LASTEXITCODE)
+      }
     }
     # Keep the owner process alive and observable after the bounded
     # module check. Script does not kill, suspend, or attach a debugger.
