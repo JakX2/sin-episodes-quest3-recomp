@@ -59,11 +59,12 @@ inline Status BuildClient(const sin_phase1839::Snapshot& source,
     out.ready=false;
     out.originalHead=0u;
     out.borrowedRecvTables=0u;
+    if(originalHead<0x10000u || read==nullptr)
+        return Status::BadAddress;
     if(!sin_phase1841::SourceSnapshot(source,false))
         return Status::BadSnapshot;
     std::uint32_t last=0u;
-    if(originalHead<0x10000u || !read ||
-       !sin_phase1841::Relocated(
+    if(!sin_phase1841::Relocated(
            ownBase,sizeof(out),sizeof(out)-1u,last))
         return Status::BadAddress;
     std::uint32_t current=originalHead;
