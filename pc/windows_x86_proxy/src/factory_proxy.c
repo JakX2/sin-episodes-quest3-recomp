@@ -412,10 +412,21 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
              */
             const int recompile_server_slot9=server_role &&
                 sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL");
+            /* Phase1856: independently compiled server slot24
+             * IsRestoring() reads the live ORIGINAL state byte without
+             * invoking the commercial method. SHA/vtable/slot checks
+             * are required after the original Init observer installs.
+             * The new replacement is default OFF.
+             */
+            const int recompile_server_slot24=server_role &&
+                sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_IS_RESTORING");
             const int installed=sin_phase1838_install_original(
                 instance,sin_original,server_role,sin_proxy_log_original_init,
                 recompile_slot29,recompile_slot5,
                 recompile_server_slot10,recompile_server_slot9);
+            const int server_slot24_installed=
+                installed && recompile_server_slot24 &&
+                sin_phase1856_enable_server_is_restoring(sin_original);
             sin_trace_event(installed?"init-witness-armed":
                 "init-witness-unavailable",name,(DWORD)(installed?0u:1u));
             if(recompile_slot29)
@@ -434,6 +445,11 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                 sin_trace_event(installed?"server-slot9-recompiled-armed":
                     "server-slot9-recompiled-unavailable",name,
                     installed?9u:1u);
+            if(recompile_server_slot24)
+                sin_trace_event(server_slot24_installed?
+                    "server-slot24-recompiled-armed":
+                    "server-slot24-recompiled-unavailable",name,
+                    server_slot24_installed?24u:1u);
             /* Phase1839: optional, SHA-gated OWNED metadata snapshot
              * of the original live class linked lists. It is
              * read-only and the getter still returns the exact
