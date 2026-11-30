@@ -46,6 +46,23 @@ After the initial original engine module observation, the read-only helper sampl
 
 If not observed, a bounded SERVER_CLASSID_POST_ASSIGNMENT_UNPROVEN verdict is printed with no claim of gameplay failure. No game files or memory are modified by this observer. A repeated unusual signed process exit status AFTER deliberate game-menu exit has not been diagnosed, but the owner reports no gameplay crashes.
 
+## Owner real Windows verification: SUCCESS, 2026-11-30
+
+The owner ran the unchanged, gameplay-proven Phase1839 proxy DLLs using the new **external read-only** Phase1840 Win32 observer in their fixed disposable Windows copy. The user explicitly reports that gameplay worked smoothly, no in-game crashes were experienced, and **they deliberately exited the game themselves**.
+
+**Same actual game process, PID 7792:**
+
+- `PHASE1840_SERVER_CLASSID_MONITOR: pid=7792 samples=20 interval_ms=750` followed by `SERVER_CLASSID_LIFECYCLE: pid=7792 sample=1 classes=164 source_order_match=True ids_matching_index=164 ids_mismatched=0 ids_negative=0 stage=sequential_after_assignment`.
+- `SERVER_CLASSID_POST_ASSIGNMENT_CONFIRMED: pid=7792 classes=164 sequential_ids=164 source_manifest_match=True`. The external helper only emits that marker after **two consecutive** full 164-class name-order and class-ID snapshots.
+- The separate, earlier in-process class-list getter still reports `ORIGINAL_SERVER_REGISTRY_IDS_SEQUENTIAL ... False`, consistent with the previously source-proven original engine order: GetAllServerClasses provides the class head *before* CGameServer::AssignClassIds writes IDs 0..163.
+- `ORIGINAL_CLIENT_REGISTRY_OWNED_SNAPSHOT: pid=7792 class_count=191 source_manifest_match=True`; `ORIGINAL_SERVER_REGISTRY_OWNED_SNAPSHOT: pid=7792 class_count=164 source_manifest_match=True`.
+- All four existing independently compiled game-interface methods were invoked in that same process: server GetTickInterval, server GetAllServerClasses, client GetAllClasses, client GetSpriteSize. Both original client and server Init returned TRUE.
+- The monitor did **not** modify either native game DLL or original engine memory. The original source server/client classes, creators, RecvTables/SendTables and original gameplay remain original-owned.
+
+**Conclusion:** Phase1840's exact 164-class post-assignment ID lifecycle is now verified in the original Windows game. This resolves the apparent pre-assignment/nonsequential Phase1839 diagnostic. It does **NOT** verify an independently reconstructed class registration mechanism: it documents and externally observes the original engine's assignment.
+
+The launcher still issues `ORIGINAL_ENGINE_MODULES_UNPROVEN` from its separate early module-enumeration attempt, but verified same-PID native code and external read-only source-class sampling provide stronger affirmative evidence. The owner-initiated quit is accompanied by signed Windows process exit `-1073741819` (`0xC0000005`); the reason for that status has **not** been diagnosed and must not be described as a reported in-game crash. It may still merit separate shutdown investigation.
+
 ## Broader port status
 
 Original decompilation/research has recovered many useful binary contracts, but independent gameplay still depends on the original engine-owned client/server structs, creators, Recv/Send tables and most executable methods. The project is still in hybrid original-backed Windows execution. Porting to native Windows, Android or Quest3 requires substantial additional independent source, entity lifetimes, networking and game-state work. Phase1840 verifies the server class-ID runtime lifecycle, not engine-publication or independent class registration.
