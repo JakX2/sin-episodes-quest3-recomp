@@ -99,8 +99,11 @@ def main():
     # Original server class getter must never be replaced with this
     # client's published metadata. The 1842 private roots stay private.
     src=FILES["witness"].read_text(encoding="utf-8")
-    assert "g_published_server" not in src
-    assert "g_published_client_classes.nodes[0]" in src
+    # Phase1844 may add a separately opted-in server registry; the
+    # Phase1843 CLIENT getter must still return only client-owned nodes.
+    client_getter=src.split("static void* __fastcall sin_client_get_all_classes_recompiled(",1)[1].split("static int __fastcall sin_client_get_sprite_size_recompiled(",1)[0]
+    assert "g_published_server_classes.nodes[0]" not in client_getter
+    assert "g_published_client_classes.nodes[0]" in client_getter
     # Phase1842 private roots may be built, but must never become engine pointers.
     assert "g_owned_client_recv_roots.roots[0]" not in src
     script=FILES["launcher"].read_text(encoding="utf-8")
