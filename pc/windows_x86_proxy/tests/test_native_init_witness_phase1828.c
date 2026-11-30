@@ -1455,7 +1455,7 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
               recvTables[0].props==(std::uint32_t)(uintptr_t)&recvProps[0],
               "Phase1846 native client prop capture changed engine class/RecvTable"))
         return 0;
-    bool sawClient=false,sawClientNames=false,sawClientDeps=false,sawClientAux=false,sawClientAuxOwned=false,sawClientDeep=false,sawClientNextHop=false;
+    bool sawClient=false,sawClientNames=false,sawClientDeps=false,sawClientAux=false,sawClientAuxOwned=false,sawClientDeep=false,sawClientNextHop=false,sawClientSecondSkipped=false;
     for(i=0u;i<observed;++i) {
         if(strcmp(observations[i],"client-own-root-prop-image-built")==0 &&
            results[i]==939u)sawClient=true;
@@ -1471,8 +1471,10 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
            results[i]==0u)sawClientDeep=true;
         if(strcmp(observations[i],"client-own-next-hop-ready")==0 &&
            results[i]==1u)sawClientNextHop=true;
+        if(strcmp(observations[i],"client-own-second-props-skipped")==0 &&
+           results[i]==1u)sawClientSecondSkipped=true;
     }
-    if(!Check(sawClient && sawClientNames && sawClientDeps && sawClientAux && sawClientAuxOwned && sawClientDeep && sawClientNextHop,
+    if(!Check(sawClient && sawClientNames && sawClientDeps && sawClientAux && sawClientAuxOwned && sawClientDeep && sawClientNextHop && sawClientSecondSkipped,
               "native client 939-property capture or private deps scan missing"))
         return 0;
     sin_phase1828_restore();
@@ -1528,7 +1530,7 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
               serverNodes[0].sendTable==&sendTables[0],
               "Phase1846 native server getter mutated original SendTable"))
         return 0;
-    bool sawServer=false,sawServerNames=false,sawServerDeps=false,sawServerAux=false,sawServerAuxOwned=false,sawServerDeep=false,sawServerNextHop=false;
+    bool sawServer=false,sawServerNames=false,sawServerDeps=false,sawServerAux=false,sawServerAuxOwned=false,sawServerDeep=false,sawServerNextHop=false,sawServerSecondSkipped=false;
     for(i=0u;i<observed;++i) {
         if(strcmp(observations[i],"server-own-root-prop-image-built")==0 &&
            results[i]==858u)sawServer=true;
@@ -1544,8 +1546,10 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
            results[i]==0u)sawServerDeep=true;
         if(strcmp(observations[i],"server-own-next-hop-ready")==0 &&
            results[i]==1u)sawServerNextHop=true;
+        if(strcmp(observations[i],"server-own-second-props-skipped")==0 &&
+           results[i]==1u)sawServerSecondSkipped=true;
     }
-    if(!Check(sawServer && sawServerNames && sawServerDeps && sawServerAux && sawServerAuxOwned && sawServerDeep && sawServerNextHop,
+    if(!Check(sawServer && sawServerNames && sawServerDeps && sawServerAux && sawServerAuxOwned && sawServerDeep && sawServerNextHop && sawServerSecondSkipped,
               "native server 858-property capture or private deps scan missing"))
         return 0;
     sin_phase1828_restore();

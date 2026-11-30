@@ -27,6 +27,7 @@
 #include "owned_aux_network_props_phase1851.hpp"
 #include "aux_child_pointer_census_phase1852.hpp"
 #include "next_hop_aux_network_survey_phase1853.hpp"
+#include "owned_next_hop_network_props_phase1854.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -102,6 +103,14 @@ static volatile LONG g_private_prop_state=0; /* 0 idle,1 copying,2 complete,3 re
  */
 static sin_phase1851::ClientImage g_private_client_aux_props={};
 static sin_phase1851::ServerImage g_private_server_aux_props={};
+/* Phase1855: independently cloned SECOND-HOP Source child metadata.
+ * Owner Phase1853 PID 6472 verified 4 client tables / 145 RecvProps,
+ * 4 server tables / 144 SendProps and 2 server array descriptors.
+ * Private BSS only. Never return the cloned networking graph to the
+ * engine; callback words and deeper nested pointers are borrowed.
+ */
+static sin_phase1851::ClientImage g_private_client_second_props={};
+static sin_phase1851::ServerImage g_private_server_second_props={};
 /* Phase1843: opt-in real engine use of independently allocated CLIENT
  * descriptors, while retaining original SHA-pinned creators/RecvTables.
  * This is a true class-registry handoff, unlike private Phase1841/1842.
@@ -1187,6 +1196,113 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
                         sin_log(server?"server-own-next-hop-array-rejected":
                                        "client-own-next-hop-array-rejected",
                                 second.children.arrayRejected);
+                        /* Phase1855 owner-proof gate: clone second-hop
+                         * child records ONLY after the same authentic
+                         * source-built metadata cardinalities observed
+                         * in Phase1853's original-game run. Source's
+                         * currently active serializer, callback and
+                         * table pointers are untouched. Original-free
+                         * fake-Source (0 next hops) is explicitly
+                         * skipped; portable C++ covers positive clones.
+                         */
+                        const bool ownerShape=
+                            second.children.tableEdges==4u &&
+                            second.children.tableUnique==4u &&
+                            second.children.arrayEdges==(server?2u:0u) &&
+                            second.children.tableValid==4u &&
+                            second.children.tableRejected==0u &&
+                            second.children.tableDeclaredProps==
+                                (server?144u:145u) &&
+                            second.children.arrayUnique==
+                                (server?2u:0u) &&
+                            second.children.arrayValid==
+                                (server?2u:0u) &&
+                            second.children.arrayRejected==0u &&
+                            second.candidateDescriptors.tableEdges==0u &&
+                            second.candidateDescriptors.arrayEdges==0u &&
+                            second.candidateDescriptors.tableRejected==0u &&
+                            second.candidateDescriptors.arrayRejected==0u;
+                        if(ownerShape) {
+                            sin_phase1854::Status cloneStatus=
+                                sin_phase1854::Status::BadSnapshot;
+                            bool cloneValid=false;
+                            std::uint32_t imageTables=0u;
+                            std::uint32_t imageProps=0u;
+                            std::uint32_t imageArrays=0u;
+                            if(server) {
+                                const auto rb=(uintptr_t)&g_private_sendprop_image;
+                                const auto ab=(uintptr_t)&g_private_server_aux_props;
+                                const auto nb=(uintptr_t)&g_private_server_second_props;
+                                if(rb<=UINT32_MAX && ab<=UINT32_MAX &&
+                                   nb<=UINT32_MAX) {
+                                    cloneStatus=sin_phase1854::BuildServer(
+                                        g_private_sendprop_image,
+                                        (std::uint32_t)rb,
+                                        g_private_server_aux_props,
+                                        (std::uint32_t)ab,(std::uint32_t)nb,
+                                        sin_phase1839_read_original,NULL,
+                                        g_private_server_second_props);
+                                    cloneValid=cloneStatus==
+                                        sin_phase1854::Status::Ok &&
+                                        sin_phase1851::ValidateServer(
+                                            g_private_server_second_props,
+                                            (std::uint32_t)nb);
+                                } else cloneStatus=
+                                    sin_phase1854::Status::BadAddress;
+                                imageTables=g_private_server_second_props.tables;
+                                imageProps=g_private_server_second_props.childCount;
+                                imageArrays=g_private_server_second_props.arrayCount;
+                            } else {
+                                const auto rb=(uintptr_t)&g_private_recvprop_image;
+                                const auto ab=(uintptr_t)&g_private_client_aux_props;
+                                const auto nb=(uintptr_t)&g_private_client_second_props;
+                                if(rb<=UINT32_MAX && ab<=UINT32_MAX &&
+                                   nb<=UINT32_MAX) {
+                                    cloneStatus=sin_phase1854::BuildClient(
+                                        g_private_recvprop_image,
+                                        (std::uint32_t)rb,
+                                        g_private_client_aux_props,
+                                        (std::uint32_t)ab,(std::uint32_t)nb,
+                                        sin_phase1839_read_original,NULL,
+                                        g_private_client_second_props);
+                                    cloneValid=cloneStatus==
+                                        sin_phase1854::Status::Ok &&
+                                        sin_phase1851::ValidateClient(
+                                            g_private_client_second_props,
+                                            (std::uint32_t)nb);
+                                } else cloneStatus=
+                                    sin_phase1854::Status::BadAddress;
+                                imageTables=g_private_client_second_props.tables;
+                                imageProps=g_private_client_second_props.childCount;
+                                imageArrays=g_private_client_second_props.arrayCount;
+                            }
+                            if(cloneValid &&
+                               imageTables==second.children.tableUnique &&
+                               imageProps==second.children.tableDeclaredProps &&
+                               imageArrays==second.children.arrayUnique) {
+                                sin_log(server?"server-own-second-props-ready":
+                                               "client-own-second-props-ready",1u);
+                                sin_log(server?"server-own-second-props-tables":
+                                               "client-own-second-props-tables",
+                                        imageTables);
+                                sin_log(server?"server-own-second-props-children":
+                                               "client-own-second-props-children",
+                                        imageProps);
+                                sin_log(server?"server-own-second-props-arrays":
+                                               "client-own-second-props-arrays",
+                                        imageArrays);
+                            } else {
+                                sin_log(server?"server-own-second-props-rejected":
+                                               "client-own-second-props-rejected",
+                                        (DWORD)(cloneStatus!=
+                                                sin_phase1854::Status::Ok?
+                                                cloneStatus:
+                                                sin_phase1854::Status::InvalidImage));
+                            }
+                        } else {
+                            sin_log(server?"server-own-second-props-skipped":
+                                           "client-own-second-props-skipped",1u);
+                        }
                     } else {
                         sin_log(server?"server-own-next-hop-unavailable":
                                        "client-own-next-hop-unavailable",1u);
@@ -1539,6 +1655,14 @@ static int sin_install_exact(
     g_private_server_aux_props.tables=0u;
     g_private_server_aux_props.childCount=0u;
     g_private_server_aux_props.arrayCount=0u;
+    g_private_client_second_props.ready=false;
+    g_private_client_second_props.tables=0u;
+    g_private_client_second_props.childCount=0u;
+    g_private_client_second_props.arrayCount=0u;
+    g_private_server_second_props.ready=false;
+    g_private_server_second_props.tables=0u;
+    g_private_server_second_props.childCount=0u;
+    g_private_server_second_props.arrayCount=0u;
     InterlockedExchange(&g_published_client_requested,0L);
     InterlockedExchange(&g_published_client_state,0L);
     InterlockedExchange(&g_published_client_return_logged,0L);

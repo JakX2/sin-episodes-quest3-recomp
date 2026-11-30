@@ -16,9 +16,12 @@
  * matching RecvProp, deeper table/array links and all serializer
  * behavior remain borrowed. Nothing is engine-published or executed.
  *
- * Deliberately NOT yet invoked from the original-game proxy:
- * Phase1853 owner gameplay evidence must first validate next-hop
- * Source header counts before exposing this capture path to users.
+ * Phase1855 now calls this previously original-free tested
+ * builder in PRIVATE production BSS, only after authentic Phase1853
+ * owner gameplay validated the exact 4+4 second-hop tables, 145/144
+ * child counts and two server array candidate descriptors. The
+ * caller must enforce that fail-closed source-cardinality gate.
+ * Original engine networking/callbacks/serializers remain borrowed.
  */
 #include "next_hop_aux_network_survey_phase1853.hpp"
 #include <cstddef>
