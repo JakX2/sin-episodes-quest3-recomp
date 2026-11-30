@@ -68,19 +68,6 @@ enum class Status : std::uint32_t {
     Capacity=7u,
     InvalidImage=8u
 };
-inline bool SameType(const std::uint8_t* /*unused*/) noexcept {
-    return true; /* all type checks are in CaptureProp */
-}
-
-/* No large source-derived objects, names or pointer keys in Report. */
-struct Report final {
-    std::uint32_t sourceRootProps;
-    std::uint32_t auxiliaryTables;
-    std::uint32_t auxiliaryChildProps;
-    std::uint32_t auxiliaryArrayDescriptors;
-    bool ready;
-};
-
 template<bool Server,typename RootImage,typename Target>
 inline Status Build(const RootImage& roots,std::uint32_t rootBase,
                     std::uint32_t ownBase,sin_phase1839::ReadFn read,
