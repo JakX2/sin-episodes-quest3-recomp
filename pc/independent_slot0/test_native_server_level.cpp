@@ -1,4 +1,6 @@
 #include "native_server_level.h"
+#include "native_server_restore_completion.h"
+#include "native_server_game_frame.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -65,8 +67,99 @@ int main(int argc,char** argv){
     Fixture saved;saved.transition=true;saved.load=true;b=saved.bind();a={saved.map,"entities","SE1_intro03","landmark",true,false};
     assert(api->level_init(&saved.state,&a,&b,&o)&&o.descriptor==4&&o.load_success&&!o.parsed&&o.restored&&o.finalized&&o.queued==2&&saved.seq=="[PCEWDFLRXSKTMD]");
     assert(api->server_activate(&saved.state,&b,&o)&&o.activation_skipped&&!saved.state.activation_attempted);
-    saved.transition=false;saved.seq.clear();
-    assert(api->server_activate(&saved.state,&b,&o)&&o.completed&&saved.seq=="w(A)(Y)ZEHVG");
+    // Phase1857: exercise the *native completion routine*, not a manually
+    // cleared flag. All three native subsystems share saved.transition.
+    const auto finish_restore=reinterpret_cast<sin_port::native_restore_completion::Invoke>(
+        GetProcAddress(server,sin_port::native_restore_completion::export_name));
+    assert(finish_restore&&!GetProcAddress(client,sin_port::native_restore_completion::export_name));
+    namespace rc=sin_port::native_restore_completion;
+    namespace nf=sin_port::native_game_frame;
+    const auto frame_get=reinterpret_cast<nf::GetApi>(GetProcAddress(server,nf::export_name));
+    assert(frame_get&&!GetProcAddress(client,nf::export_name));
+    const auto* frame_api=frame_get(1,sizeof(nf::Api));assert(frame_api);
+
+    // Gated GameFrame must do no work while still restoring.
+    struct FrameObserver {bool* transition;std::string sequence;};
+    FrameObserver frame_observer{&saved.transition,{}};
+    nf::Globals frame_globals{0,0,0,10,.125f,1,80,.125f};
+    bool frame_skip=false,frame_profile=false;int frame_double=0,frame_think=0;unsigned frame_depth=0;
+    nf::State frame_state{&frame_globals,&saved.transition,&frame_skip,&frame_double,
+        &frame_think,&frame_profile,&frame_depth};
+    nf::Bindings frame_bind{};frame_bind.context=&frame_observer;
+    frame_bind.scope=[](void* p,const char* name,bool enter) noexcept ->int{
+        auto& f=*static_cast<FrameObserver*>(p);
+        if(!std::strcmp(name,"CServerGameDLL::GameFrame"))f.sequence+=enter?'[':']';
+        else if(!std::strcmp(name,"Physics_RunThinkFunctions"))f.sequence+=enter?'(':')';
+        else if(!std::strcmp(name,"ServiceEventQueue()"))f.sequence+=enter?'{':'}';
+        else assert(false);
+        return 1;
+    };
+    frame_bind.cleanup=[](void* p) noexcept ->int{auto& f=*static_cast<FrameObserver*>(p);assert(!*f.transition);f.sequence+='c';return 1;};
+    frame_bind.pre_systems=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='S';return 1;};
+    frame_bind.pre_actors=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='P';return 1;};
+    frame_bind.manager=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='M';return 1;};
+    frame_bind.engine_begin=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='B';return 1;};
+    frame_bind.post_systems=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='s';return 1;};
+    frame_bind.event_service=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='Q';return 1;};
+    frame_bind.post_cleanup=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='z';return 1;};
+    frame_bind.frame_tail=[](void* p) noexcept ->int{static_cast<FrameObserver*>(p)->sequence+='T';return 1;};
+    nf::Result frame_out{};
+    assert(frame_api->run(false,&frame_state,&frame_bind,&frame_out)&&frame_out.completed&&
+           frame_out.transition&&frame_observer.sequence=="[]");
+    frame_observer.sequence.clear();
+
+    // LevelInit reset old owned storage; model a fresh handle supplied by the
+    // independent save loader after the loaded level's entities were restored.
+    saved.storage=0x2000u;
+    saved.state.transition_vector=&saved.storage;
+    saved.state.transition_cache=&saved.storage;
+    saved.state.transition_count=saved.state.transition_capacity=1;
+    saved.state.transition_grow=0;
+    sin_independent::EntityHandleEntry restored_entries[1]{};
+    restored_entries[0].serial=2;
+    restored_entries[0].entity=reinterpret_cast<CBaseEntity*>(saved.actor);
+    rc::Bindings restored{};
+    restored.context=&saved;restored.entries=restored_entries;restored.entry_count=1;
+    restored.restore_entity=[](void* p,void* entity) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(f.transition&&entity==f.actor);
+        f.seq+='r';return 1;
+    };
+    restored.restore_system=[](void* p,void* system) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(f.transition&&system==&f.system);
+        f.seq+='o';return 1;
+    };
+    b.cleanup=[](void* p) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition);
+        f.seq+='D';return 1;
+    };
+    b.activate=[](void* p,void* entity) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition&&entity==f.actor);
+        f.seq+='A';return 1;
+    };
+    b.system_activate=[](void* p,void* sys) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition&&sys==&f.system);
+        f.seq+='Y';return 1;
+    };
+    saved.seq.clear();
+    rc::Result restored_out{};
+    assert(finish_restore(&saved.state,&b,&restored,&restored_out)&&restored_out.completed&&
+           restored_out.entities_restored==1&&restored_out.systems_restored==1&&
+           restored_out.handles_seen==1&&!restored_out.handles_skipped&&
+           restored_out.vector_released&&restored_out.flag_cleared&&restored_out.cleanup_called&&
+           restored_out.activation.completed&&restored_out.activation.activated==1&&
+           restored_out.scopes_entered==2&&restored_out.scopes_closed==2&&
+           !saved.transition&&saved.state.activated&&saved.state.transition_count==0&&
+           !saved.state.transition_vector&&saved.state.transition_capacity==0&&
+           saved.seq=="(r)F(o)Dw(A)(Y)ZEHVG");
+    // No duplicate restoration or second activation on repeated inactive finish.
+    saved.seq.clear();
+    assert(finish_restore(&saved.state,&b,&restored,&restored_out)&&restored_out.inactive&&
+           restored_out.completed&&saved.seq.empty());
+    // GameFrame now resumes with exactly the same live owned transition bit.
+    assert(frame_api->run(false,&frame_state,&frame_bind,&frame_out)&&frame_out.completed&&
+           !frame_out.transition&&frame_out.pre_systems&&frame_out.pre_actors&&
+           frame_out.event_called&&frame_out.tail&&frame_out.cleanup_calls==3&&
+           frame_observer.sequence=="[cSPMB(c)s{Q}czT]");
     Fixture missing;b=missing.bind();a={missing.map,"entities",nullptr,nullptr,true,false};
     assert(api->level_init(&missing.state,&a,&b,&o)&&o.descriptor==2&&o.load_called&&!o.load_success&&o.parsed&&!o.restored&&!o.queued);
     Fixture background;b=background.bind();a={background.map,"entities",nullptr,nullptr,false,true};
