@@ -5,6 +5,8 @@ on:
       - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
       - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
       - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'pc/windows_x86_proxy/src/owned_next_hop_network_props_phase1854.hpp'
+      - 'research/tools/audit_sin_owned_next_hop_network_props_phase1854.py'
       - 'pc/windows_x86_proxy/src/next_hop_aux_network_survey_phase1853.hpp'
       - 'research/tools/audit_sin_next_hop_network_survey_phase1853.py'
       - 'pc/windows_x86_proxy/src/aux_child_pointer_census_phase1852.hpp'
@@ -123,6 +125,8 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_server_classid_mirror_phase1845.cpp -o /tmp/sin-phase1845-mirror
           /tmp/sin-phase1845-mirror
+      - name: Phase1854 source-only private second-hop Source property record ownership audit
+        run: python3 research/tools/audit_sin_owned_next_hop_network_props_phase1854.py --self-test
       - name: Phase1853 private guarded second-hop Source header-only survey audit
         run: python3 research/tools/audit_sin_next_hop_network_survey_phase1853.py --self-test
       - name: Phase1852 private auxiliary-child and array-candidate raw pointer classification source audit
@@ -199,6 +203,8 @@ jobs:
         run: python research/tools/audit_sin_published_server_classes_phase1844.py --self-test
       - name: Phase1845 original static server IDs mirror production SHA guard, all 164 names and no partial source mutation audit
         run: python research/tools/audit_sin_server_classid_mirror_phase1845.py --self-test
+      - name: Phase1854 original-free source-only 60B/76B second-hop property copies and fail-closed read gate audit
+        run: python research/tools/audit_sin_owned_next_hop_network_props_phase1854.py --self-test
       - name: Phase1853 original-free bounded guarded next-hop table and array descriptor first-header audit
         run: python research/tools/audit_sin_next_hop_network_survey_phase1853.py --self-test
       - name: Phase1852 original-free no-dereference 696/681+11 auxiliary deep raw pointer graph source audit
