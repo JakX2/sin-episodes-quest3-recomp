@@ -110,3 +110,24 @@ The staged CMake build also registers `independent_magnum_inventory_contract`.
 No retail code, original assets, actual game firing/damage, or network
 publication was exercised. The next gameplay boundary is game-frame
 admission with the real live player/weapon owner and actual firing effects.
+
+
+### Additional local execution evidence
+
+After the shared-inventory commit, the expanded 20-case DLL-loader test was
+actually executed against the portable dynamically loaded module under both
+GCC -O2 and Clang ASan/UBSan (warnings treated as errors): **20/20 passed
+in each build**. Both the changed adapter and expanded test matched their
+committed Git blob hashes. The ammo and secondary attack source slices
+matched the baseline exactly; the fixture and both original-ammo-definition
+source/header files matched the repository blobs as well. This supersedes
+the pending local expanded-fixture statement above, but does NOT supersede
+the pending full-checkout header/Win32 DLL test. The local API declaration
+subset and map/campaign fixture remain substitutions, as previously noted.
+
+The separate eight-case adapter contract test also passed both compilers.
+The actual recovered functions confirmed cross-weapon shared reserve
+depletion, independent timers, cross-weapon reentrancy refusal, and
+character-wide refusal after an uncertain fire callback. These are
+experiment-verified portable code results, not proof of actual engine
+invocation, input gating, damage or active networking.
