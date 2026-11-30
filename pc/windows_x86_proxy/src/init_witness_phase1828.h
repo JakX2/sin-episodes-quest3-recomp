@@ -104,6 +104,16 @@ int sin_phase1838_install_original(
     int enable_server_slot10,
     int enable_server_slot9);
 
+/* Phase1856: extra optional independently compiled original 2006
+ * ServerGameDLL003 slot24 IsRestoring() native x86 method.
+ * The SHA-authenticated original method returns ONE volatile byte
+ * from the original module's current BSS save/restore state.
+ * This substitutes the method, NOT its mutable game state.
+ * Requires prior successful exact authenticated server Init install.
+ * A mismatched slot, module, vtable or unreadable byte fails closed.
+ */
+int sin_phase1856_enable_server_is_restoring(HMODULE original_module);
+
 /* Phase1839: opt-in, read-only snapshot into our OWN C++ data, without
  * altering the original GetAllClasses/GetAllServerClasses return value.
  * Requires prior successful authentic whole-original SHA/vtable install
@@ -188,6 +198,16 @@ int sin_phase1837_install_synthetic_server_slot10(
     void *test_object,void **expected_test_vtable,
     void *expected_test_slot_zero,void *expected_test_slot10,
     const void *synthetic_global,SinPhase1828Trace observer);
+
+/* Phase1856 original-free x86 slot24 IsRestoring() dynamic-byte
+ * replacement with strict synthetic source method/value gates.
+ * The production function NEVER permits this bypass.
+ */
+int sin_phase1856_install_synthetic_server_is_restoring(
+    void *test_object,void **expected_test_table,
+    void *expected_test_slot_zero,void *expected_test_slot24,
+    const volatile unsigned char *synthetic_state,
+    SinPhase1828Trace observer);
 
 /* Test-only fake CommandLine IAT, source table, and optional slot10. */
 int sin_phase1838_install_synthetic_server_tickrate(
