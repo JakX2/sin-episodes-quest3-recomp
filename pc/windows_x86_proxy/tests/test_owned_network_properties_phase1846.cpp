@@ -26,7 +26,7 @@ constexpr std::uint32_t kProps=0x10000u;
 constexpr std::uint32_t kPropNames=0x30000u;
 constexpr std::uint32_t kClassNames=0x50000u;
 constexpr std::uint32_t kTableNames=0x60000u;
-constexpr std::size_t kBytes=0x80000u;
+constexpr std::size_t kBytes=0xb0000u;
 struct FakeMemory { std::uint8_t bytes[kBytes]{}; };
 static FakeMemory fake;
 /* Keep large binary source fixtures OUT of the default Win32 1MB stack. */
@@ -1286,6 +1286,213 @@ int main() {
           !nextServerOwned.ready,
           "Phase1854 malformed borrowed first-hop image led to an unsafe read"))
         return 611;
+
+    // Phase1855: exercise the exact Phase1853 owner-game second-hop
+    // cardinalities in independent synthetic PE32 memories. This
+    // catches stride/relocation, 145/144-prop aggregate and second
+    // array-descriptor buffer errors before any original DLL execution.
+    // These are invented synthetic records, NOT retail source bytes.
+    constexpr std::uint32_t kSecondTables=kBase+0x76000u;
+    constexpr std::uint32_t kSecondTableNames=kBase+0x77000u;
+    constexpr std::uint32_t kSecondProps=kBase+0x80000u;
+    constexpr std::uint32_t kSecondPropNames=kBase+0x90000u;
+    constexpr std::uint32_t kSecondArrays=kBase+0xa1000u;
+    constexpr std::uint32_t kSecondArrayNames=kBase+0xa2000u;
+    {
+        Setup(false);
+        if(!Check(sin_phase1846::BuildClient(
+            source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+              sin_phase1846::Status::Ok,
+              "Phase1855 client root fixture failed"))return 700;
+        sin_phase1842::RecvTable32 firstTable{};
+        firstTable.props=auxPropsAddr;
+        firstTable.propCount=4;
+        firstTable.name=auxTableNameAddr;
+        Write(auxTableAddr,&firstTable,sizeof(firstTable));
+        Write(auxTableNameAddr,kAuxRecvName,sizeof(kAuxRecvName));
+        const std::uint32_t firstNames=kBase+0x74000u;
+        for(std::uint32_t j=0u;j<4u;++j) {
+            const std::uint32_t nm=firstNames+j*64u;
+            const std::uint32_t type=5u;
+            std::uint8_t raw[sin_phase1846::kRecvSize]{};
+            std::memcpy(raw,&nm,4u);
+            std::memcpy(raw+4u,&type,4u);
+            Write(auxPropsAddr+j*sin_phase1846::kRecvSize,raw,sizeof(raw));
+            char label[32]{};
+            (void)std::snprintf(label,sizeof(label),"m_Phase1855FirstC%u",j);
+            Write(nm,label,std::strlen(label)+1u);
+        }
+        std::memcpy(clients.data[clientType5[0]]+
+          offsetof(sin_phase1849::RecvProp32,dataTable),&clientAux,4u);
+        if(!Check(sin_phase1851::BuildClient(
+              clients,kOwnClient,kOwnAuxClient,Read,&fake,auxClientOwned)==
+                  sin_phase1851::Status::Ok &&
+              auxClientOwned.childCount==4u,
+              "Phase1855 client first-level source descriptors invalid"))
+            return 701;
+        const std::uint32_t sizes[4]={36u,36u,36u,37u};
+        std::uint32_t first=0u;
+        for(std::uint32_t t=0u;t<4u;++t) {
+            const std::uint32_t tbl=kSecondTables+t*20u;
+            const std::uint32_t tblName=kSecondTableNames+t*64u;
+            sin_phase1842::RecvTable32 h{};
+            h.props=kSecondProps+first*sin_phase1846::kRecvSize;
+            h.propCount=static_cast<std::int32_t>(sizes[t]);
+            h.name=tblName;
+            Write(tbl,&h,sizeof(h));
+            char tn[32]{};
+            (void)std::snprintf(tn,sizeof(tn),"DT_Phase1855_Client_%u",t);
+            Write(tblName,tn,std::strlen(tn)+1u);
+            std::memcpy(auxClientOwned.children[t]+
+                offsetof(sin_phase1849::RecvProp32,dataTable),
+                &tbl,4u);
+            first+=sizes[t];
+        }
+        for(std::uint32_t j=0u;j<145u;++j) {
+            const std::uint32_t nm=kSecondPropNames+j*64u;
+            const std::uint32_t type=0u;
+            std::uint8_t raw[sin_phase1846::kRecvSize]{};
+            std::memcpy(raw,&nm,4u);
+            std::memcpy(raw+4u,&type,4u);
+            Write(kSecondProps+j*sin_phase1846::kRecvSize,
+                  raw,sizeof(raw));
+            char label[32]{};
+            (void)std::snprintf(label,sizeof(label),"m_SecondRecv_%u",j);
+            Write(nm,label,std::strlen(label)+1u);
+        }
+        std::memcpy(&originalClient,&fake,sizeof(fake));
+        if(!Check(sin_phase1854::BuildClient(
+              clients,kOwnClient,auxClientOwned,kOwnAuxClient,
+              kOwnNextClient,Read,&fake,nextClientOwned)==
+                  sin_phase1854::Status::Ok &&
+              sin_phase1851::ValidateClient(
+                  nextClientOwned,kOwnNextClient) &&
+              nextClientOwned.tables==4u &&
+              nextClientOwned.childCount==145u &&
+              nextClientOwned.arrayCount==0u &&
+              nextClientOwned.first[0]==0u &&
+              nextClientOwned.first[4]==145u &&
+              std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+              "Phase1855 client real-owner-sized 4 tables/145 properties failed"))
+            return 702;
+        const std::uint32_t badSourceName=0u;
+        WriteWord(kSecondProps+144u*sin_phase1846::kRecvSize,
+                  badSourceName);
+        if(!Check(sin_phase1854::BuildClient(
+              clients,kOwnClient,auxClientOwned,kOwnAuxClient,
+              kOwnNextClient,Read,&fake,nextClientOwned)==
+                  sin_phase1854::Status::InvalidProp &&
+              !nextClientOwned.ready,
+              "Phase1855 late client child corruption not rejected"))
+            return 703;
+    }
+    {
+        Setup(true);
+        if(!Check(sin_phase1846::BuildServer(
+            source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+              sin_phase1846::Status::Ok,
+              "Phase1855 server root fixture failed"))return 704;
+        sin_phase1842::SendTable32 firstTable{};
+        firstTable.props=auxPropsAddr;
+        firstTable.propCount=6;
+        firstTable.name=auxTableNameAddr;
+        Write(auxTableAddr,&firstTable,sizeof(firstTable));
+        Write(auxTableNameAddr,kAuxSendName,sizeof(kAuxSendName));
+        const std::uint32_t firstNames=kBase+0x74000u;
+        for(std::uint32_t j=0u;j<6u;++j) {
+            const std::uint32_t nm=firstNames+j*64u;
+            const std::uint32_t type=j<4u?5u:4u;
+            const std::uint32_t vt=0x50070000u;
+            std::uint8_t raw[sin_phase1846::kSendSize]{};
+            std::memcpy(raw,&vt,4u);
+            std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+            std::memcpy(raw+sin_phase1848_abi::kNameOffset,&nm,4u);
+            Write(auxPropsAddr+j*sin_phase1846::kSendSize,raw,sizeof(raw));
+            char label[32]{};
+            (void)std::snprintf(label,sizeof(label),"m_Phase1855FirstS%u",j);
+            Write(nm,label,std::strlen(label)+1u);
+        }
+        std::memcpy(servers.data[serverType5[0]]+
+          offsetof(sin_phase1848_abi::SendProp32,dataTable),
+          &serverAux,4u);
+        if(!Check(sin_phase1851::BuildServer(
+              servers,kOwnServer,kOwnAuxServer,Read,&fake,auxServerOwned)==
+                  sin_phase1851::Status::Ok &&
+              auxServerOwned.childCount==6u,
+              "Phase1855 server first-level source descriptors invalid"))
+            return 705;
+        for(std::uint32_t t=0u;t<4u;++t) {
+            const std::uint32_t tbl=kSecondTables+t*20u;
+            const std::uint32_t tn=kSecondTableNames+t*64u;
+            sin_phase1842::SendTable32 h{};
+            h.props=kSecondProps+(t*36u)*sin_phase1846::kSendSize;
+            h.propCount=36;
+            h.name=tn;
+            Write(tbl,&h,sizeof(h));
+            char label[32]{};
+            (void)std::snprintf(label,sizeof(label),"DT_Phase1855_Server_%u",t);
+            Write(tn,label,std::strlen(label)+1u);
+            std::memcpy(auxServerOwned.children[t]+
+               offsetof(sin_phase1848_abi::SendProp32,dataTable),
+               &tbl,4u);
+        }
+        for(std::uint32_t j=0u;j<144u;++j) {
+            const std::uint32_t nm=kSecondPropNames+j*64u;
+            const std::uint32_t type=0u;
+            const std::uint32_t vt=0x50070000u;
+            std::uint8_t raw[sin_phase1846::kSendSize]{};
+            std::memcpy(raw,&vt,4u);
+            std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+            std::memcpy(raw+sin_phase1848_abi::kNameOffset,&nm,4u);
+            Write(kSecondProps+j*sin_phase1846::kSendSize,
+                  raw,sizeof(raw));
+            char label[32]{};
+            (void)std::snprintf(label,sizeof(label),"m_SecondSend_%u",j);
+            Write(nm,label,std::strlen(label)+1u);
+        }
+        for(std::uint32_t j=0u;j<2u;++j) {
+            const std::uint32_t ptr=kSecondArrays+j*sin_phase1846::kSendSize;
+            const std::uint32_t nm=kSecondArrayNames+j*64u;
+            const std::uint32_t vt=0x50070000u;
+            const std::uint32_t type=0u;
+            std::uint8_t raw[sin_phase1846::kSendSize]{};
+            std::memcpy(raw,&vt,4u);
+            std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+            std::memcpy(raw+sin_phase1848_abi::kNameOffset,&nm,4u);
+            Write(ptr,raw,sizeof(raw));
+            char name[32]{};
+            (void)std::snprintf(name,sizeof(name),"m_SecondArray_%u",j);
+            Write(nm,name,std::strlen(name)+1u);
+            std::memcpy(auxServerOwned.children[4u+j]+
+               offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+               &ptr,4u);
+        }
+        std::memcpy(&originalServer,&fake,sizeof(fake));
+        if(!Check(sin_phase1854::BuildServer(
+              servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+              kOwnNextServer,Read,&fake,nextServerOwned)==
+                  sin_phase1854::Status::Ok &&
+              sin_phase1851::ValidateServer(
+                  nextServerOwned,kOwnNextServer) &&
+              nextServerOwned.tables==4u &&
+              nextServerOwned.childCount==144u &&
+              nextServerOwned.arrayCount==2u &&
+              nextServerOwned.first[0]==0u &&
+              nextServerOwned.first[4]==144u &&
+              std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+              "Phase1855 server real-owner-sized 4 tables/144 props+2 arrays failed"))
+            return 706;
+        const std::uint32_t corruptType=8u;
+        WriteWord(kSecondProps+143u*sin_phase1846::kSendSize+
+                  sin_phase1848_abi::kTypeOffset,corruptType);
+        if(!Check(sin_phase1854::BuildServer(
+              servers,kOwnServer,auxServerOwned,kOwnAuxServer,
+              kOwnNextServer,Read,&fake,nextServerOwned)==
+                  sin_phase1854::Status::InvalidProp &&
+              !nextServerOwned.ready,
+              "Phase1855 late server child type corruption not rejected"))
+            return 707;
+    }
     std::puts("PASS Phase1854: original-free independent private second-hop 60B RecvProp/76B SendProp records and names owned, table pointers relocated, bounded dedup, shallow array candidate, 257-child/invalid name/guarded unreadable/malformed snapshot rejected, no Source game publication");
     return 0;
 }
