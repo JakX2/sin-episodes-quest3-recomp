@@ -110,14 +110,19 @@ def validate(blob: bytes, expected_sha256: str) -> None:
          'factory is not a minimal pointer-returning x86 stub')
     instance_va=u32(factory,1)
     vtable_va=u32(pe.view(instance_va,4,'.data'),0)
-    for i in range(3):
+    for i in range(4):
         method_va=u32(pe.view(vtable_va+i*4,4,'.rdata'),0)
         pe.view(method_va,1,'.text')
     clientactive_va=u32(pe.view(vtable_va+8,4,'.rdata'),0)
-    # The public IServerGameClients003 third virtual has two 32-bit
-    # explicit arguments on this 32-bit thiscall interface. Require a
-    # nearby x86 RET 8 followed by padding, not a callable replacement.
-    method=pe.view(clientactive_va,128,'.text')
+    next_method_va=u32(pe.view(vtable_va+12,4,'.rdata'),0)
+    # For this SHA-attested owner image, slot3 begins AFTER slot2. Do not
+    # accept RET 8 from a later unrelated function as slot2's epilogue.
+    need(clientactive_va < next_method_va and
+         next_method_va-clientactive_va <= 128,
+         'ClientActive method span not bounded by the next vtable method')
+    method=pe.view(clientactive_va,next_method_va-clientactive_va,'.text')
+    # Public IServerGameClients003's third virtual has two explicit x86
+    # DWORD arguments. Require a unique RET 8 followed by padding.
     need(method.count(b'\xc2\x08\x00\xcc')==1,
          'ClientActive slot2 has no unique two-argument epilogue')
 
@@ -148,7 +153,7 @@ def synthetic_pe32() -> bytes:
                      b'\xe8\x00\x00\x00\x00\xc3')
     b[0x500:0x506]=b'\xb8'+struct.pack('<I',base+0x3020)+b'\xc3'
     struct.pack_into('<I',b,0xc20,base+0x2060)
-    for i,va in enumerate((base+0x1140,base+0x1160,base+0x1180)):
+    for i,va in enumerate((base+0x1140,base+0x1160,base+0x1180,base+0x11c0)):
         struct.pack_into('<I',b,0x860+4*i,va)
     b[0x580:0x5a4]=b'\x90'*32+b'\xc2\x08\x00\xcc'
     return bytes(b)
