@@ -45,7 +45,7 @@ EXPECTED={
         "sin_phase1841::SourceSnapshot(source,true)",
         "sin_phase1846_types::Type(ordinal)",
         "table.propCount!=count","ReadPropName(",
-        "std::memcpy(data,&ownedNamePtr,sizeof(ownedNamePtr))",
+        "std::memcpy(data+nameOffset,&ownedNamePtr,sizeof(ownedNamePtr))",
         "bool ValidateClient(", "bool ValidateServer(",
         "target.ready=true",
     ),
