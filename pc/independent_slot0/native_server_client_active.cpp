@@ -10,6 +10,10 @@ extern "C" int __cdecl SiN_InvokeServerRestoreCompletion(
     const sin_port::native_level::Bindings*,
     const sin_port::native_restore_completion::Bindings*,
     sin_port::native_restore_completion::Result*) noexcept;
+extern "C" int __cdecl SiN_InvokeIndependentSimThinkSort(
+    sin_port::native_simthink::State*,
+    const sin_port::native_simthink::Bindings*,
+    sin_port::native_simthink::Result*) noexcept;
 
 namespace sin_port::native_client_active {
 namespace {
@@ -22,7 +26,13 @@ int invoke(State* lifecycle,native_level::State* level,
        lifecycle->busy||lifecycle->failed||level->failed||level->busy||
        !level->transition||!level->startup||
        !level->startup->game_init_complete||!level->level_ready||
-       !hooks->base_client_active||!hooks->sort_simulation_thinks||
+       !hooks->base_client_active||
+       // One unambiguous sorting route only. Native state is never
+       // silently ignored in favor of a foreign callback.
+       (!hooks->sort_simulation_thinks &&
+        (!hooks->native_sort_state||!hooks->native_sort_bindings))||
+       (hooks->sort_simulation_thinks &&
+        (hooks->native_sort_state||hooks->native_sort_bindings))||
        !hooks->resolve_player||!hooks->refresh_looping_sounds||
        !hooks->scene_client_active)
         return 0;
@@ -52,7 +62,12 @@ int invoke(State* lifecycle,native_level::State* level,
         return abort();
     result->restore_called=1;
 
-    if(!hooks->sort_simulation_thinks(hooks->context))
+    if(hooks->native_sort_state) {
+        if(!SiN_InvokeIndependentSimThinkSort(hooks->native_sort_state,
+                hooks->native_sort_bindings,&result->sort))
+            return abort();
+        result->native_sort_used=1;
+    } else if(!hooks->sort_simulation_thinks(hooks->context))
         return abort();
     result->sorted=1;
 
