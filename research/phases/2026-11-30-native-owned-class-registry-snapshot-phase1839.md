@@ -67,6 +67,24 @@ Expected reporting strings, if the real engine calls both linked-list getters wh
 
 The actual count/fingerprint may differ if extra classes are registered dynamically or if a getter is invoked at a different initialization point. A difference is research evidence, NOT necessarily a game regression. A snapshot rejection must not change the original engine call behavior. The original source server/client DLLs remain the authoritative owners of networking state. No independent engine class-list publication, class creator reimplementation, successful original-free Init, Android or Quest3 boot is implied.
 
+## Owner real Windows verification: SUCCESS, 2026-11-30
+
+The owner ran the CI-built Phase1839 Windows source proxy package on their existing fixed disposable original-game install at D:\SiN-DisposableTest, with both original-SHA-gated linked-list getters and the independent metadata observer explicitly enabled. Reversible upgrade retained both original DLL siblings and previous proxy backups. Owner confirmed normal smooth gameplay with NO observed gameplay crashes and explicitly exited through the game menu.
+
+**Actual engine PID 17216:**
+
+- ORIGINAL_CLIENT_REGISTRY_OWNED_SNAPSHOT: class_count=191, source_manifest_match=True.
+- ORIGINAL_SERVER_REGISTRY_OWNED_SNAPSHOT: class_count=164, source_manifest_match=True.
+- ORIGINAL_SERVER_REGISTRY_IDS_SEQUENTIAL: class_ids_sequential=False.
+- Both original client and server Init returned TRUE.
+- The four previously independently compiled game-interface methods were all invoked in the same PID: client GetSpriteSize (48), client GetAllClasses (original pointer nonnull), server GetAllServerClasses (original pointer nonnull), server GetTickInterval (default override=False).
+
+This is real-engine verification of two independently proxy-owned READ-ONLY class-name/ID snapshots and source-authenticated complete 191/164 name orders. It does NOT mean original class descriptors, networking tables, class creators or registration lifetimes were replaced.
+
+**Server IDs timing interpretation:** Phase1839 copies the server list on the FIRST live nonnull GetAllServerClasses call. Source-audited original engine CGameServer::AssignClassIds at VA 0x201534E0 first obtains the class-list head through that same vtable getter, then assigns 0..N-1 to the nodes at ServerClass+0x0C. Therefore the source-proven order of operations explains why the first call can show nonsequential PRE-assignment IDs. The reported false bit is NOT evidence of a bad source manifest or broken gameplay. No post-assignment read was performed by this phase; a separate later read must establish final runtime IDs.
+
+The script again reported signed exit code -1073741819 only after user-initiated quit. The owner reports no gameplay crashes; shutdown status remains unexplained. Early module enumeration was inconclusive but does not negate same-PID native callback execution.
+
 ## Next ownership milestone
 
 After the real original engine's class registry census is compared against the immutable source catalogs, future opt-in research can reproduce independent 24/20-byte class descriptors with owned RecvTable/SendTable graphs, network class IDs and creator callback ABI, then separately validate engine publication. Phase1839 deliberately does NOT publish those copied records to the engine: that would risk the proven playable Phase1838 installation.
