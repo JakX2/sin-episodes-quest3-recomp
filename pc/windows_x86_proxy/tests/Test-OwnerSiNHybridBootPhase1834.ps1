@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$PublishClientClassList,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$PublishClientClassList,[switch]$PublishServerClassList,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -88,6 +88,7 @@ param(
   BuildOwnedClassDescriptors=[bool]$BuildOwnedClassDescriptors
   BuildOwnedNetworkTableRoots=[bool]$BuildOwnedNetworkTableRoots
   PublishClientClassList=[bool]$PublishClientClassList
+  PublishServerClassList=[bool]$PublishServerClassList
   ObservePostAssignmentServerClassIds=[bool]$ObservePostAssignmentServerClassIds
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
@@ -125,7 +126,7 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   $expected=('-game "{0}" -novid -console' -f (Split-Path -Parent $gameBin))
   Assert-True ($record.GameArguments -ceq $expected) 'Computed GameInfo -game arguments were lost or reordered'
   Assert-True ($record.InitWitness -and $record.ObserveEngineModules -and $record.DisposableTestCopyConfirmed) 'Opt-in observability parameters were lost'
-  Assert-True (!$record.PublishClientClassList) 'Active class publication must be off by default'
+  Assert-True (!$record.PublishClientClassList -and !$record.PublishServerClassList) 'Client/server active class publication must be off by default'
   Assert-True ($record.BootObservationSeconds -eq 3) 'Observation duration was lost'
   $changes=@(Read-Events $eventFile)
   Assert-True ($changes.Count -eq 1 -and $changes[0] -eq 'Install') 'Default boot must stage once and never auto-restore'
@@ -287,6 +288,21 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -PublishClientClassList -DisposableTestCopyConfirmed
   } 'requires BuildOwnedNetworkTableRoots'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1843 publication bypassed pre-staging dependency'
+
+  # Phase1844: server independently opted-in; keep client publication OFF.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -BuildOwnedNetworkTableRoots -PublishServerClassList -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.PublishServerClassList -and !$record.PublishClientClassList -and $record.BuildOwnedNetworkTableRoots -and $record.BuildOwnedClassDescriptors -and $record.CaptureClassRegistry -and $record.InitWitness) 'Phase1844 server-only class handoff opt-in not forwarded independently'
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -BuildOwnedNetworkTableRoots -PublishClientClassList -PublishServerClassList -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.PublishServerClassList -and $record.PublishClientClassList) 'Phase1844 combined active client/server handoff flags lost'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -PublishServerClassList -DisposableTestCopyConfirmed
+  } 'requires BuildOwnedNetworkTableRoots'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1844 server publication bypassed pre-staging dependency'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'

@@ -22,6 +22,7 @@ param(
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
   [switch]$PublishClientClassList,
+  [switch]$PublishServerClassList,
   [switch]$ObserveEngineModules,
   [switch]$ObservePostAssignmentServerClassIds,
   [ValidateRange(2,50)][int]$ClassIdSamples=20,
@@ -46,6 +47,9 @@ function Format-SiNOwnerExitDiagnostic {
     $LaunchedPid,$ExitCode,$hex,$classification)
 }
 
+if ($PublishServerClassList -and -not $BuildOwnedNetworkTableRoots) {
+  throw 'PublishServerClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
+}
 if ($PublishClientClassList -and -not $BuildOwnedNetworkTableRoots) {
   throw 'PublishClientClassList requires BuildOwnedNetworkTableRoots, BuildOwnedClassDescriptors, CaptureClassRegistry and SHA-verified class getters'
 }
@@ -225,6 +229,7 @@ $previousRegistrySnapshot = [Environment]::GetEnvironmentVariable('SIN_PC_CLASS_
 $previousOwnedDescriptors = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', 'Process')
 $previousOwnedNetworkRoots = [Environment]::GetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', 'Process')
 $previousPublishedClient = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES','Process')
+$previousPublishedServer = [Environment]::GetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES','Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -247,6 +252,8 @@ $ownedNetworkRootsSetting='0'
 if ($BuildOwnedNetworkTableRoots) { $ownedNetworkRootsSetting='1' }
 $publishedClientSetting='0'
 if ($PublishClientClassList) { $publishedClientSetting='1' }
+$publishedServerSetting='0'
+if ($PublishServerClassList) { $publishedServerSetting='1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -260,6 +267,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $ownedDescriptorSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $ownedNetworkRootsSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $publishedClientSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $publishedServerSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -360,6 +368,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_CLASS_DESCRIPTORS', $previousOwnedDescriptors, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_OWN_NETWORK_ROOTS', $previousOwnedNetworkRoots, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_CLIENT_CLASSES', $previousPublishedClient, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_PUBLISH_SERVER_CLASSES', $previousPublishedServer, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -562,6 +571,33 @@ if ($InitWitness) {
         Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_REJECTED: pid={0} source metadata validation failed; original getter pointer returned" -f $witnessPid)
       } else {
         Write-Warning ("ORIGINAL_CLIENT_OWN_CLASS_LIST_UNPROVEN: pid={0} missing native 191-node publication witness" -f $witnessPid)
+      }
+    }
+    if ($PublishServerClassList) {
+      # Engine-facing 164 owned ServerClass nodes, original SendTables borrowed.
+      $armed=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-armed') }).Count -gt 0
+      $built=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-built') -and
+        $_ -match '(?:^|\s)detail=164\s*$' }).Count -gt 0
+      $borrowed=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-borrowed-sendtables') -and
+        $_ -match '(?:^|\s)detail=164\s*$' }).Count -gt 0
+      $returned=@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-returned') -and
+        $_ -match '(?:^|\s)detail=164\s*$' }).Count -gt 0
+      if ($armed -and $built -and $borrowed -and $returned) {
+        Write-Output ("ORIGINAL_SERVER_OWN_CLASS_LIST_ENGINE_RETURNED: pid={0} owned_nodes=164 borrowed_original_sendtables=164; original SendProps and network callbacks BORROWED; static source server IDs not updated" -f $witnessPid)
+      } elseif (@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-class-list-rejected') }).Count -gt 0) {
+        Write-Warning ("ORIGINAL_SERVER_OWN_CLASS_LIST_REJECTED: pid={0} source table metadata verification failed; original server getter used" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_OWN_CLASS_LIST_UNPROVEN: pid={0} missing native 164-node publication witness" -f $witnessPid)
+      }
+      if (@($logLines | Where-Object {
+        $_.Contains('role=server phase=server-published-assigned-ids-observed') -and
+        $_ -match '(?:^|\s)detail=164\s*$' }).Count -gt 0) {
+        Write-Output ("ORIGINAL_SERVER_OWN_CLASS_IDS_SEQUENTIAL_ON_GETTER: pid={0} class_ids=0..163; observed only if server getter called again after assignment" -f $witnessPid)
       }
     }
     if ($BuildOwnedNetworkTableRoots) {
