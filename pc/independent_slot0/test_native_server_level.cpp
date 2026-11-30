@@ -670,6 +670,53 @@ int main(int argc,char** argv){
     assert(native_sort(&singleton_sort,nullptr,&sort_result)&&
            sort_result.completed&&sort_result.visited==1u&&
            single_inverse[2]==0u&&single_order[0]==2u);
+    // A next-think time resolver is permitted to re-enter host code, but
+    // must not recursively sort the same owned active/inverse list. The
+    // busy guard is restored on successful and failed calls.
+    struct RecursiveTime {
+        st::State* state;
+        st::Invoke invoke;
+        const st::Bindings* hooks;
+        unsigned queries=0;
+        bool nested_refused=false;
+        bool reject_clock=false;
+    };
+    std::uint16_t recurse_order[2]{0u,1u};
+    std::uint16_t recurse_inverse[2]{9u,9u};
+    st::State recurse_state{recurse_order,2u,2u,recurse_inverse,2u};
+    RecursiveTime recursive{&recurse_state,native_sort,nullptr};
+    st::Bindings recursive_hooks{};
+    recursive_hooks.context=&recursive;
+    recursive_hooks.next_think_time=[](void* context,std::uint16_t index,float* next) noexcept ->int{
+        auto& f=*static_cast<RecursiveTime*>(context);
+        ++f.queries;
+        if(!f.nested_refused) {
+            st::Result nested{};
+            f.nested_refused=!f.invoke(f.state,f.hooks,&nested)&&
+                              !nested.completed&&f.state->busy;
+        }
+        if(f.reject_clock)return 0;
+        *next=index==0u?5.f:1.f;
+        return 1;
+    };
+    recursive.hooks=&recursive_hooks;
+    recurse_state.busy=true;
+    st::Result recurse_out{};
+    assert(!native_sort(&recurse_state,&recursive_hooks,&recurse_out)&&
+           !recurse_out.completed&&recurse_order[0]==0u&&
+           recurse_inverse[0]==9u&&recurse_state.busy);
+    recurse_state.busy=false;
+    assert(native_sort(&recurse_state,&recursive_hooks,&recurse_out)&&
+           recurse_out.completed&&recursive.nested_refused&&
+           recursive.queries==2u&&!recurse_state.busy&&
+           recurse_order[0]==1u&&recurse_order[1]==0u&&
+           recurse_inverse[0]==1u&&recurse_inverse[1]==0u);
+    recursive.reject_clock=true;
+    assert(!native_sort(&recurse_state,&recursive_hooks,&recurse_out)&&
+           !recurse_out.completed&&!recurse_state.busy);
+    recursive.reject_clock=false;
+    assert(native_sort(&recurse_state,&recursive_hooks,&recurse_out)&&
+           recurse_out.completed&&!recurse_state.busy);
     // Independent player identity lookup must use host-owned edict/unknown
     // relationships, never dereference the original Source edict vtable.
     namespace cp=sin_port::native_client_player;
