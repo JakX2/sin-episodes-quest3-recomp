@@ -786,7 +786,8 @@ int main() {
         Write(auxPropsAddr+j*sin_phase1846::kRecvSize,raw,sizeof(raw));
         Write(namePtr,label,std::strlen(label)+1u);
     }
-    const std::uint32_t clientAux=auxTableAddr;
+    // Reuse Phase1851's existing tested auxiliary pointer.
+    
     std::memcpy(clients.data[clientType5[0]]+
                 offsetof(sin_phase1849::RecvProp32,dataTable),
                 &clientAux,4u);
@@ -890,7 +891,8 @@ int main() {
     }
     Write(arrayAddr,auxArrayProp,sizeof(auxArrayProp));
     Write(arrayNameAddr,kAuxArrayName,sizeof(kAuxArrayName));
-    const std::uint32_t serverAux=auxTableAddr;
+    // Reuse Phase1851's existing tested auxiliary pointer.
+    
     std::memcpy(servers.data[serverType5[0]]+
        offsetof(sin_phase1848_abi::SendProp32,dataTable),
        &serverAux,4u);
