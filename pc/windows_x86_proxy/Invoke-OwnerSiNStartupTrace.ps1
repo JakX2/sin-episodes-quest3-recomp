@@ -752,8 +752,17 @@ if ($InitWitness) {
                  'array-array-external')
         $graph=@{}
         foreach ($part in $parts) {
+          # The separately copied array candidate records use the
+          # own-aux-array-* source marker, not own-aux-child-*.
+          $nativeName=if($part -in @('array-deps-scanned',
+                                    'array-table-external',
+                                    'array-array-external')) {
+            "role=$role phase=$role-own-aux-$part"
+          } else {
+            "role=$role phase=$role-own-aux-child-$part"
+          }
           $hits=@($logLines | Where-Object {
-            $_.Contains("role=$role phase=$role-own-aux-child-$part") } | Select-Object -Last 1)
+            $_.Contains($nativeName) } | Select-Object -Last 1)
           if ($hits.Count -gt 0 -and $hits[0] -match 'detail=([0-9]+)') {
             $graph[$part]=[int]$Matches[1]
           }
