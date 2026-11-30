@@ -30,6 +30,7 @@ typedef int (__thiscall *OtherSlotCall)(void *self);
 typedef void* (__thiscall *ClientClassGetterCall)(void *self);
 typedef void* (__thiscall *ServerClassGetterCall)(void *self);
 typedef float (__thiscall *ServerTickIntervalCall)(void *self);
+typedef unsigned char (__thiscall *ServerIsRestoringCall)(void *self);
 
 typedef struct SyntheticGameDLL {
     void **vptr;
@@ -165,6 +166,13 @@ static float __fastcall SyntheticOriginalServerTickInterval(
     (void)unused_edx;
     ++s->other_calls;
     return 2.0f; /* DELIBERATELY different from native fallback/override. */
+}
+static unsigned char __fastcall SyntheticOriginalServerIsRestoring(
+    void *self,void *unused_edx) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->other_calls;
+    return 0x7fu; /* Deliberately different from mutable source state. */
 }
 static int __fastcall SyntheticOriginalClientSlot29(
     void *self,void *unused_edx) {
@@ -751,6 +759,86 @@ static int TestServerTickIntervalRecompiled(void) {
     return Check(object.vptr==table,
                  "server tick interval opt-out vptr not restored");
 }
+/* Phase1856: native x86 Source ServerGameDLL003 slot24 IsRestoring
+ * reads a LIVE 8-bit source BSS flag at every call. Original retail
+ * server.dll is neither loaded nor embedded in this CI executable.
+ */
+static int TestServerIsRestoringRecompiled(void) {
+    void *table[31];
+    void *original[31];
+    SyntheticGameDLL object{};
+    volatile unsigned char restoring=0u;
+    unsigned char (__fastcall *old_slot24)(void*,void*)=
+        SyntheticOriginalServerIsRestoring;
+    ServerIsRestoringCall getter=NULL;
+    MakeServerTable(table);
+    memcpy(&table[24],&old_slot24,sizeof(old_slot24));
+    memcpy(original,table,sizeof(table));
+    object.vptr=table;
+    ResetLogs();
+    if(!Check(!sin_phase1856_install_synthetic_server_is_restoring(
+          &object,table,table[0],table[1],&restoring,Observe),
+          "Phase1856 wrong original server slot24 accepted"))return 0;
+    if(!Check(!sin_phase1856_install_synthetic_server_is_restoring(
+          &object,table,table[0],table[24],
+          (const volatile unsigned char*)1,Observe),
+          "Phase1856 unreadable source restoring byte accepted"))return 0;
+    if(!Check(object.vptr==table && observed==0u,
+          "Phase1856 invalid source candidate mutated original vptr"))
+        return 0;
+    if(!Check(sin_phase1856_install_synthetic_server_is_restoring(
+          &object,table,table[0],table[24],&restoring,Observe),
+          "Phase1856 synthetic native server IsRestoring source gate failed"))
+        return 0;
+    if(!Check(!sin_phase1856_enable_server_is_restoring(
+          GetModuleHandleW(NULL)),
+          "Phase1856 synthetic host bypassed original whole-file SHA gate"))
+        return 0;
+    if(!Check(object.vptr!=table &&
+              object.vptr[0]!=table[0] &&
+              object.vptr[24]!=table[24],
+          "Phase1856 installed vtable lacks independent slot24"))return 0;
+    for(size_t i=1u;i<31u;++i) {
+        if(i==24u)continue;
+        if(!Check(object.vptr[i]==original[i],
+          "Phase1856 replacement changed unrelated server vtable slot"))
+            return 0;
+    }
+    memcpy(&getter,&object.vptr[24],sizeof(getter));
+    if(!Check(getter(&object)==0u &&
+              restoring==0u && object.other_calls==0u &&
+              observed==1u &&
+              strcmp(observations[0],"server-slot24-recompiled-called")==0 &&
+              results[0]==0u,
+          "Phase1856 initial false/restoring state or exact x86 ABI wrong"))
+        return 0;
+    restoring=1u;
+    if(!Check(getter(&object)==1u && observed==1u &&
+              object.other_calls==0u,
+          "Phase1856 dynamic state true not observed without original call"))
+        return 0;
+    restoring=7u;
+    if(!Check(getter(&object)==7u && observed==1u,
+          "Phase1856 source byte was incorrectly bool-normalized"))
+        return 0;
+    restoring=0u;
+    if(!Check(getter(&object)==0u && observed==1u &&
+              object.other_calls==0u,
+          "Phase1856 false after true not dynamically observed"))return 0;
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table &&
+              table[24]==original[24] &&
+              table[0]==original[0],
+          "Phase1856 restore did not reinstate complete original vtable"))
+        return 0;
+    memcpy(&getter,&object.vptr[24],sizeof(getter));
+    if(!Check(getter(&object)==0x7fu &&
+              object.other_calls==1u,
+          "Phase1856 restoration did not call real synthetic slot24"))
+        return 0;
+    return 1;
+}
+
 /* Phase1839: actually dispatch native original-free client/server
  * class getters through BOTH shadow virtual tables. A separate
  * observer clones the 24B ClientClass and 20B ServerClass records,
@@ -1709,6 +1797,7 @@ int main(void) {
     if(!TestClientGetAllClassesRecompiled())return 13;
     if(!TestServerGetAllClassesRecompiled())return 14;
     if(!TestServerTickIntervalRecompiled())return 15;
+    if(!TestServerIsRestoringRecompiled())return 22;
     if(!TestPhase1839NativeRegistrySnapshot())return 16;
     if(!TestPhase1841NativeOwnedClassDescriptors())return 17;
     if(!TestPhase1843NativeLiveClientRegistry())return 18;
@@ -1746,6 +1835,7 @@ int main(void) {
         if(!Check(observed==4u,
                 "synthetic host memory probe emitted forbidden original source events"))return 11;
     }
+    puts("PASS Phase1856 original-free x86 native server IServerGameDLL003 IsRestoring() live byte return, SHA refusal, exact 31-slot vtable preservation, no original method calls and rollback");
     puts("PASS Phase1828-1837 native Win32 x86 original Init witness and independently recompiled client slots5/29 and server slot10: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
     return 0;
 }
