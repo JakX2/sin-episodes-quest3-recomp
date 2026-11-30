@@ -22,7 +22,8 @@ FILES={
 }
 REQUIRED={
     "builder":(
-        "constexpr std::uint32_t maxType=N==kSendSize?7u:5u;",
+        "constexpr std::uint32_t maxType=send?",
+        "sin_phase1848_abi::kMaxSendType:5u;",
         "if(type>maxType || (expectedType<=5u && type!=expectedType) ||",
         "if(type>(checkClientTypes?5u:7u) ||",
         "target.failedRoot=static_cast<std::uint32_t>(i)",
