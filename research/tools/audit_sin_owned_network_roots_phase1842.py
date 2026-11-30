@@ -175,7 +175,7 @@ def check_native():
         "extraClientProps==7u",
         "client->totalDeclared==939u",
         "server->totalDeclared==858u",
-        "root.props", "Status::AddressOverflow",
+        "d.props==0u", "Status::AddressOverflow",
     ],"portable original-free source root regression")
     require(cmake,[
         "sin_phase1842_owned_network_roots_test",
