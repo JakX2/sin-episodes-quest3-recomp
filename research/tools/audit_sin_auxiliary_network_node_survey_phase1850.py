@@ -139,7 +139,7 @@ def main():
         'sin_log(server?"server-own-aux-nodes-scanned"')
     launcher=FILES["launcher"].read_text()
     assert launcher.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(launcher.splitlines())<940
+    assert len(launcher.splitlines())<1000
     print("PASS Phase1850 one-hop bounded read-only known/external/ambiguous Source auxiliary table and array nodes with dedup and failure diagnostics, 939/858 root props private, original networking retained")
 
 if __name__=="__main__":

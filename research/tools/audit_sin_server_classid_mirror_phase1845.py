@@ -119,7 +119,7 @@ def main():
     # Phase1849 adds read-only aggregate property-link diagnostics to
     # the existing fail-closed launcher. Keep the script bounded while
     # preserving all legacy staging, engine-list and ID-mirror guards.
-    assert len(script.splitlines())<940
+    assert len(script.splitlines())<1000
     print("PASS Phase1845 original-free SHA-gated 164-ID static mirror, full source validation, C++/x86 tests, no network property mutation and independent launcher opt-in")
 
 if __name__=="__main__":

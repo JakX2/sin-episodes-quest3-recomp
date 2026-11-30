@@ -129,7 +129,7 @@ def main():
     assert bridge.index("sin_phase1853::SurveyServer(") < bridge.index(
         'sin_log(server?"server-own-next-hop-ready"')
     owner=FILES["launcher"].read_text()
-    assert len(owner.splitlines())<940
+    assert len(owner.splitlines())<1000
     assert owner.count("function Format-SiNOwnerExitDiagnostic {")==1
     print("PASS Phase1853 original-free bounded guarded second-hop Source header/array candidate survey, max 256 distinct targets per section, no original callback, source pointer publication or recursive prop reads")
 

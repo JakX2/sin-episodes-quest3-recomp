@@ -5,6 +5,7 @@ on:
       - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
       - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
       - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'research/tools/audit_sin_server_is_restoring_phase1856.py'
       - 'research/tools/audit_sin_owned_second_hop_witness_phase1855.py'
       - 'pc/windows_x86_proxy/src/owned_next_hop_network_props_phase1854.hpp'
       - 'research/tools/audit_sin_owned_next_hop_network_props_phase1854.py'
@@ -126,6 +127,8 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_server_classid_mirror_phase1845.cpp -o /tmp/sin-phase1845-mirror
           /tmp/sin-phase1845-mirror
+      - name: Phase1856 independently compiled original-authenticated native server IsRestoring() slot24 source audit
+        run: python3 research/tools/audit_sin_server_is_restoring_phase1856.py --self-test
       - name: Phase1855 owner-proof gated private second-hop production witness and native fake Source fail-closed audit
         run: python3 research/tools/audit_sin_owned_second_hop_witness_phase1855.py --self-test
       - name: Phase1854 source-only private second-hop Source property record ownership audit
@@ -206,6 +209,8 @@ jobs:
         run: python research/tools/audit_sin_published_server_classes_phase1844.py --self-test
       - name: Phase1845 original static server IDs mirror production SHA guard, all 164 names and no partial source mutation audit
         run: python research/tools/audit_sin_server_classid_mirror_phase1845.py --self-test
+      - name: Phase1856 original-free x86 native IsRestoring slot24 dynamic byte, SHA gate, live opt-in and vtable restore source audit
+        run: python research/tools/audit_sin_server_is_restoring_phase1856.py --self-test
       - name: Phase1855 original-free gated 145/144+2 private next-hop copy witness source and native gate audit
         run: python research/tools/audit_sin_owned_second_hop_witness_phase1855.py --self-test
       - name: Phase1854 original-free source-only 60B/76B second-hop property copies and fail-closed read gate audit
