@@ -40,11 +40,36 @@ ctest --test-dir build --output-on-failure -R sin_engine_probe_dynamic_load
 
 Expected: an executable test host loads `sin_engine_probe` from its built path and reports a pass. A later legal engine adapter should load/call the same handshake from actual engine code, logging a revision identifier and challenge. **Do not mark Q0/Q2 complete** based on these synthetic calls.
 
+## ARM64 compile-only evidence (2026-11-30)
+
+The same independently authored probe now has an isolated [Android CMake target](probe/CMakeLists.txt) and a [dedicated GitHub Actions workflow](../../.github/workflows/sin-quest-arm64-probe.yml), requiring **no** SiN game binaries, engine source, game assets or SDK game-code headers. [Android ARM64 CI run #46503675300](https://github.com/JakX2/sin-episodes-quest3-recomp/actions/runs/46503675300) succeeded using the GitHub-hosted Android NDK **27.3.13750724**, `arm64-v8a` and Android API 26; compiler output and checks established:
+
+```text
+libsin_engine_probe.so: ELF 64-bit LSB shared object, ARM aarch64
+Machine: AArch64
+T sin_engine_probe_handshake_v1
+PASS: compiled Android arm64-v8a shared module. No Android engine or Quest game-code callback was executed.
+```
+
+For a local Android NDK installation (the NDK directory may differ):
+
+```bash
+cmake -S research/quest/probe -B build-quest-arm64 \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
+cmake --build build-quest-arm64 --parallel
+```
+
+This closes a **toolchain/compiler** subtask, not any Source/Quest engine loading or gameplay gate. Q0 is still **NOT PASSED**. The resulting library is a host-agnostic test export, not a usable SiN `client.so` or `server.so`.
+
+**Adjacent VR reference (not an Android engine):** [RototRobot/SiN-Episodes-VR-Port](https://github.com/RototRobot/Sin-Episodes-VR-Port) documents a Windows SteamVR/OpenVR SiN Episodes mod with an injected DLL and DXVK, published under an Apache-2.0 repository license. Its PCVR input/muzzle/HUD findings may inform later SiN VR controls, but it does not supply a Quest-native Source engine or independent retail game-DLL replacement. Keep PCVR and Android compatibility evidence separate.
+
 ## Next bounded experiments
 
 1. **Authorized engine path:** identify whether the SourceVR maintainers publish or provide access to an engine codebase and a way to modify/link custom game code. Record source URL, exact revision, license and custom-module interfaces. If unavailable, keep Q0 blocked rather than inventing a loader.
 2. **Alternative rights-verified base:** evaluate licensed SDK + separately permitted engine integration. Do not lift copied headers/source from forks of a leaked engine merely because they are on GitHub. Seek permission/legal review for ambiguous provenance before public redistribution.
-3. **Target module build:** compile our *original-free* handshake module as Android arm64-v8a with a legitimate NDK. This proves an ARM64 object/library only. To pass **Q0**, a lawful **actual Android Source engine process** must invoke the callback and return its challenge, with build/target logs.
+3. **Target engine invocation:** Android ARM64 compilation-only is now CI-verified. To pass **Q0**, a lawful **actual Android Source engine process** must load the module, invoke the callback and return its challenge, with build/target logs.
 4. **Map smoke, only after an engine is selected:** use the owner's legally acquired original SiN map/assets, enumerate BSP/material/model/script compatibility, and record game-specific entity initialization failures separately. A rendered map is **not** functioning SiN gameplay.
 5. **Fallback:** if engine source remains inaccessible, continue Windows native Magnum function **and owned-state** reconstruction, preserving the existing SHA-gated/rollback original-game harness. Never halt useful Windows work on Quest access.
 
