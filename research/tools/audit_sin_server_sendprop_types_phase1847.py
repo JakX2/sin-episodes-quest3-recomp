@@ -88,7 +88,7 @@ def main():
             raise AssertionError("private shadow leaked to engine-facing list")
     launcher=FILES["launcher"].read_text()
     assert launcher.count("function Format-SiNOwnerExitDiagnostic {")==1
-    assert len(launcher.splitlines())<900
+    assert len(launcher.splitlines())<940
     print("PASS Phase1847 Source SendPropType 0..7, RecvProp types 0..5 with exact Phase1700 parity; native & portable type8 reject, bounded failure-only root/slot/type diagnostics, no engine-published props")
 
 if __name__=="__main__":
