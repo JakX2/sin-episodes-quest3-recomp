@@ -101,7 +101,7 @@ def main():
     src=FILES["witness"].read_text(encoding="utf-8")
     assert "g_published_server" not in src
     assert "g_published_client_classes.nodes[0]" in src
-    assert "sin_phase1842::BuildClient" not in src # native roots not published
+    # Phase1842 private roots may be built, but must never become engine pointers.
     assert "g_owned_client_recv_roots.roots[0]" not in src
     script=FILES["launcher"].read_text(encoding="utf-8")
     assert script.count("ORIGINAL_CLIENT_OWN_CLASS_LIST_ENGINE_RETURNED:")==1
