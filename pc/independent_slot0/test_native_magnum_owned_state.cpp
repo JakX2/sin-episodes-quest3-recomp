@@ -1,5 +1,5 @@
 // Actual loaded independent server module, not a retail engine test.
-#include "native_magnum_owned_state.h"
+#include "native_magnum_frame_admission.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -27,6 +27,7 @@ struct Fixture {
     unsigned queries=0,effects=0,fires=0,empty=0,clock=0;
     bool direct=true,fail_fire=false,fail_feedback=false,reenter=false,unregister=false;
     bool nested_refused=false;
+    float clock_start=10.f,clock_step=2.f;
     a::MagnumSecondaryHost host{a::magnum_secondary_version,sizeof(a::MagnumSecondaryHost),&query,&effect,&fire};
     void* context=this;
     Fixture(const a::MagnumSecondaryApi* attack_api,const a::CombatAmmoApi* ammo_api,
@@ -44,7 +45,7 @@ struct Fixture {
         case a::MagSecondaryOwnerCapable:v->integer=f.direct;break;
         case a::MagSecondarySelection:v->integer=0xc2;break;
         case a::MagSecondaryInterval:assert(arg==77);v->real=2.f;break;
-        case a::MagSecondaryClock:v->real=f.clock++==0?10.f:12.f;break;
+        case a::MagSecondaryClock:v->real=f.clock++==0?f.clock_start:f.clock_start+f.clock_step;break;
         case a::MagSecondaryOrigin:v->vector={1.f,2.f,3.f};break;
         case a::MagSecondaryDirectVector:case a::MagSecondaryFallbackVector:v->vector={1.f,0.f,0.f};break;
         case a::MagSecondarySpread:v->vector={0.1f,0.1f,0.1f};break;
@@ -79,7 +80,7 @@ struct Fixture {
         auto& f=*static_cast<Fixture*>(p);assert(record&&mo::same(owner,f.state.owner)&&mo::same(record->weapon,f.state.weapon));
         // Observe the *already committed* local debit and deadlines at the
         // actual firing callback boundary, not just at function return.
-        assert(f.state.busy&&f.shared->busy&&f.state.primary_deadline==12.f&&f.state.secondary_deadline==14.f);
+        assert(f.state.busy&&f.shared->busy&&f.state.primary_deadline==f.clock_start+2.f&&f.state.secondary_deadline==f.clock_start+f.clock_step+2.f);
         assert(record->ammo_type==f.state.ammo_type&&record->tracer_frequency==1);
         ++f.fires;return !f.fail_fire;
     }
@@ -130,6 +131,55 @@ static void cases(const a::Api* campaign,const a::MapEntityApi* map,const a::Mag
         assert(!f.run()&&!f.queries&&!f.effects&&!f.state.failed&&!f.inventory.failed);}
     {Fixture f{attack,ammo,weapon(),owner};f.inventory.busy=true;
         assert(!f.run()&&f.inventory.busy&&!f.state.busy&&!f.queries&&!f.effects);}
+    // Frame admission is a port-side policy over an already decoded request,
+    // not a claim about retail usercmd or ItemPostFrame ordering.
+    using Code=mo::FrameCode;
+    const auto observation=[](const Fixture& f){return mo::FrameObservation{
+        f.state.owner,f.state.weapon,1u,10.f,77u,true,false,true,true,false,false};};
+    const auto frame_run=[](Fixture& f,mo::FrameCursor& cursor,const mo::FrameObservation& frame,mo::FrameResult& out){
+        f.clock=0;f.clock_start=frame.now;
+        return mo::admit_frame(f.state,*f.shared,cursor,frame,f.attack,f.ammo,&f.host,f.context,out);
+    };
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&out.attempted&&f.state.clip==2&&c.last_attempted==1&&!c.busy);
+        frame.event_id=2;frame.now=13.99f;const auto calls=f.queries;
+        assert(frame_run(f,c,frame,out)==Code::Cooldown&&!out.attempted&&f.queries==calls&&c.last_attempted==1);
+        frame.now=14.f;assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.state.clip==1&&f.state.secondary_deadline==18.f&&c.last_attempted==2);
+        frame.now=18.f;assert(frame_run(f,c,frame,out)==Code::Duplicate&&!out.attempted&&f.fires==2);
+        frame.event_id=1;assert(frame_run(f,c,frame,out)==Code::Duplicate&&f.fires==2);}
+    {Fixture f{attack,ammo,weapon(),owner};f.state.clip=0;mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);
+        assert(frame_run(f,c,frame,out)==Code::EmptyClip&&out.attempted&&f.empty==1&&!f.fires&&c.last_attempted==1);
+        assert(frame_run(f,c,frame,out)==Code::Duplicate&&!out.attempted&&f.empty==1);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);++frame.owner.generation;
+        assert(frame_run(f,c,frame,out)==Code::Invalid&&!out.attempted&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);++frame.selected_weapon.generation;
+        assert(frame_run(f,c,frame,out)==Code::NotSelected&&!out.attempted&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);frame.secondary_requested=false;
+        assert(frame_run(f,c,frame,out)==Code::NoRequest&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);frame.simulating=false;
+        assert(frame_run(f,c,frame,out)==Code::Paused&&!f.queries&&!c.last_attempted);frame.simulating=true;frame.transition_pending=true;
+        assert(frame_run(f,c,frame,out)==Code::Paused&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);frame.owner_ready=false;
+        assert(frame_run(f,c,frame,out)==Code::OwnerBlocked&&!f.queries&&!c.last_attempted);frame.owner_ready=true;frame.reloading=true;
+        assert(frame_run(f,c,frame,out)==Code::Reloading&&!f.queries&&!c.last_attempted);frame.reloading=false;frame.holstered=true;
+        assert(frame_run(f,c,frame,out)==Code::Holstered&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);frame.event_id=0;
+        assert(frame_run(f,c,frame,out)==Code::Invalid&&!f.queries&&!c.last_attempted);frame.event_id=1;frame.now=std::numeric_limits<float>::quiet_NaN();
+        assert(frame_run(f,c,frame,out)==Code::Invalid&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);c.busy=true;
+        assert(frame_run(f,c,frame,out)==Code::Unavailable&&c.busy&&!f.queries&&!c.last_attempted);c.busy=false;f.inventory.busy=true;
+        assert(frame_run(f,c,frame,out)==Code::Unavailable&&f.inventory.busy&&!f.queries&&!c.last_attempted);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};++f.state.weapon.generation;auto frame=observation(f);
+        assert(frame_run(f,c,frame,out)==Code::Refused&&out.attempted&&!f.queries&&c.last_attempted==1&&!c.busy&&!f.state.failed);
+        assert(frame_run(f,c,frame,out)==Code::Duplicate&&!out.attempted&&!f.queries);}
+    {Fixture f{attack,ammo,weapon(),owner};mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);f.fail_fire=true;
+        assert(frame_run(f,c,frame,out)==Code::Uncertain&&out.attempted&&f.state.failed&&f.inventory.failed&&f.state.clip==2&&!c.busy);
+        frame.event_id=2;frame.now=20.f;assert(frame_run(f,c,frame,out)==Code::Unavailable&&!out.attempted&&f.fires==1);}
+    {Fixture f{attack,ammo,weapon(),owner},g{attack,ammo,weapon(),owner};g.shared=&f.inventory;f.state.uses_clip=g.state.uses_clip=false;
+        mo::FrameCursor c{owner};mo::FrameResult out{};auto frame=observation(f);
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.inventory.reserve[9]==2);
+        frame.selected_weapon=g.state.weapon;assert(frame_run(g,c,frame,out)==Code::Duplicate&&!g.queries&&f.inventory.reserve[9]==2);
+        frame.event_id=2;assert(frame_run(g,c,frame,out)==Code::AttackCompleted&&f.inventory.reserve[9]==1&&c.last_attempted==2);}
     assert(map->end_level(epoch)&&campaign->end_campaign());
 }
 int main(int argc,char** argv){
@@ -153,5 +203,5 @@ int main(int argc,char** argv){
 #else
     dlclose(dll);
 #endif
-    std::puts("20 owned Magnum secondary adapter cases passed");
+    std::puts("20 owned Magnum secondary adapter cases and 12 frame-admission cases passed");
 }

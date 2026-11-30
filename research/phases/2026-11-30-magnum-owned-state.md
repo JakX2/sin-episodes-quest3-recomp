@@ -131,3 +131,49 @@ depletion, independent timers, cross-weapon reentrancy refusal, and
 character-wide refusal after an uncertain fire callback. These are
 experiment-verified portable code results, not proof of actual engine
 invocation, input gating, damage or active networking.
+
+
+## Follow-up: port-side frame admission and attack execution
+
+The staged `native_magnum_frame_admission.h` connects an already
+decoded secondary attack request to the owned weapon/inventory adapter.
+It validates character identity and selected weapon, simulation and
+transition state, owner readiness, reload/holster state, a finite game
+clock, and the owned secondary deadline before executing the existing
+attack API. A character-wide cursor consumes each admitted event before
+dispatch, even when dispatch is refused; another weapon cannot replay
+that event. The cursor is initialized for one character lifetime and
+requires owner-issued monotonically increasing request identifiers.
+Blocked requests are not consumed; an owner may re-evaluate them.
+The existing two live attack clock queries are unchanged.
+
+**Evidence classification:** the prior `WeaponSession::selected()` and
+`WeaponRuntime::secondary_attack()` models provide precedent for
+owner/selection and reload/holster checks, and `native_server_game_frame`
+exposes simulation time and transition state. However, the actual 2006
+player usercmd/ItemPostFrame dispatch and attack priority have not been
+verified here. The inclusive cooldown comparison and event cursor are
+explicit *new port integration policies*, not recovered retail behavior.
+This does not hook the engine game frame or decode raw buttons. No
+primary/secondary priority, reload cancellation, or exact retail
+scheduling is claimed.
+
+**Executed local tests:** 20 prior Magnum cases plus 12 new admission cases
+passed under GCC -O2 and Clang ASan/UBSan with warnings as errors.
+The portable dynamically loaded module uses the same exact recovered
+Magnum and CombatAmmo source slices, original ammo definitions, and
+map/campaign fixture as the preceding validation. The adapter and
+expanded DLL-loader test sources were hash-verified. Cases cover inclusive
+deadline boundary, cooldown with zero external attack calls, empty clip
+event consumption, stale/wrong identities, paused simulation/transition,
+no request, owner blocked/reloading/holstered, invalid input, busy
+character, underlying API refusal, partial failure, and replay across
+weapon switches. The full header and PE32 DLL tests remain outstanding.
+The existing CMake target automatically includes this expanded test
+because it builds the same source file; the portable runner is unchanged.
+
+**Next blocker:** establish a verified live owner/frame observation
+provider, map original button/attack dispatch semantics and the actual
+firing/damage service boundary. The owner-issued event cursor must not
+be mistaken for a verified Source command or tick counter. W1/W2 remain
+open; Q0 remains blocked. No retail game invocation was attempted.
