@@ -617,8 +617,10 @@ int main(int argc,char** argv){
     // Callback mutation of the list descriptor must NOT drive longer
     // loops or writes than the originally validated owned allocation.
     think_times.mutate_descriptor=&reject_sort;
+    const auto queries_before_descriptor=think_times.queried;
     assert(!native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
            !reject_sort_result.completed&&reject_sort.count==4u&&
+           think_times.queried==queries_before_descriptor+1u&&!reject_sort.busy&&
            reject_order[0]==2u&&reject_order[1]==0u&&
            reject_order[2]==1u&&reject_inverse[0]==9u);
     think_times.mutate_descriptor=nullptr;
@@ -717,6 +719,30 @@ int main(int argc,char** argv){
     recursive.reject_clock=false;
     assert(native_sort(&recurse_state,&recursive_hooks,&recurse_out)&&
            recurse_out.completed&&!recurse_state.busy);
+    // The admitted clock function and context remain valid for the
+    // current sort even if the owner unregisters them during a callback.
+    std::uint16_t clock_order[2]{1u,0u};
+    std::uint16_t clock_inverse[2]{1u,0u};
+    st::State clock_state{clock_order,2u,2u,clock_inverse,2u};
+    struct ClockUnregister {st::Bindings* hooks;unsigned queries=0;};
+    st::Bindings clock_hooks{};
+    ClockUnregister clock_owner{&clock_hooks};
+    clock_hooks.context=&clock_owner;
+    clock_hooks.next_think_time=[](void* context,std::uint16_t index,float* next) noexcept ->int{
+        auto& f=*static_cast<ClockUnregister*>(context);
+        ++f.queries;
+        f.hooks->next_think_time=nullptr;
+        f.hooks->context=nullptr;
+        *next=static_cast<float>(index);
+        return 1;
+    };
+    st::Result clock_result{};
+    assert(native_sort(&clock_state,&clock_hooks,&clock_result)&&
+           clock_result.completed&&clock_owner.queries==2u&&!clock_state.busy&&
+           clock_order[0]==0u&&clock_order[1]==1u&&
+           clock_inverse[0]==0u&&clock_inverse[1]==1u);
+    assert(!native_sort(&clock_state,&clock_hooks,&clock_result)&&
+           !clock_result.completed&&clock_owner.queries==2u&&!clock_state.busy);
     // Independent player identity lookup must use host-owned edict/unknown
     // relationships, never dereference the original Source edict vtable.
     namespace cp=sin_port::native_client_player;

@@ -47,6 +47,11 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
     const unsigned inverse_capacity=state->inverse_capacity;
     auto* const indices=state->active_indices;
     auto* const inverse=state->inverse_positions;
+    const auto descriptor_matches=[&]() noexcept {
+        return state->count==count && state->capacity==capacity &&
+               state->inverse_capacity==inverse_capacity &&
+               state->active_indices==indices && state->inverse_positions==inverse;
+    };
     // Validate all indices first. No modification happens until sorting
     // and callback validation are completely finished.
     std::array<bool,maximum_entities> seen{};
@@ -61,10 +66,14 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
     }
     result->visited=count;
     if(count>1) {
+        // Pin the admitted callback table for this invocation. The owner
+        // still pins the context lifetime even if it unregisters the hook.
+        const Bindings prepared=*hooks;
+        hooks=&prepared;
         for(unsigned i=0;i<count;++i) {
             float time=0;
             if(!hooks->next_think_time(hooks->context,items[i].index,&time)||
-               !std::isfinite(time))
+               !std::isfinite(time) || !descriptor_matches())
                 return 0;
             items[i].time=time;
         }
@@ -88,10 +97,7 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
     // Host callbacks must not mutate the list, inverse-map slots or
     // storage descriptor while retrieving timestamps. Refuse changes
     // without committing any sorted elements to the active list.
-    if(state->count!=count || state->capacity!=capacity ||
-       state->inverse_capacity!=inverse_capacity ||
-       state->active_indices!=indices || state->inverse_positions!=inverse)
-        return 0;
+    if(!descriptor_matches())return 0;
     for(unsigned i=0;i<count;++i) {
         const auto& item=items[i];
         if(indices[item.original_position]!=item.index ||
