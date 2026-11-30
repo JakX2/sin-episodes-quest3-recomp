@@ -23,6 +23,7 @@ typedef unsigned char (__thiscall *ServerInitCall)(
     void *self,void *engine,void *second,void *filesystem,void *globals);
 typedef int (__thiscall *OtherSlotCall)(void *self);
 typedef void* (__thiscall *ClientClassGetterCall)(void *self);
+typedef void* (__thiscall *ServerClassGetterCall)(void *self);
 
 typedef struct SyntheticGameDLL {
     void **vptr;
@@ -98,6 +99,17 @@ static void* __fastcall SyntheticOriginalClientGetAllClasses(
      */
     return s->expected_engine;
 }
+/* A deliberately DIFFERENT fake original server implementation.
+ * If a recompiled server getter incorrectly forwards to source code,
+ * the test observes this distinct result and incremented call count.
+ */
+static void* __fastcall SyntheticOriginalServerGetAllClasses(
+    void *self,void *unused_edx) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->other_calls;
+    return s->expected_engine;
+}
 static int __fastcall SyntheticOriginalClientSlot29(
     void *self,void *unused_edx) {
     SyntheticGameDLL *s=(SyntheticGameDLL*)self;
@@ -137,6 +149,11 @@ static ServerInitCall ServerMethod(void **vtable) {
 static ClientClassGetterCall ClientGetClassesMethod(void **vtable) {
     ClientClassGetterCall fn=NULL;
     memcpy(&fn,&vtable[5],sizeof(fn));
+    return fn;
+}
+static ServerClassGetterCall ServerGetClassesMethod(void **vtable) {
+    ServerClassGetterCall fn=NULL;
+    memcpy(&fn,&vtable[10],sizeof(fn));
     return fn;
 }
 static OtherSlotCall OtherMethod(void **vtable) {
@@ -410,6 +427,103 @@ static int TestClientGetAllClassesRecompiled(void) {
     return Check(object.vptr==table,
                  "combined native client vptr was not restored");
 }
+/*
+ * Phase1837 native x86 THISCALL server slot10. The synthetic fake
+ * original module is host-owned; the actual production path requires
+ * full original retail SHA and the source 31-entry server vtable.
+ */
+static int TestServerGetAllClassesRecompiled(void) {
+    void *table[31];
+    void *original[31];
+    SyntheticGameDLL object;
+    void *fake_global=(void*)0x66550000u;
+    void *fake_original_result=(void*)0x77880000u;
+    void *second=(void*)0x22002000u;
+    void *filesystem=(void*)0x23003000u;
+    void *globals=(void*)0x24004000u;
+    void* (__fastcall *original_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    size_t i;
+    void *result;
+    MakeServerTable(table);
+    memcpy(&table[10],&original_slot10,sizeof(original_slot10));
+    memcpy(original,table,sizeof(table));
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    object.expected_engine=fake_original_result;
+    object.expected_second=second;
+    object.expected_filesystem=filesystem;
+    object.expected_globals=globals;
+    object.forced_result=1u;
+    ResetLogs();
+    if(!Check(!sin_phase1837_install_synthetic_server_slot10(
+          &object,table,table[0],table[1],&fake_global,Observe),
+          "incorrect original server slot10 accepted"))return 0;
+    if(!Check(!sin_phase1837_install_synthetic_server_slot10(
+          &object,table,table[1],table[10],&fake_global,Observe),
+          "incorrect original server Init slot0 accepted"))return 0;
+    if(!Check(!sin_phase1837_install_synthetic_server_slot10(
+          &object,table,table[0],table[10],(const void*)1,Observe),
+          "unreadable original server source global accepted"))return 0;
+    if(!Check(object.vptr==table && observed==0u,
+          "rejected server slot10 touched singleton"))return 0;
+    if(!Check(sin_phase1837_install_synthetic_server_slot10(
+          &object,table,table[0],table[10],&fake_global,Observe),
+          "authenticated synthetic server slot10 rejected"))return 0;
+    if(!Check(!sin_phase1837_install_synthetic_server_slot10(
+          &object,table,table[0],table[10],&fake_global,Observe),
+          "re-entrant server slot10 installation accepted"))return 0;
+    if(!Check(object.vptr!=table &&
+          object.vptr[0]!=table[0] &&
+          object.vptr[10]!=table[10] &&
+          object.vptr[1]==table[1],
+          "server slot0 or slot10 shadow replacement failed"))return 0;
+    for(i=1u;i<31u;++i) {
+        if(i==10u)continue;
+        if(!Check(object.vptr[i]==original[i],
+                  "unrelated server method changed by slot10"))return 0;
+    }
+    if(!Check(table[10]==original[10],
+          "original server vtable memory modified"))return 0;
+    result=ServerGetClassesMethod(object.vptr)(&object);
+    if(!Check(result==fake_global && result!=fake_original_result &&
+          observed==1u && object.other_calls==0u &&
+          strcmp(observations[0],"server-slot10-recompiled-called")==0 &&
+          results[0]==1u,
+          "native server GetAllServerClasses did not read fake BSS"))return 0;
+    fake_global=(void*)0x66880000u;
+    if(!Check(ServerGetClassesMethod(object.vptr)(&object)==fake_global &&
+              observed==1u && object.other_calls==0u,
+              "native server GetAllServerClasses returned stale pointer"))return 0;
+    fake_global=NULL;
+    if(!Check(ServerGetClassesMethod(object.vptr)(&object)==NULL &&
+              observed==1u,
+              "server GetAllServerClasses failed to preserve NULL"))return 0;
+    if(!Check(OtherMethod(object.vptr)(&object)==821 &&
+              object.other_calls==1u,
+              "server original slot1 no longer forwards"))return 0;
+    if(!Check(ServerMethod(object.vptr)(
+          &object,fake_original_result,second,filesystem,globals)==1u &&
+          object.init_calls==1u && object.arg_mismatches==0u &&
+          observed==3u,
+          "server original Init ABI altered by slot10"))return 0;
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table &&
+              ServerGetClassesMethod(object.vptr)(&object)==fake_original_result &&
+              object.other_calls==2u && observed==3u,
+              "server slot10 original callback not restored"))return 0;
+    ResetLogs();
+    if(!Check(sin_phase1828_install_synthetic(
+          &object,table,table[0],1,Observe),
+          "server opt-out original Init witness rejected"))return 0;
+    if(!Check(object.vptr[10]==table[10] &&
+              ServerGetClassesMethod(object.vptr)(&object)==fake_original_result &&
+              object.other_calls==3u && observed==0u,
+              "server default opt-out changed original slot10"))return 0;
+    sin_phase1828_restore();
+    return Check(object.vptr==table,
+                 "server default vptr not restored");
+}
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -486,6 +600,7 @@ int main(void) {
     if(!TestClient())return 4;
     if(!TestClientSlot29Recompile())return 12;
     if(!TestClientGetAllClassesRecompiled())return 13;
+    if(!TestServerGetAllClassesRecompiled())return 14;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
@@ -517,6 +632,6 @@ int main(void) {
         if(!Check(observed==4u,
                 "synthetic host memory probe emitted forbidden original source events"))return 11;
     }
-    puts("PASS Phase1828 + Phase1835 native Win32 x86 original Init witness and opt-in independently recompiled client slot29: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
+    puts("PASS Phase1828-1837 native Win32 x86 original Init witness and independently recompiled client slots5/29 and server slot10: SHA refusal, exact 48/31 virtual preservation, 3/4-stack-arg thiscall, original true/false propagation, callback log and vptr restore; zero game code in hosted tests");
     return 0;
 }

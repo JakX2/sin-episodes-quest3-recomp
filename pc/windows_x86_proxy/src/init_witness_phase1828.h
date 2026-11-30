@@ -71,6 +71,22 @@ int sin_phase1836_install_original(
     int enable_client_slot29,
     int enable_client_slot5);
 
+/* Phase1837: server-side source-authenticated GetAllServerClasses()
+ * (ServerGameDLL003 slot10) on a separate default-disabled opt-in.
+ * Reads the current relocated original server zero-fill BSS pointer.
+ * Requires whole-original file SHA, 31-slot vtable and exact slot10
+ * RVA plus committed readable runtime pointer-global. No original
+ * game bytes embedded in compiled proxy; all other methods delegate.
+ */
+int sin_phase1837_install_original(
+    void *actual_original_interface,
+    HMODULE original_module,
+    int server_role,
+    SinPhase1828Trace observer,
+    int enable_client_slot29,
+    int enable_client_slot5,
+    int enable_server_slot10);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -105,6 +121,12 @@ int sin_phase1836_install_synthetic_client_slot5(
     void *expected_test_slot_zero,void *expected_test_slot5,
     const void *synthetic_global,int enable_slot29,
     void *expected_test_slot29,SinPhase1828Trace observer);
+
+/* Phase1837 synthetic-only host-owned server table and global. */
+int sin_phase1837_install_synthetic_server_slot10(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot10,
+    const void *synthetic_global,SinPhase1828Trace observer);
 #endif
 
 #ifdef __cplusplus

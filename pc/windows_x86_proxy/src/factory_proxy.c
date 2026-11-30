@@ -400,9 +400,15 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                 sin_trace_enabled("SIN_PC_RECOMPILE_CLIENT_SLOT29");
             const int recompile_slot5=!server_role &&
                 sin_trace_enabled("SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES");
-            const int installed=sin_phase1836_install_original(
+            /* Phase1837: an independent ORIGINAL server module slot10
+             * (IServerGameDLL::GetAllServerClasses). This is never
+             * installed for VClient011 or without an Init witness.
+             */
+            const int recompile_server_slot10=server_role &&
+                sin_trace_enabled("SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES");
+            const int installed=sin_phase1837_install_original(
                 instance,sin_original,server_role,sin_proxy_log_original_init,
-                recompile_slot29,recompile_slot5);
+                recompile_slot29,recompile_slot5,recompile_server_slot10);
             sin_trace_event(installed?"init-witness-armed":
                 "init-witness-unavailable",name,(DWORD)(installed?0u:1u));
             if(recompile_slot29)
@@ -413,6 +419,10 @@ void *__cdecl CreateInterface(const char *name, int *return_code) {
                 sin_trace_event(installed?"client-slot5-recompiled-armed":
                     "client-slot5-recompiled-unavailable",name,
                     installed?5u:1u);
+            if(recompile_server_slot10)
+                sin_trace_event(installed?"server-slot10-recompiled-armed":
+                    "server-slot10-recompiled-unavailable",name,
+                    installed?10u:1u);
         }
     }
     sin_trace_event(instance != NULL ? "result-object" : "result-null",
