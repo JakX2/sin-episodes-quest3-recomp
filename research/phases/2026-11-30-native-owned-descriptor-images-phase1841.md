@@ -45,6 +45,23 @@ Look for:
 
 Only owner actual game engine evidence can confirm this new phase runs without gameplay regression. No original DLLs, entity creators, network table serializers, gameplay routines or fully independent port were replaced. The source-derived 355 class names are not 355 reconstructed gameplay classes.
 
+## Owner REAL Windows Phase1841 runtime verification: SUCCESS, 2026-11-30
+
+The owner used the exact CI-built Phase1841 Win32 proxy package and reversible Upgrade on their existing disposable SiN Episodes copy. The upgrade replaced ONLY staged server.dll/client.dll proxies, retaining the original SHA-pinned siblings and older proxy backups. Owner played normally with no observed crashes and expressly exited the game themselves.
+
+Authentic game process PID **9500** produced:
+
+- ORIGINAL_CLIENT_REGISTRY_OWNED_SNAPSHOT: count=191, source_manifest_match=True.
+- ORIGINAL_SERVER_REGISTRY_OWNED_SNAPSHOT: count=164, source_manifest_match=True.
+- ORIGINAL_CLIENT_OWN_DESCRIPTOR_IMAGE_BUILT: descriptors=191, candidate_server_matches=164, client_only=27, recv_tables_unresolved=191; native original-shaped 24-byte proxy-owned descriptors, NOT engine-published.
+- ORIGINAL_SERVER_OWN_DESCRIPTOR_IMAGE_BUILT: descriptors=164, modeled_server_ids=0..163, send_tables_unresolved=164; native original-shaped 20-byte proxy-owned descriptors, NOT engine-published.
+- Original SHA-authenticated native server GetTickInterval, server GetAllServerClasses, client GetAllClasses, client GetSpriteSize all independently compiled and called by original Source engine in same PID.
+- ORIGINAL_INIT_BOTH_OBSERVED (client TRUE, server TRUE).
+
+These are first owner-engine evidence of constructing actual independent 191/164 native descriptor images while preserving the original engine networking path and functional gameplay. **None** of the original engine class tables, SendTables, RecvTables or entity creators were replaced or reconstructed by this new phase.
+
+The server-registry early class_ids_sequential=False is expected before engine assignment, and Phase1840 had already verified 164/164 real runtime IDs after assignment. The launcher once again reported an ambiguous early module enumeration warning and a signed post-user-quit exit -1073741819; neither justifies claiming an in-game crash, which owner explicitly reports did NOT occur. The shutdown status remains technically unexplained.
+
 ## Port significance and limits
 
 This phase supplies separately owned exact native class STRUCTURE AND LIFETIME geometry, plus candidate source name-order IDs, but not their critical original engine dependencies. True independent client/server modules require independently recreated entity creation callbacks, SendTable and RecvTable graphs, network serialization and matching, original initialization, gameplay logic and a stable Windows execution loop. Android/Quest 3 follows independent Windows code and Source/Android engine adaptation. The owner has repeatedly confirmed smooth gameplay and deliberately quit through the menu; an unexplained nonzero post-exit process status must not be characterized as an observed gameplay crash.
