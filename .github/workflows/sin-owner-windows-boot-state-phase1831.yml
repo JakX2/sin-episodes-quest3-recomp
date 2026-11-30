@@ -5,6 +5,8 @@ on:
       - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
       - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
       - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'pc/windows_x86_proxy/src/owned_aux_network_props_phase1851.hpp'
+      - 'research/tools/audit_sin_owned_aux_network_props_phase1851.py'
       - 'pc/windows_x86_proxy/src/auxiliary_network_node_survey_phase1850.hpp'
       - 'research/tools/audit_sin_auxiliary_network_node_survey_phase1850.py'
       - 'pc/windows_x86_proxy/src/network_prop_dependency_inventory_phase1849.hpp'
@@ -117,6 +119,8 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_server_classid_mirror_phase1845.cpp -o /tmp/sin-phase1845-mirror
           /tmp/sin-phase1845-mirror
+      - name: Phase1851 private one-level auxiliary table 696/681 property copies with independent name ownership
+        run: python3 research/tools/audit_sin_owned_aux_network_props_phase1851.py --self-test
       - name: Phase1850 one-hop bounded original Source auxiliary table and array descriptor survey, private only
         run: python3 research/tools/audit_sin_auxiliary_network_node_survey_phase1850.py --self-test
       - name: Phase1849 private-only client/server raw property dependency inventory source audit
@@ -187,6 +191,8 @@ jobs:
         run: python research/tools/audit_sin_published_server_classes_phase1844.py --self-test
       - name: Phase1845 original static server IDs mirror production SHA guard, all 164 names and no partial source mutation audit
         run: python research/tools/audit_sin_server_classid_mirror_phase1845.py --self-test
+      - name: Phase1851 original-free auxiliary child property source and private memory ownership audit
+        run: python research/tools/audit_sin_owned_aux_network_props_phase1851.py --self-test
       - name: Phase1850 read-only auxiliary network table/array one-hop survey source audit
         run: python research/tools/audit_sin_auxiliary_network_node_survey_phase1850.py --self-test
       - name: Phase1849 original-free source audit of private 939/858 root-property graph inventory, no original pointers

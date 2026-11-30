@@ -719,6 +719,26 @@ if ($InitWitness) {
         }
       }
     }
+    if ($CaptureOwnedNetworkProperties) {
+      # Phase1851 private copied auxiliary child descriptors: counts only.
+      foreach ($role in @('client','server')) {
+        $parts=@('built','tables','children','arrays')
+        $stats=@{}
+        foreach ($part in $parts) {
+          $hits=@($logLines | Where-Object {
+            $_.Contains("role=$role phase=$role-own-aux-props-$part") } | Select-Object -Last 1)
+          if ($hits.Count -gt 0 -and $hits[0] -match 'detail=([0-9]+)') {
+            $stats[$part]=[int]$Matches[1]
+          }
+        }
+        if ($stats.Count -eq 4 -and $stats['built'] -eq 1) {
+          Write-Output ("ORIGINAL_{0}_PRIVATE_AUX_PROPS_CAPTURED: pid={1} tables={2} child_properties={3} array_candidates={4}; names and shallow 20B/60B/76B records owned, original callbacks/child links BORROWED, NOT engine-published" -f $role.ToUpperInvariant(),$witnessPid,$stats['tables'],$stats['children'],$stats['arrays'])
+        } elseif (@($logLines | Where-Object {
+          $_.Contains("role=$role phase=$role-own-aux-props-rejected") }).Count -gt 0) {
+          Write-Warning ("ORIGINAL_{0}_PRIVATE_AUX_PROPS_REJECTED: pid={1}; incomplete auxiliary copy, original networking retained" -f $role.ToUpperInvariant(),$witnessPid)
+        }
+      }
+    }
     if ($BuildOwnedNetworkTableRoots) {
       # Phase1842 private 20B RecvTable/SendTable root metadata headers.
       # These contain copied names and SOURCE DECLARED prop counts;
