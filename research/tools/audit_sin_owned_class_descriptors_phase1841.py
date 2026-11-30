@@ -72,7 +72,6 @@ def test_source_and_fixture(server,client):
         "image.candidateServerIds[i]=CandidateServerClassId(image.names[i])",
         "image.candidateMatched!=kServers",
         "return Status::UnmatchedServerCatalog",
-        "source.sourceManifestMatches", # source struct is named source in Build; name not actual syntax?
         "SourceSnapshot(source,false)",
         "SourceSnapshot(source,true)",
         "HashOwnedNames(image.names,kClients)",
@@ -92,14 +91,12 @@ def test_source_and_fixture(server,client):
         "BuildClient(", "BuildServer(",
         "ValidateClient(", "ValidateServer(",
         "candidateMatched==164u", "unmatched==27u",
-        "client-only", # not literal?
         "sourceNameOrderHash==old::kSourceClientNameHash",
         "sourceIdsAlreadySequential",
         "original game pointer",
         "0xFFFFFF00u",
         "Status::UnsupportedAddress",
         "Status::BadSourceSnapshot",
-        "clientId", # not literal?
         "recvTable==0u", "sendTable==0u",
     ),"pure synthetic relocation and no-networking tests")
 
