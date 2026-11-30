@@ -6,6 +6,7 @@
 #include "../src/owned_network_properties_phase1846.hpp"
 #include "../src/network_prop_dependency_inventory_phase1849.hpp"
 #include "../src/auxiliary_network_node_survey_phase1850.hpp"
+#include "../src/owned_aux_network_props_phase1851.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -31,6 +32,10 @@ static FakeMemory originalServer{};
 static sin_phase1839::Snapshot source{};
 static sin_phase1846::ClientPropImage clients{};
 static sin_phase1846::ServerPropImage servers{};
+static sin_phase1851::ClientImage auxClientOwned{};
+static sin_phase1851::ServerImage auxServerOwned{};
+constexpr std::uint32_t kOwnAuxClient=0x40000000u;
+constexpr std::uint32_t kOwnAuxServer=0x42000000u;
 static bool denyRead=false;
 bool Read(void* context,std::uint32_t address,void* dest,std::size_t size) {
     auto* f=static_cast<FakeMemory*>(context);
@@ -605,6 +610,154 @@ int main() {
           std::memcmp(&fake,&originalServer,sizeof(fake))==0,
           "Phase1850 malformed aux table count/array vptr did not fail closed"))
         return 208;
-    std::puts("PASS Phase1850: original-free read-only deduplicated 939/858 aux SendTable/RecvTable first-header and array descriptor survey, known/external/duplicate/invalid pointer cases, strict 20B/60B/76B Source ABI, 0 raw source mutation or network publication");
+    // Phase1851: source-valid auxiliary child arrays are copied one
+    // level deep. Only COPIED table+prop name pointer words are owned.
+    // The external source arrays, game function pointers and source
+    // network tables remain untouched, borrowed original memory.
+    Setup(false);
+    if(!Check(sin_phase1846::BuildClient(
+          source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+          sin_phase1846::Status::Ok,
+          "Phase1851 baseline client root capture failed"))return 300;
+    extraRecv=sin_phase1842::RecvTable32{};
+    extraRecv.props=auxPropsAddr;
+    extraRecv.propCount=3;
+    extraRecv.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraRecv,sizeof(extraRecv));
+    Write(auxTableNameAddr,kAuxRecvName,sizeof(kAuxRecvName));
+    constexpr std::uint32_t auxChildNames=kBase+0x74000u;
+    for(std::uint32_t j=0u;j<3u;++j) {
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_AuxRecv_%u",j);
+        const std::uint32_t namePtr=auxChildNames+j*64u;
+        std::uint8_t raw[sin_phase1846::kRecvSize]{};
+        std::uint32_t type=j%6u;
+        std::memcpy(raw,&namePtr,4u);
+        std::memcpy(raw+4u,&type,4u);
+        Write(auxPropsAddr+j*sin_phase1846::kRecvSize,raw,sizeof(raw));
+        Write(namePtr,label,std::strlen(label)+1u);
+    }
+    const std::uint32_t clientAux=auxTableAddr;
+    for(std::size_t j=0u;j<2u;++j)
+        std::memcpy(clients.data[clientType5[j]]+
+                    offsetof(sin_phase1849::RecvProp32,dataTable),
+                    &clientAux,4u);
+    std::memcpy(&originalClient,&fake,sizeof(fake));
+    if(!Check(sin_phase1851::BuildClient(
+          clients,kOwnClient,kOwnAuxClient,Read,&fake,auxClientOwned)==
+             sin_phase1851::Status::Ok &&
+          sin_phase1851::ValidateClient(auxClientOwned,kOwnAuxClient) &&
+          auxClientOwned.tables==1u &&
+          auxClientOwned.childCount==3u &&
+          auxClientOwned.arrayCount==0u &&
+          std::memcmp(&fake,&originalClient,sizeof(fake))==0,
+          "Phase1851 client first-hop child props or owned table/name validation failed"))
+        return 301;
+    std::uint32_t recvNameExpected=0u,recvPropsExpected=0u;
+    if(!Check(sin_phase1841::Relocated(
+           kOwnAuxClient,sizeof(auxClientOwned),
+           offsetof(sin_phase1851::ClientImage,childNames),
+           recvNameExpected) &&
+          sin_phase1841::Relocated(
+           kOwnAuxClient,sizeof(auxClientOwned),
+           offsetof(sin_phase1851::ClientImage,children),
+           recvPropsExpected) &&
+          sin_phase1846::ReadWord(auxClientOwned.children[0],0u)==
+              recvNameExpected &&
+          sin_phase1846::ReadWord(auxClientOwned.headers[0],0u)==
+              recvPropsExpected &&
+          auxClientOwned.first[0]==0u && auxClientOwned.first[1]==3u,
+          "Phase1851 client child array/table pointer not owned"))return 302;
+    // A forged private child record must fail without writes.
+    WriteWord(auxPropsAddr,0u);
+    if(!Check(sin_phase1851::BuildClient(
+          clients,kOwnClient,kOwnAuxClient,Read,&fake,auxClientOwned)==
+            sin_phase1851::Status::InvalidProp && !auxClientOwned.ready &&
+          std::memcmp(&fake,&originalClient,sizeof(fake))!=0,
+          "Phase1851 invalid client child variable name was accepted"))
+        return 303;
+    denyRead=true;
+    if(!Check(sin_phase1851::BuildClient(
+          clients,kOwnClient,kOwnAuxClient,Read,&fake,auxClientOwned)==
+             sin_phase1851::Status::Unreadable && !auxClientOwned.ready,
+          "Phase1851 guarded unreadable client header was accepted"))
+        return 304;
+    denyRead=false;
+
+    // Server SendProp76: child name at +44 and type at +8.
+    Setup(true);
+    if(!Check(sin_phase1846::BuildServer(
+          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+          sin_phase1846::Status::Ok,
+          "Phase1851 baseline server root capture failed"))return 305;
+    extraSend=sin_phase1842::SendTable32{};
+    extraSend.props=auxPropsAddr;
+    extraSend.propCount=2;
+    extraSend.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraSend,sizeof(extraSend));
+    Write(auxTableNameAddr,kAuxSendName,sizeof(kAuxSendName));
+    for(std::uint32_t j=0u;j<2u;++j) {
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_AuxSend_%u",j);
+        const std::uint32_t namePtr=auxChildNames+j*64u;
+        const std::uint32_t type=(j==0u?5u:0u);
+        const std::uint32_t fakeVirtual=0x50070000u;
+        std::uint8_t raw[sin_phase1846::kSendSize]{};
+        std::memcpy(raw,&fakeVirtual,4u);
+        std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+        std::memcpy(raw+sin_phase1848_abi::kNameOffset,&namePtr,4u);
+        Write(auxPropsAddr+j*sin_phase1846::kSendSize,raw,sizeof(raw));
+        Write(namePtr,label,std::strlen(label)+1u);
+    }
+    // The one-hop external array descriptor is a raw candidate only:
+    // do not infer active DPT_Array serialization from the pointer.
+    Write(arrayAddr,auxArrayProp,sizeof(auxArrayProp));
+    Write(arrayNameAddr,kAuxArrayName,sizeof(kAuxArrayName));
+    const std::uint32_t serverAux=auxTableAddr;
+    for(std::size_t j=0u;j<2u;++j)
+        std::memcpy(servers.data[serverType5[j]]+
+                    offsetof(sin_phase1848_abi::SendProp32,dataTable),
+                    &serverAux,4u);
+    std::memcpy(servers.data[serverType4[0]]+
+                offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+                &arrayAddr,4u);
+    std::memcpy(&originalServer,&fake,sizeof(fake));
+    if(!Check(sin_phase1851::BuildServer(
+          servers,kOwnServer,kOwnAuxServer,Read,&fake,auxServerOwned)==
+             sin_phase1851::Status::Ok &&
+          sin_phase1851::ValidateServer(auxServerOwned,kOwnAuxServer) &&
+          auxServerOwned.tables==1u &&
+          auxServerOwned.childCount==2u &&
+          auxServerOwned.arrayCount==1u &&
+          std::memcmp(&fake,&originalServer,sizeof(fake))==0,
+          "Phase1851 server child props/array candidates or own names invalid"))
+        return 306;
+    std::uint32_t sendNameExpected=0u,sendArrayExpected=0u;
+    if(!Check(sin_phase1841::Relocated(
+           kOwnAuxServer,sizeof(auxServerOwned),
+           offsetof(sin_phase1851::ServerImage,childNames),
+           sendNameExpected) &&
+          sin_phase1841::Relocated(
+           kOwnAuxServer,sizeof(auxServerOwned),
+           offsetof(sin_phase1851::ServerImage,arrayNames),
+           sendArrayExpected) &&
+          sin_phase1846::ReadWord(
+            auxServerOwned.children[0],sin_phase1848_abi::kNameOffset)==
+              sendNameExpected &&
+          sin_phase1846::ReadWord(
+            auxServerOwned.arrays[0],sin_phase1848_abi::kNameOffset)==
+              sendArrayExpected &&
+          sin_phase1846::ReadWord(auxServerOwned.children[0],0u)==
+              0x50070000u,
+          "Phase1851 server virtual-table or 76B SendProp name relocation changed"))
+        return 307;
+    std::uint32_t invalidAuxType=8u;
+    WriteWord(auxPropsAddr+sin_phase1848_abi::kTypeOffset,invalidAuxType);
+    if(!Check(sin_phase1851::BuildServer(
+          servers,kOwnServer,kOwnAuxServer,Read,&fake,auxServerOwned)==
+            sin_phase1851::Status::InvalidProp && !auxServerOwned.ready,
+          "Phase1851 unsupported server child SendProp type accepted"))
+        return 308;
+    std::puts("PASS Phase1851: private Source 29/28 one-level auxiliary table child property graph capture supports 696/681+11 candidates, original-free name relocation, strict 60B/76B ABI, dedup, corruption/read-failure rejection and unchanged original game memory");
     return 0;
 }
