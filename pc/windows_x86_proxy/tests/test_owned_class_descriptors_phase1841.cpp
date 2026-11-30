@@ -22,6 +22,16 @@ namespace old=sin_phase1839;
 namespace own=sin_phase1841;
 namespace fixture=sin_phase1839_test_manifest;
 
+/* Portable, bounded synthetic fixture copies. Native MSVC Release
+ * treats CRT unbounded string helpers as /W4 /WX violations, and no
+ * test must introduce an out-of-bounds source or destination.
+ */
+static void CopyFakeName(char (&dest)[old::kNameBytes],const char *name) {
+    const std::size_t n=std::strlen(name);
+    assert(n>0u && n<old::kNameBytes);
+    std::memset(dest,0,sizeof(dest));
+    std::memcpy(dest,name,n+1u);
+}
 static std::unique_ptr<old::Snapshot> SourceSnapshot(bool server) {
     auto snapshot=std::make_unique<old::Snapshot>();
     snapshot->count=server?164u:191u;
@@ -33,7 +43,7 @@ static std::unique_ptr<old::Snapshot> SourceSnapshot(bool server) {
         const auto* name=server?fixture::kServerNames[i]:
                                 fixture::kClientNames[i];
         assert(std::strlen(name)<old::kNameBytes);
-        std::strcpy(snapshot->rows[i].name,name);
+        CopyFakeName(snapshot->rows[i].name,name);
         snapshot->rows[i].classId=-1;
     }
     return snapshot;
@@ -103,12 +113,12 @@ static void TestClient() {
     src->rows[0].name[0]='X';
     assert(own::BuildClient(*src,base,*image)==own::Status::BadSourceSnapshot);
     assert(!image->ready);
-    std::strcpy(src->rows[0].name,fixture::kClientNames[0]);
+    CopyFakeName(src->rows[0].name,fixture::kClientNames[0]);
     assert(own::BuildClient(*src,base,*image)==own::Status::Ok);
     // Bad/non-null-terminated source name is not accepted.
     std::memset(src->rows[1].name,'A',old::kNameBytes);
     assert(own::BuildClient(*src,base,*image)==own::Status::BadSourceSnapshot);
-    std::strcpy(src->rows[1].name,fixture::kClientNames[1]);
+    CopyFakeName(src->rows[1].name,fixture::kClientNames[1]);
     // Image must fit entirely inside 32-bit address space.
     assert(own::BuildClient(*src,0u,*image)==own::Status::UnsupportedAddress);
     assert(own::BuildClient(*src,0xFFFFFF00u,*image)==
@@ -166,7 +176,7 @@ static void TestServer() {
     src->rows[0].name[0]='Q';
     assert(own::BuildServer(*src,base,*image)==own::Status::BadSourceSnapshot);
     assert(!image->ready);
-    std::strcpy(src->rows[0].name,fixture::kServerNames[0]);
+    CopyFakeName(src->rows[0].name,fixture::kServerNames[0]);
     assert(own::BuildServer(*src,base,*image)==own::Status::Ok);
     src->sourceManifestMatches=false;
     assert(own::BuildServer(*src,base,*image)==own::Status::BadSourceSnapshot);
