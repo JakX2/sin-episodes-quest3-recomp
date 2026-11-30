@@ -26,6 +26,7 @@
 #include "auxiliary_network_node_survey_phase1850.hpp"
 #include "owned_aux_network_props_phase1851.hpp"
 #include "aux_child_pointer_census_phase1852.hpp"
+#include "next_hop_aux_network_survey_phase1853.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1117,6 +1118,79 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
                                    "client-own-aux-array-array-external",
                             a.arrayTargets[(std::size_t)
                                  sin_phase1852::ArrayTarget::External]);
+                    /* Phase1853: read only fixed 20B Source headers and
+                     * 60/76B external array candidate descriptors
+                     * classified by Phase1852. Do not visit their
+                     * original child arrays, touch game networking or
+                     * invoke callbacks. Fail nonfatally on any mismatch.
+                     */
+                    sin_phase1853::Report second{};
+                    bool secondOk=false;
+                    if(server) {
+                        const auto rb=(uintptr_t)&g_private_sendprop_image;
+                        const auto ab=(uintptr_t)&g_private_server_aux_props;
+                        if(rb<=UINT32_MAX && ab<=UINT32_MAX)
+                            secondOk=sin_phase1853::SurveyServer(
+                                g_private_sendprop_image,(std::uint32_t)rb,
+                                g_private_server_aux_props,(std::uint32_t)ab,
+                                sin_phase1839_read_original,NULL,second);
+                    } else {
+                        const auto rb=(uintptr_t)&g_private_recvprop_image;
+                        const auto ab=(uintptr_t)&g_private_client_aux_props;
+                        if(rb<=UINT32_MAX && ab<=UINT32_MAX)
+                            secondOk=sin_phase1853::SurveyClient(
+                                g_private_recvprop_image,(std::uint32_t)rb,
+                                g_private_client_aux_props,(std::uint32_t)ab,
+                                sin_phase1839_read_original,NULL,second);
+                    }
+                    const auto expectTable=d.tableTargets[(std::size_t)
+                        sin_phase1852::TableTarget::External];
+                    const auto expectArray=d.arrayTargets[(std::size_t)
+                        sin_phase1852::ArrayTarget::External];
+                    const auto expectCandidateTable=a.tableTargets[(std::size_t)
+                        sin_phase1852::TableTarget::External];
+                    const auto expectCandidateArray=a.arrayTargets[(std::size_t)
+                        sin_phase1852::ArrayTarget::External];
+                    if(secondOk && second.ready &&
+                       second.children.tableEdges==expectTable &&
+                       second.children.arrayEdges==expectArray &&
+                       second.candidateDescriptors.tableEdges==
+                           expectCandidateTable &&
+                       second.candidateDescriptors.arrayEdges==
+                           expectCandidateArray) {
+                        sin_log(server?"server-own-next-hop-ready":
+                                       "client-own-next-hop-ready",1u);
+                        sin_log(server?"server-own-next-hop-tables":
+                                       "client-own-next-hop-tables",
+                                second.children.tableEdges);
+                        sin_log(server?"server-own-next-hop-table-unique":
+                                       "client-own-next-hop-table-unique",
+                                second.children.tableUnique);
+                        sin_log(server?"server-own-next-hop-table-valid":
+                                       "client-own-next-hop-table-valid",
+                                second.children.tableValid);
+                        sin_log(server?"server-own-next-hop-table-rejected":
+                                       "client-own-next-hop-table-rejected",
+                                second.children.tableRejected);
+                        sin_log(server?"server-own-next-hop-table-props":
+                                       "client-own-next-hop-table-props",
+                                second.children.tableDeclaredProps);
+                        sin_log(server?"server-own-next-hop-array-edges":
+                                       "client-own-next-hop-array-edges",
+                                second.children.arrayEdges);
+                        sin_log(server?"server-own-next-hop-array-unique":
+                                       "client-own-next-hop-array-unique",
+                                second.children.arrayUnique);
+                        sin_log(server?"server-own-next-hop-array-valid":
+                                       "client-own-next-hop-array-valid",
+                                second.children.arrayValid);
+                        sin_log(server?"server-own-next-hop-array-rejected":
+                                       "client-own-next-hop-array-rejected",
+                                second.children.arrayRejected);
+                    } else {
+                        sin_log(server?"server-own-next-hop-unavailable":
+                                       "client-own-next-hop-unavailable",1u);
+                    }
                 } else {
                     sin_log(server?"server-own-aux-child-deps-unavailable":
                                    "client-own-aux-child-deps-unavailable",1u);
