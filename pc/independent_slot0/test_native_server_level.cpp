@@ -970,6 +970,22 @@ int main(int argc,char** argv){
     auto integrated_restore=outer_restore;
     integrated_restore.context=&integrated;
     integrated_restore.entries=integrated_entries;
+    // Unregister the caller's scope/system callbacks from inside the
+    // entity callback. The admitted restore operation must still close
+    // its scope, notify the system and activate using its stable table.
+    struct RestoreMutation {sin_port::native_level::Bindings* owner;rc::Bindings* restore;};
+    RestoreMutation restore_mutation{&ib,&integrated_restore};
+    integrated.mutate_hooks=&restore_mutation;
+    const auto saved_scope=ib.entity_scope;
+    const auto saved_system_restore=integrated_restore.restore_system;
+    integrated_restore.restore_entity=[](void* p,void* entity) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.transition&&entity==f.actor&&f.mutate_hooks);
+        auto& m=*static_cast<RestoreMutation*>(f.mutate_hooks);
+        m.owner->entity_scope=nullptr;
+        m.restore->restore_system=nullptr;
+        f.seq+='r';return 1;
+    };
     cp::Entry integrated_player{integrated.player,&integrated.manager,integrated.actor};
     cp::Registry integrated_registry{&integrated_player,1u};
     cp::Bindings integrated_lookup{&integrated,[](void* p,void** found) noexcept ->int{
@@ -1022,7 +1038,14 @@ int main(int argc,char** argv){
            integrated_result.base.activated&&!integrated_result.base.fresh_game_called&&
            integrated_result.restore.flag_cleared&&integrated_result.native_player_used&&
            integrated_result.player==integrated.actor&&integrated.state.activated&&
-           integrated.seq=="ca(r)F(o)Dw(A)(Y)ZEHVGtls");
+           integrated.seq=="ca(r)F(o)Dw(A)(Y)ZEHVGtls"&&
+           !ib.entity_scope&&!integrated_restore.restore_system&&
+           integrated_result.restore.scopes_entered==2u&&
+           integrated_result.restore.scopes_closed==2u);
+    ib.entity_scope=saved_scope;
+    integrated_restore.restore_system=saved_system_restore;
+    integrated_restore.restore_entity=outer_restore.restore_entity;
+    integrated.mutate_hooks=nullptr;
     integrated_base.fresh_game=[](void* p,void* player) noexcept ->int{
         auto& f=*static_cast<Fixture*>(p);assert(player==f.actor);f.seq+='f';return 1;
     };
