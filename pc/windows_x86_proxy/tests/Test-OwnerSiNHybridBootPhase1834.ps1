@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -85,6 +85,7 @@ param(
   RecompileServerGetAllClasses=[bool]$RecompileServerGetAllClasses
   RecompileServerTickInterval=[bool]$RecompileServerTickInterval
   CaptureClassRegistry=[bool]$CaptureClassRegistry
+  ObservePostAssignmentServerClassIds=[bool]$ObservePostAssignmentServerClassIds
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
 } | ConvertTo-Json -Compress | Set-Content -LiteralPath $env:SIN_PHASE1834_TEST_LAUNCH -Encoding utf8
@@ -214,6 +215,24 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -CaptureClassRegistry -InitWitness -RecompileServerGetAllClasses -DisposableTestCopyConfirmed
   } 'requires InitWitness'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1839 owner snapshot accepted missing client source getter'
+
+  # Phase1840: owner-only out-of-process read-only class-ID monitor.
+  # The hybrid dispatcher must NOT stage anything unless the SHA
+  # authenticated class census and module observation are selected.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -ObserveEngineModules -ObservePostAssignmentServerClassIds -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.InitWitness -and $record.CaptureClassRegistry -and $record.ObserveEngineModules -and $record.ObservePostAssignmentServerClassIds) 'Phase1840 server class-ID observer opt-in did not propagate'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -ObservePostAssignmentServerClassIds -DisposableTestCopyConfirmed
+  } 'requires CaptureClassRegistry'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1840 observation bypassed pre-staging prerequisites'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -ObservePostAssignmentServerClassIds -DisposableTestCopyConfirmed
+  } 'requires CaptureClassRegistry'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1840 observation accepted missing module observation'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
