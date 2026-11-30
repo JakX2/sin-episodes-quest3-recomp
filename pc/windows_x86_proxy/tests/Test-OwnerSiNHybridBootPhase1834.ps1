@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$PublishClientClassList,[switch]$PublishServerClassList,[switch]$MirrorServerClassIds,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$CaptureOwnedNetworkProperties,[switch]$PublishClientClassList,[switch]$PublishServerClassList,[switch]$MirrorServerClassIds,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -87,6 +87,7 @@ param(
   CaptureClassRegistry=[bool]$CaptureClassRegistry
   BuildOwnedClassDescriptors=[bool]$BuildOwnedClassDescriptors
   BuildOwnedNetworkTableRoots=[bool]$BuildOwnedNetworkTableRoots
+  CaptureOwnedNetworkProperties=[bool]$CaptureOwnedNetworkProperties
   PublishClientClassList=[bool]$PublishClientClassList
   PublishServerClassList=[bool]$PublishServerClassList
   MirrorServerClassIds=[bool]$MirrorServerClassIds
@@ -127,7 +128,7 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   $expected=('-game "{0}" -novid -console' -f (Split-Path -Parent $gameBin))
   Assert-True ($record.GameArguments -ceq $expected) 'Computed GameInfo -game arguments were lost or reordered'
   Assert-True ($record.InitWitness -and $record.ObserveEngineModules -and $record.DisposableTestCopyConfirmed) 'Opt-in observability parameters were lost'
-  Assert-True (!$record.PublishClientClassList -and !$record.PublishServerClassList -and !$record.MirrorServerClassIds) 'Client/server publication and original static class-ID mirror must be off by default'
+  Assert-True (!$record.PublishClientClassList -and !$record.PublishServerClassList -and !$record.MirrorServerClassIds -and !$record.CaptureOwnedNetworkProperties) 'Publication, ID mirror and prop capture must be off by default'
   Assert-True ($record.BootObservationSeconds -eq 3) 'Observation duration was lost'
   $changes=@(Read-Events $eventFile)
   Assert-True ($changes.Count -eq 1 -and $changes[0] -eq 'Install') 'Default boot must stage once and never auto-restore'
@@ -320,6 +321,18 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -BuildOwnedNetworkTableRoots -PublishClientClassList -PublishServerClassList -MirrorServerClassIds -DisposableTestCopyConfirmed | Out-Null
   $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
   Assert-True ($record.MirrorServerClassIds -and $record.PublishClientClassList -and $record.PublishServerClassList) 'Phase1845 combined client/server active modes lost compatibility mirror'
+
+  # Phase1846: source read-only shallow property copies are PRIVATE and
+  # separately opted-in; the existing ID mirror/publication remain unchanged.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -BuildOwnedNetworkTableRoots -CaptureOwnedNetworkProperties -PublishClientClassList -PublishServerClassList -MirrorServerClassIds -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.CaptureOwnedNetworkProperties -and $record.MirrorServerClassIds -and $record.PublishClientClassList -and $record.PublishServerClassList) 'Phase1846 source property snapshot opt-in not forwarded alongside owner-good Phase1845'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -CaptureOwnedNetworkProperties -DisposableTestCopyConfirmed
+  } 'requires BuildOwnedNetworkTableRoots'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1846 property capture bypassed source pre-staging dependency'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
