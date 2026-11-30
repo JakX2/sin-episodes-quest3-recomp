@@ -15,6 +15,7 @@
  * This is a diagnostic only, never a game-specific reconstruction.
  */
 #include "init_witness_phase1828.h"
+#include "class_registry_snapshot_phase1839.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -53,6 +54,12 @@ static volatile LONG g_client_slot29_logged=0;
 static volatile LONG g_client_slot5_logged=0;
 static volatile LONG g_server_slot10_logged=0;
 static volatile LONG g_server_slot9_logged=0;
+/* These are owned by our compiled proxy, not the original game DLL.
+ * No pointer, creator or RecvTable from the retail game is retained.
+ */
+static sin_phase1839::Snapshot g_registry_snapshot={};
+static volatile LONG g_registry_snapshot_requested=0;
+static volatile LONG g_registry_snapshot_state=0; /* 0 untried,1 busy,2 ready,3 rejected */
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -158,6 +165,81 @@ static void sin_log(const char *event,DWORD outcome) {
     SinPhase1828Trace callback=g_witness.trace;
     if(callback!=NULL)callback(event,outcome);
 }
+
+/* Phase1839: bounded, read-only capture of source class metadata,
+ * with ALL source accesses guarded by VirtualQuery and no writes to the
+ * commercial class objects. Called only AFTER a retail SHA/vtable-gated
+ * original client slot5 or server slot10 replacement is armed, and
+ * only when a separate explicit owner opt-in is present.
+ */
+static bool sin_phase1839_read_original(
+    void *unused,std::uint32_t address,void *output,std::size_t length) {
+    (void)unused;
+    if(!sin_page_allows((const void*)(uintptr_t)address,length,0))
+        return false;
+    memcpy(output,(const void*)(uintptr_t)address,length);
+    return true;
+}
+static void sin_phase1839_try_capture(void *original_head,int server) {
+    const char *role=server?"server":"client";
+    sin_phase1839::Status status;
+    (void)role;
+    if(!original_head ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_registry_snapshot_state,1L,0L)!=0L)
+        return;
+    status=sin_phase1839::Capture(
+        (std::uint32_t)(uintptr_t)original_head,server,
+        sin_phase1839_read_original,NULL,g_registry_snapshot);
+    if(status==sin_phase1839::Status::Ok) {
+        sin_log(server?"server-registry-snapshot-count":
+                       "client-registry-snapshot-count",
+                (DWORD)g_registry_snapshot.count);
+        sin_log(server?"server-registry-snapshot-source-match":
+                       "client-registry-snapshot-source-match",
+                g_registry_snapshot.sourceManifestMatches?1u:0u);
+        if(server)
+            sin_log("server-registry-snapshot-ids-sequential",
+                    g_registry_snapshot.serverIdsSequential?1u:0u);
+        InterlockedExchange(&g_registry_snapshot_state,2L);
+    } else {
+        /* Error status only. No raw network names, pointer addresses,
+         * source memory bytes, entity handles or originals in logs.
+         * Failure of this OPTIONAL observer never affects gameplay.
+         */
+        sin_log(server?"server-registry-snapshot-rejected":
+                       "client-registry-snapshot-rejected",
+                (DWORD)status);
+        InterlockedExchange(&g_registry_snapshot_state,3L);
+    }
+}
+int sin_phase1839_enable_registry_snapshot(void) {
+    if(!g_witness.installed || !g_witness.retail_source_authenticated)
+        return 0;
+    if(g_witness.role_server) {
+        if(!g_witness.server_slot10_recompiled)return 0;
+    } else {
+        if(!g_witness.client_slot5_recompiled)return 0;
+    }
+    InterlockedExchange(&g_registry_snapshot_requested,1L);
+    return 1;
+}
+#ifdef SIN_PHASE1828_TEST_HOST
+/* Test-only synthetic vtable sources. Production never skips SHA for
+ * this observer. It permits native end-to-end getter hook testing
+ * using original-free fabricated Win32 class objects.
+ */
+int sin_phase1839_enable_registry_snapshot_test(void) {
+    if(!g_witness.installed)return 0;
+    if(g_witness.role_server) {
+        if(!g_witness.server_slot10_recompiled)return 0;
+    } else {
+        if(!g_witness.client_slot5_recompiled)return 0;
+    }
+    InterlockedExchange(&g_registry_snapshot_requested,1L);
+    return 1;
+}
+#endif
 
 /* Phase1831: local ORIGINAL server/client state after their REAL Init call.
  * The original file SHA256 and exact virtual entry RVAs were verified
@@ -327,6 +409,7 @@ static void* __fastcall sin_server_get_all_classes_recompiled(
     (void)self;
     (void)unused_edx;
     memcpy(&result,g_witness.server_slot10_global,sizeof(result));
+    sin_phase1839_try_capture(result,1);
     if(InterlockedCompareExchange(&g_server_slot10_logged,1L,0L)==0L)
         sin_log("server-slot10-recompiled-called",result!=NULL?1u:0u);
     return result;
@@ -357,6 +440,7 @@ static void* __fastcall sin_client_get_all_classes_recompiled(
      * returned ClientClass pointer or any game-owned object.
      */
     memcpy(&result,g_witness.client_slot5_global,sizeof(result));
+    sin_phase1839_try_capture(result,0);
     if(InterlockedCompareExchange(&g_client_slot5_logged,1L,0L)==0L)
         sin_log("client-slot5-recompiled-called",result!=NULL?1u:0u);
     return result;
@@ -512,6 +596,12 @@ static int sin_install_exact(
     InterlockedExchange(&g_client_slot5_logged,0L);
     InterlockedExchange(&g_server_slot10_logged,0L);
     InterlockedExchange(&g_server_slot9_logged,0L);
+    InterlockedExchange(&g_registry_snapshot_requested,0L);
+    InterlockedExchange(&g_registry_snapshot_state,0L);
+    g_registry_snapshot.count=0u;
+    g_registry_snapshot.orderedNameHash=0u;
+    g_registry_snapshot.sourceManifestMatches=false;
+    g_registry_snapshot.serverIdsSequential=false;
     /* Synchronizes with the engine's first virtual call; only the
      * source object's vptr changes. Does NOT modify .text/.rdata,
      * other original data, or invoke original Init ahead of time.
