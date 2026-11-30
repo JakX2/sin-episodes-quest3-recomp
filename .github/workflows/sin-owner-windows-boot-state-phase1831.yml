@@ -8,6 +8,8 @@ on:
       - 'pc/windows_x86_proxy/Invoke-OwnerSiNStartupTrace.ps1'
       - 'pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1'
       - 'pc/windows_x86_proxy/tests/Test-OwnerSiNHybridBootPhase1834.ps1'
+      - 'pc/windows_x86_proxy/tests/Test-UpgradeStagedProxiesPhase1835.ps1'
+      - 'pc/windows_x86_proxy/Prepare-SiNWin32ProxyTest.ps1'
       - 'research/tools/audit_sin_owner_windows_boot_state_phase1831.py'
       - 'research/tools/audit_sin_native_client_slot29_phase1835.py'
       - 'research/phases/2026-11-29-owner-windows-boot-state-phase1831.md'
@@ -57,6 +59,10 @@ jobs:
           & ./pc/windows_x86_proxy/tests/Test-OwnerSiNHybridBootPhase1834.ps1
       - name: Phase1835 synthetic source-level slot29 audit on Windows (no original DLLs)
         run: python research/tools/audit_sin_native_client_slot29_phase1835.py --self-test
+      - name: Phase1835 atomic owner staged proxy upgrade test using fake SHA-pinned synthetic PE32 DLLs only
+        shell: pwsh
+        run: |
+          & ./pc/windows_x86_proxy/tests/Test-UpgradeStagedProxiesPhase1835.ps1 -ProxyBin "build-phase1831/bin/Release" -ScriptPath "pc/windows_x86_proxy/Prepare-SiNWin32ProxyTest.ps1"
       - name: Verify native Win32 PE32 i386 original-free client and server hybrid game DLLs
         shell: pwsh
         run: |
