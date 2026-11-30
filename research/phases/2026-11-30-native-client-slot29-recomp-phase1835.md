@@ -47,7 +47,17 @@ The actual Phase1831 Windows workflow still builds the real production client.dl
 
 ## Owner integration verification and restore
 
-The existing live Windows game is still using the older staged proxy. Do not run the Phase1835 staging wrapper on top of existing staged proxies: finish the game, restore original files and prepare a fresh clean disposable game copy at the same fixed directory before installing the new proxy DLLs. The script refuses to silently overwrite previously staged proxies. After Restore, verify both original live DLL hashes and move any retained sin_original_*.dll backup duplicates OUT of SE1/bin to a separate backup folder, preserving the bytes. The stager rejects stale sibling names.
+The existing live Windows game is still using the older staged proxy. Keep the existing fixed directory D:\SiN-DisposableTest, and finish the game before swapping DLLs. Phase1835 adds the guarded -Action Upgrade operation to Prepare-SiNWin32ProxyTest.ps1 for this EXACT situation: verify both SHA-pinned untouched original sin_original_* siblings, verify old/new PE32 Win32 proxies differ from each other and from the originals, require -AllGameProcessesExitedConfirmed, then atomically replace both staged proxies while preserving recoverable old-proxy backups and rolling back earlier swaps if a later one fails. No original DLL is moved, altered or uploaded. This is preferred over manual file juggling or redownloading the game.
+
+From the extracted Phase1835 package scripts, when your Phase1834 originals are still safely staged and ALL game processes have exited, upgrade ONLY the staged proxies first:
+
+    .\Prepare-SiNWin32ProxyTest.ps1 -Action Upgrade -GameBin "D:\SiN-DisposableTest\SE1\bin" -ProxyBin ".\proxy" -DisposableTestCopyConfirmed -AllGameProcessesExitedConfirmed
+
+Then run the Phase1835 owner hybrid launcher **without staging again** by calling the existing Invoke-OwnerSiNStartupTrace.ps1 directly from the kit folder:
+
+    .\Invoke-OwnerSiNStartupTrace.ps1 -GameBin "D:\SiN-DisposableTest\SE1\bin" -GameExecutable "D:\SiN-DisposableTest\SinEpisodes.exe" -GameArguments '-game "D:\SiN-DisposableTest\SE1"' -InitWitness -RecompileClientSlot29 -ObserveEngineModules -DisposableTestCopyConfirmed
+
+The new InitWitness and RecompileClientSlot29 opt-ins must be enabled together. The startup trace script checks the staged owner originals before launching. The install wrapper below applies ONLY to a separately prepared fresh game copy with unmodified live original DLLs:
 
 From the extracted Phase1835 package scripts, opt into one native reconstructed method in the same existing D:\SiN-DisposableTest location:
 
