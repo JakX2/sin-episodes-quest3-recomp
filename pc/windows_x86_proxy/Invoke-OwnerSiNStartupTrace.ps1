@@ -16,12 +16,16 @@ param(
   [switch]$InitWitness,
   [switch]$RecompileClientSlot29,
   [switch]$RecompileClientGetAllClasses,
+  [switch]$RecompileServerGetAllClasses,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($RecompileServerGetAllClasses -and -not $InitWitness) {
+  throw 'RecompileServerGetAllClasses requires InitWitness: original server SHA, exact slot10 and readable source global must be verified'
+}
 if ($RecompileClientGetAllClasses -and -not $InitWitness) {
   throw 'RecompileClientGetAllClasses requires InitWitness: original SHA, exact slot5 and readable source global must be verified'
 }
@@ -157,6 +161,7 @@ $previousNativeHost = [Environment]::GetEnvironmentVariable('SIN_PC_GRUNT_NATIVE
 $previousInitWitness = [Environment]::GetEnvironmentVariable('SIN_PC_INIT_WITNESS', 'Process')
 $previousRecompileSlot29 = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_SLOT29', 'Process')
 $previousRecompileGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', 'Process')
+$previousRecompileServerGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', 'Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -167,6 +172,8 @@ $slot29Setting = '0'
 if ($RecompileClientSlot29) { $slot29Setting = '1' }
 $getAllClassesSetting='0'
 if ($RecompileClientGetAllClasses) { $getAllClassesSetting = '1' }
+$getAllServerClassesSetting='0'
+if ($RecompileServerGetAllClasses) { $getAllServerClassesSetting = '1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -174,6 +181,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_INIT_WITNESS', $initWitnessSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_SLOT29', $slot29Setting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $getAllClassesSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $getAllServerClassesSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -242,6 +250,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_INIT_WITNESS', $previousInitWitness, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_SLOT29', $previousRecompileSlot29, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $previousRecompileGetAllClasses, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $previousRecompileServerGetAllClasses, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -342,6 +351,21 @@ if ($InitWitness) {
       $_.Contains('phase=client-init-state-') })
     foreach ($sourceFlag in $sourceFlags) {
       Write-Output ("ORIGINAL_INIT_SOURCE_STATE: pid={0} {1}" -f $witnessPid,$sourceFlag)
+    }
+    if ($RecompileServerGetAllClasses) {
+      $serverSlot10Armed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-armed') }).Count -gt 0
+      $serverSlot10Calls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot10-recompiled-called') })
+      if ($serverSlot10Armed -and $serverSlot10Calls.Count -gt 0) {
+        $nonNullAtFirstServerCall = @($serverSlot10Calls | Where-Object {
+          $_ -match '(?:^|\\s)detail=1\\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot10 verified; native method read the relocated original BSS server-class list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstServerCall)
+      } elseif ($serverSlot10Armed) {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_GET_ALL_CLASSES_UNPROVEN: pid={0} no independent GetAllServerClasses install evidence for this PID" -f $witnessPid)
+      }
     }
     if ($RecompileClientGetAllClasses) {
       $recompiledClassGetterArmed = @($logLines | Where-Object {
