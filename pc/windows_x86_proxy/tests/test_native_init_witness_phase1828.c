@@ -1450,15 +1450,17 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
               recvTables[0].props==(std::uint32_t)(uintptr_t)&recvProps[0],
               "Phase1846 native client prop capture changed engine class/RecvTable"))
         return 0;
-    bool sawClient=false,sawClientNames=false;
+    bool sawClient=false,sawClientNames=false,sawClientDeps=false;
     for(i=0u;i<observed;++i) {
         if(strcmp(observations[i],"client-own-root-prop-image-built")==0 &&
            results[i]==939u)sawClient=true;
         if(strcmp(observations[i],"client-own-root-prop-names-owned")==0 &&
            results[i]==939u)sawClientNames=true;
+        if(strcmp(observations[i],"client-own-root-deps-scanned")==0 &&
+           results[i]==939u)sawClientDeps=true;
     }
-    if(!Check(sawClient && sawClientNames,
-              "native client 939-property shadow source manifest did not pass"))
+    if(!Check(sawClient && sawClientNames && sawClientDeps,
+              "native client 939-property capture or private deps scan missing"))
         return 0;
     sin_phase1828_restore();
     if(!Check(client.vptr==client_table,"Phase1846 client vptr restore failed"))
@@ -1513,15 +1515,17 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
               serverNodes[0].sendTable==&sendTables[0],
               "Phase1846 native server getter mutated original SendTable"))
         return 0;
-    bool sawServer=false,sawServerNames=false;
+    bool sawServer=false,sawServerNames=false,sawServerDeps=false;
     for(i=0u;i<observed;++i) {
         if(strcmp(observations[i],"server-own-root-prop-image-built")==0 &&
            results[i]==858u)sawServer=true;
         if(strcmp(observations[i],"server-own-root-prop-names-owned")==0 &&
            results[i]==858u)sawServerNames=true;
+        if(strcmp(observations[i],"server-own-root-deps-scanned")==0 &&
+           results[i]==858u)sawServerDeps=true;
     }
-    if(!Check(sawServer && sawServerNames,
-              "native server 858-property shallow image did not build"))
+    if(!Check(sawServer && sawServerNames && sawServerDeps,
+              "native server 858-property capture or private deps scan missing"))
         return 0;
     sin_phase1828_restore();
     if(!Check(server.vptr==server_table,"Phase1846 server restore failed"))
