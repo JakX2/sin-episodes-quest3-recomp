@@ -350,30 +350,7 @@ if ($InitWitness) {
         $_.Contains('role=client phase=client-slot5-recompiled-called') })
       if ($recompiledClassGetterArmed -and $classGetterCalls.Count -gt 0) {
         $nonNullAtFirstCall = @($classGetterCalls | Where-Object {
-          $_ -match '(?:^|\s)detail=1\s*
-      $recompiledArmed = @($logLines | Where-Object {
-        $_.Contains('role=client phase=client-slot29-recompiled-armed') }).Count -gt 0
-      $recompiledCalled = @($logLines | Where-Object {
-        $_.Contains('role=client phase=client-slot29-recompiled-called') }).Count -gt 0
-      if ($recompiledArmed -and $recompiledCalled) {
-        Write-Output ("ORIGINAL_CLIENT_SLOT29_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA-vtable verified; independent native function returned 48 and was invoked by live engine; full independent game NOT PROVEN" -f $witnessPid)
-      } elseif ($recompiledArmed) {
-        Write-Warning ("ORIGINAL_CLIENT_SLOT29_NOT_CALLED: pid={0} installed but no engine slot29 invocation observed" -f $witnessPid)
-      } else {
-        Write-Warning ("ORIGINAL_CLIENT_SLOT29_UNPROVEN: pid={0} no independent slot29 install evidence for this PID" -f $witnessPid)
-      }
-    }
-    if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
-      Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
-      $bothFound = $true
-    }
-  }
-  if (-not $bothFound) {
-    Write-Warning "ORIGINAL_INIT_BOTH_UNPROVEN: no SAME-PID evidence that both SHA-pinned original game DLL Init calls returned true. Check all launcher/proxy logs. Neither game boot nor the reconstructed replacement is established."
-  }
-}
-Write-Output "The logs stay on this PC. No original DLLs or pseudocode were uploaded."
- }).Count -gt 0
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
         Write-Output ("ORIGINAL_CLIENT_GET_ALL_CLASSES_RECOMPILED_OBSERVED: pid={0} exact original client DLL SHA/vtable/slot5 verified; independent native function read relocated original BSS class-list pointer; first_return_nonnull={1}; full independent game NOT PROVEN" -f $witnessPid,$nonNullAtFirstCall)
       } elseif ($recompiledClassGetterArmed) {
         Write-Warning ("ORIGINAL_CLIENT_GET_ALL_CLASSES_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
