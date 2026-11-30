@@ -1,5 +1,6 @@
 #include "native_server_level.h"
 #include "native_server_restore_completion.h"
+#include "native_server_client_active.h"
 #include "native_server_game_frame.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -432,6 +433,127 @@ int main(int argc,char** argv){
     assert(!finish_restore(&busy_inactive.state,&b,&empty_failed,&busy_inactive_out)&&
            !busy_inactive_out.inactive&&!busy_inactive_out.completed&&
            busy_inactive.seq.empty());
+
+    // The verified ServerGameClients003 slot2 is ClientActive(edict*,bool).
+    // Compose its independently owned choreography around the same complete
+    // restore owner; DO NOT install this test-only export as a retail vtable.
+    namespace ca=sin_port::native_client_active;
+    const auto client_active=reinterpret_cast<ca::Invoke>(
+        GetProcAddress(server,ca::export_name));
+    assert(client_active&&!GetProcAddress(client,ca::export_name));
+    Fixture outer;outer.transition=true;outer.load=true;
+    b=outer.bind();a={outer.map,"entities","SE1_intro03","landmark",true,false};
+    assert(api->level_init(&outer.state,&a,&b,&o)&&o.completed&&outer.transition);
+    outer.storage=0x5000u;
+    outer.state.transition_vector=&outer.storage;
+    outer.state.transition_cache=&outer.storage;
+    outer.state.transition_count=outer.state.transition_capacity=1;
+    outer.state.transition_grow=0;
+    sin_independent::EntityHandleEntry outer_entries[1]{};
+    outer_entries[0].serial=5;
+    outer_entries[0].entity=reinterpret_cast<CBaseEntity*>(outer.actor);
+    rc::Bindings outer_restore{};
+    outer_restore.context=&outer;outer_restore.entries=outer_entries;
+    outer_restore.entry_count=1;
+    outer_restore.restore_entity=[](void* p,void* entity) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.transition&&entity==f.actor);f.seq+='r';return 1;
+    };
+    outer_restore.restore_system=[](void* p,void* system) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.transition&&system==&f.system);f.seq+='o';return 1;
+    };
+    ca::Bindings outer_bind{};
+    outer_bind.context=&outer;outer_bind.restore=&outer_restore;
+    outer_bind.base_client_active=[](void* p,void* edict,bool loaded_game) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.state.level_ready&&edict==f.player);
+        assert(loaded_game?f.transition:!f.transition);
+        f.seq+='b';return 1;
+    };
+    outer_bind.sort_simulation_thinks=[](void* p) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(!f.transition&&f.state.activated);
+        f.seq+='t';return 1;
+    };
+    outer_bind.resolve_player=[](void* p,void* edict,void** player) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        f.seq+='p';
+        assert(!f.transition);
+        *player=edict==f.player?f.actor:nullptr;
+        return 1;
+    };
+    outer_bind.refresh_looping_sounds=[](void* p,void* player) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(!f.transition&&f.state.activated&&player==f.actor);
+        f.seq+='l';return 1;
+    };
+    outer_bind.scene_client_active=[](void* p,void* player) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(!f.transition&&player==f.actor);
+        f.seq+='s';return 1;
+    };
+    ca::State outer_state{};
+    ca::Result outer_result{};
+    outer.seq.clear();
+    assert(client_active(&outer_state,&outer.state,&b,outer.player,true,&outer_bind,&outer_result)&&
+           outer_result.completed&&outer_result.base_called&&outer_result.restore_called&&
+           outer_result.restore.completed&&outer_result.restore.flag_cleared&&
+           outer_result.restore.activation.activated==1&&outer_result.sorted&&
+           outer_result.player_resolved&&outer_result.sound_checked&&
+           outer_result.scene_notified&&outer_result.player==outer.actor&&
+           outer_state.successful_calls==1&&!outer_state.busy&&!outer_state.failed&&
+           !outer.transition&&outer.state.activated&&
+           outer.seq=="b(r)F(o)Dw(A)(Y)ZEHVGtpls");
+    // ClientActive is allowed per-client even after restoration. The inner
+    // restore must be inactive and must NOT re-run server activation.
+    outer.seq.clear();
+    assert(client_active(&outer_state,&outer.state,&b,outer.player,false,&outer_bind,&outer_result)&&
+           outer_result.completed&&outer_result.restore.inactive&&
+           outer_state.successful_calls==2&&outer.seq=="btpls");
+    // All required owner-leaf bindings are fail-closed, even outside a
+    // restore, and a partial base failure prevents automatic replay.
+    Fixture outer_rejected;outer_rejected.state.level_ready=true;
+    ca::State outer_refused{};
+    ca::Bindings missing_outer=outer_bind;missing_outer.context=&outer_rejected;
+    missing_outer.scene_client_active=nullptr;
+    auto rb=outer_rejected.bind();
+    ca::Result refused_outer{};
+    assert(!client_active(&outer_refused,&outer_rejected.state,&rb,outer_rejected.player,false,
+                          &missing_outer,&refused_outer)&&
+           !outer_refused.failed&&outer_rejected.seq.empty());
+    missing_outer.scene_client_active=outer_bind.scene_client_active;
+    missing_outer.base_client_active=[](void* p,void*,bool) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);f.seq+='!';return 0;
+    };
+    assert(!client_active(&outer_refused,&outer_rejected.state,&rb,outer_rejected.player,
+                          false,&missing_outer,&refused_outer)&&
+           refused_outer.aborted&&outer_refused.failed&&outer_rejected.state.failed&&
+           outer_rejected.seq=="!");
+    assert(!client_active(&outer_refused,&outer_rejected.state,&rb,outer_rejected.player,
+                          false,&missing_outer,&refused_outer)&&outer_rejected.seq=="!");
+
+    // Post-restoration failures also remain terminal: the flag may
+    // already be clear and the restore routine may already have finished.
+    Fixture post_outer;post_outer.transition=false;
+    post_outer.state.level_ready=true;post_outer.state.activated=true;
+    auto pb=post_outer.bind();
+    ca::Bindings post_outer_bind=outer_bind;
+    post_outer_bind.context=&post_outer;
+    post_outer_bind.restore=&empty_failed;
+    post_outer_bind.base_client_active=[](void* p,void*,bool) noexcept ->int{
+        static_cast<Fixture*>(p)->seq+='b';return 1;
+    };
+    post_outer_bind.sort_simulation_thinks=[](void* p) noexcept ->int{
+        static_cast<Fixture*>(p)->seq+='!';return 0;
+    };
+    ca::State post_outer_state{};ca::Result post_outer_result{};
+    assert(!client_active(&post_outer_state,&post_outer.state,&pb,post_outer.player,
+                          false,&post_outer_bind,&post_outer_result)&&
+           post_outer_result.aborted&&post_outer_result.restore.inactive&&
+           post_outer_state.failed&&post_outer.state.failed&&post_outer.seq=="b!");
+    assert(!client_active(&post_outer_state,&post_outer.state,&pb,post_outer.player,
+                          false,&post_outer_bind,&post_outer_result)&&post_outer.seq=="b!");
 
     Fixture missing;b=missing.bind();a={missing.map,"entities",nullptr,nullptr,true,false};
     assert(api->level_init(&missing.state,&a,&b,&o)&&o.descriptor==2&&o.load_called&&!o.load_success&&o.parsed&&!o.restored&&!o.queued);
