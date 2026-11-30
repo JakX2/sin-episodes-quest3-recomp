@@ -94,14 +94,14 @@ def source_check():
         if s in c:raise ValueError("forbidden remote game mutation in native witness: "+s)
     for s in (
         'sin_trace_enabled("SIN_PC_INIT_WITNESS")',
-        "sin_phase1837_install_original(",
+        "sin_phase1838_install_original(",
         "instance = sin_original_factory(name, return_code)",
         "sin_phase1828_restore()",
         'sin_trace_event(installed?"init-witness-armed"',
     ):
         if s not in proxy:raise ValueError("real proxy never opts in/witnesses "+s)
     if proxy.index("instance = sin_original_factory(name, return_code)") > \
-       proxy.index("sin_phase1837_install_original("):
+       proxy.index("sin_phase1838_install_original("):
         raise ValueError("witness attempted before original factory returned singleton")
     for s in (
         "src/init_witness_phase1828.c",

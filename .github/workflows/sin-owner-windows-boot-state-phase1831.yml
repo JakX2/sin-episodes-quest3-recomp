@@ -14,6 +14,7 @@ on:
       - 'research/tools/audit_sin_native_client_slot29_phase1835.py'
       - 'research/tools/audit_sin_native_client_getallclasses_phase1836.py'
       - 'research/tools/audit_sin_native_server_getallclasses_phase1837.py'
+      - 'research/tools/audit_sin_native_server_tickrate_phase1838.py'
       - 'research/phases/2026-11-29-owner-windows-boot-state-phase1831.md'
   workflow_dispatch:
 jobs:
@@ -29,6 +30,8 @@ jobs:
         run: python3 research/tools/audit_sin_native_client_getallclasses_phase1836.py --self-test
       - name: Phase1837 original ServerGameDLL003 GetAllServerClasses complete 6-byte getter and server zero-fill BSS boundary regressions
         run: python3 research/tools/audit_sin_native_server_getallclasses_phase1837.py --self-test
+      - name: Phase1838 source 97-byte original server GetTickInterval commandline and float branch audit
+        run: python3 research/tools/audit_sin_native_server_tickrate_phase1838.py --self-test
       - name: Inherited whole-original client/server vtable and native Init witness source security
         run: python3 research/tools/audit_sin_win32_hybrid_init_witness_phase1828.py --self-test
 
@@ -69,6 +72,8 @@ jobs:
         run: python research/tools/audit_sin_native_client_getallclasses_phase1836.py --self-test
       - name: Phase1837 original-free server GetAllServerClasses exact source/BSS read audit on Windows
         run: python research/tools/audit_sin_native_server_getallclasses_phase1837.py --self-test
+      - name: Phase1838 original-free full server tick interval engine CommandLine, float constants, source ABI audit
+        run: python research/tools/audit_sin_native_server_tickrate_phase1838.py --self-test
       - name: Phase1835 atomic owner staged proxy upgrade test using fake SHA-pinned synthetic PE32 DLLs only
         shell: pwsh
         run: |

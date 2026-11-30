@@ -92,13 +92,13 @@ def source_check() -> None:
             raise ValueError("GetAllClasses production source missing " + marker)
     for marker in (
         'SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES',
-        'sin_phase1837_install_original(',
+        'sin_phase1838_install_original(',
         'sin_original_factory(name, return_code)',
         'client-slot5-recompiled-armed'
     ):
         if marker not in proxy:
             raise ValueError("GetAllClasses factory opt-in source missing " + marker)
-    if proxy.index("sin_original_factory(name, return_code)") > proxy.index("sin_phase1837_install_original("):
+    if proxy.index("sin_original_factory(name, return_code)") > proxy.index("sin_phase1838_install_original("):
         raise ValueError("GetAllClasses source install before original factory")
     for marker in ('RecompileClientGetAllClasses', 'client-slot5-recompiled-called'):
         if marker not in owner:

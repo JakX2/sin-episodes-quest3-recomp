@@ -24,6 +24,7 @@ param(
   [switch]$RecompileClientSlot29,
   [switch]$RecompileClientGetAllClasses,
   [switch]$RecompileServerGetAllClasses,
+  [switch]$RecompileServerTickInterval,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15,
   [switch]$RestoreOnExitConfirmed
@@ -31,6 +32,9 @@ param(
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 
+if ($RecompileServerTickInterval -and -not $InitWitness) {
+  throw 'RecompileServerTickInterval requires InitWitness: exact original server SHA and engine CommandLine API must be verified'
+}
 if ($RecompileServerGetAllClasses -and -not $InitWitness) {
   throw 'RecompileServerGetAllClasses requires InitWitness: exact original server SHA and vtable slot10 must match'
 }
@@ -112,6 +116,7 @@ try {
   if ($RecompileClientSlot29) { $params['RecompileClientSlot29']=$true }
   if ($RecompileClientGetAllClasses) { $params['RecompileClientGetAllClasses']=$true }
   if ($RecompileServerGetAllClasses) { $params['RecompileServerGetAllClasses']=$true }
+  if ($RecompileServerTickInterval) { $params['RecompileServerTickInterval']=$true }
   if ($ObserveEngineModules) { $params['ObserveEngineModules']=$true }
   Write-Output 'PHASE1831_START: owner disposable Windows game copy with independently compiled PE32 proxies'
   $launchStarted=$true

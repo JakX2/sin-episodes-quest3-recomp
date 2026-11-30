@@ -17,12 +17,16 @@ param(
   [switch]$RecompileClientSlot29,
   [switch]$RecompileClientGetAllClasses,
   [switch]$RecompileServerGetAllClasses,
+  [switch]$RecompileServerTickInterval,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($RecompileServerTickInterval -and -not $InitWitness) {
+  throw 'RecompileServerTickInterval requires InitWitness: original server SHA, exact virtual slot9 and readable engine CommandLine IAT must match'
+}
 if ($RecompileServerGetAllClasses -and -not $InitWitness) {
   throw 'RecompileServerGetAllClasses requires InitWitness: original server SHA, exact slot10 and readable source global must be verified'
 }
@@ -162,6 +166,7 @@ $previousInitWitness = [Environment]::GetEnvironmentVariable('SIN_PC_INIT_WITNES
 $previousRecompileSlot29 = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_SLOT29', 'Process')
 $previousRecompileGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', 'Process')
 $previousRecompileServerGetAllClasses = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', 'Process')
+$previousRecompileServerTickInterval = [Environment]::GetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', 'Process')
 $bridgeSetting = '0'
 if ($GruntBridgeProbe) { $bridgeSetting = '1' }
 $nativeHostSetting = '0'
@@ -174,6 +179,8 @@ $getAllClassesSetting='0'
 if ($RecompileClientGetAllClasses) { $getAllClassesSetting = '1' }
 $getAllServerClassesSetting='0'
 if ($RecompileServerGetAllClasses) { $getAllServerClassesSetting = '1' }
+$tickIntervalSetting='0'
+if ($RecompileServerTickInterval) { $tickIntervalSetting = '1' }
 try {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', '1', 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $bridgeSetting, 'Process')
@@ -182,6 +189,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_SLOT29', $slot29Setting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $getAllClassesSetting, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $getAllServerClassesSetting, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $tickIntervalSetting, 'Process')
   $options = @{
     FilePath = $exe
     WorkingDirectory = [System.IO.Path]::GetDirectoryName($exe)
@@ -251,6 +259,7 @@ try {
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_SLOT29', $previousRecompileSlot29, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_CLIENT_GET_ALL_CLASSES', $previousRecompileGetAllClasses, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_GET_ALL_CLASSES', $previousRecompileServerGetAllClasses, 'Process')
+  [Environment]::SetEnvironmentVariable('SIN_PC_RECOMPILE_SERVER_TICK_INTERVAL', $previousRecompileServerTickInterval, 'Process')
 }
 
 $folder = [System.IO.Path]::GetTempPath()
@@ -351,6 +360,21 @@ if ($InitWitness) {
       $_.Contains('phase=client-init-state-') })
     foreach ($sourceFlag in $sourceFlags) {
       Write-Output ("ORIGINAL_INIT_SOURCE_STATE: pid={0} {1}" -f $witnessPid,$sourceFlag)
+    }
+    if ($RecompileServerTickInterval) {
+      $serverTickArmed = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-armed') }).Count -gt 0
+      $serverTickCalls = @($logLines | Where-Object {
+        $_.Contains('role=server phase=server-slot9-recompiled-called') })
+      if ($serverTickArmed -and $serverTickCalls.Count -gt 0) {
+        $usedTickrateOverride = @($serverTickCalls | Where-Object {
+          $_ -match '(?:^|\s)detail=1\s*$' }).Count -gt 0
+        Write-Output ("ORIGINAL_SERVER_TICK_INTERVAL_RECOMPILED_OBSERVED: pid={0} exact original server DLL SHA/vtable/slot9 and engine CommandLine IAT verified; independently compiled GetTickInterval invoked by native Source engine; used_tickrate_override={1}; full independent game NOT PROVEN" -f $witnessPid,$usedTickrateOverride)
+      } elseif ($serverTickArmed) {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_NOT_CALLED: pid={0} installed but no genuine engine virtual invocation observed" -f $witnessPid)
+      } else {
+        Write-Warning ("ORIGINAL_SERVER_TICK_INTERVAL_UNPROVEN: pid={0} no independent tick interval install evidence for this PID" -f $witnessPid)
+      }
     }
     if ($RecompileServerGetAllClasses) {
       $serverSlot10Armed = @($logLines | Where-Object {

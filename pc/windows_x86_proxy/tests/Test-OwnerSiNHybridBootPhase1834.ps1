@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -83,6 +83,7 @@ param(
   RecompileClientSlot29=[bool]$RecompileClientSlot29
   RecompileClientGetAllClasses=[bool]$RecompileClientGetAllClasses
   RecompileServerGetAllClasses=[bool]$RecompileServerGetAllClasses
+  RecompileServerTickInterval=[bool]$RecompileServerTickInterval
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
 } | ConvertTo-Json -Compress | Set-Content -LiteralPath $env:SIN_PHASE1834_TEST_LAUNCH -Encoding utf8
@@ -177,6 +178,19 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -RecompileServerGetAllClasses -DisposableTestCopyConfirmed
   } 'requires InitWitness'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Unsafe server getter opt-in bypassed pre-staging rejection'
+
+  # Phase1838: precise -tickrate source ABI opt-in cannot be staged
+  # without original-SHA Init witness. Combined client and server flags
+  # must survive the owner wrapper to the real engine trace collector.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientSlot29 -RecompileClientGetAllClasses -RecompileServerGetAllClasses -RecompileServerTickInterval -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.InitWitness -and $record.RecompileClientSlot29 -and $record.RecompileClientGetAllClasses -and $record.RecompileServerGetAllClasses -and $record.RecompileServerTickInterval) 'Native original server tick interval flag was lost in owner wrapper'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -RecompileServerTickInterval -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Unsafe tick interval opt-in staged before original authentication'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
