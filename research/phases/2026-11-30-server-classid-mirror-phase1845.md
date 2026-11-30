@@ -37,3 +37,21 @@ Linux portable synthetic fake original read/write callbacks validate 164-node pr
 ## Next outcome
 
 A **successful Phase1845 real gameplay run** would support the stale-static-ID hypothesis. A further crash after `ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRRORED` means the next debugging target is pointer identity, instance-baseline index or an unrelated exception; fault module/stack and a crash dump become essential. Phase1843 client-only gameplay is the verified fallback.
+
+
+## Final owner validation (30 November 2026)
+
+**Owner-confirmed successful gameplay, with voluntary exit and no visible crash.** Windows transcript PID 11980 (05:34:41–05:37:44 local) captured all of the following in the same original game process:
+
+- Native client GetAllClasses returned **191 own** linked-list nodes, authentic original 191 RecvTables/creators borrowed.
+- Native server GetAllServerClasses returned **164 own** linked-list nodes, authentic original 164 SendTables borrowed.
+- Engine assigned all 164 owned server class IDs `0..163`.
+- **`ORIGINAL_SERVER_STATIC_CLASS_IDS_MIRRORED: pid=11980 ids=164`** confirmed that the separate Phase1845 class-ID compatibility bridge succeeded.
+- Both original client and server Init returned TRUE; native client slot29 and server slot9 witnesses executed.
+- Private network root metadata (939 declared RecvProps and 858 declared SendProps) still **not** engine-published, because the actual arrays and callbacks have not been independently implemented.
+
+**A/B comparison:** unmirrored Phase1844 engine publication crashed visibly in ~4 seconds (PID 1864, exit 0xC000041D). With Phase1845 mirror present, the owner reported normal gameplay and voluntary exit. This supports an original static class-ID lifecycle mismatch as the likely integration problem; a faulting instruction/address was not captured, so the exact prior cause remains unproven.
+
+**Unresolved process-exit diagnostic:** Even with voluntarily normal gameplay shutdown, Windows launcher reported signed `-1073741819` / `0xC0000005` (PID 11980), as it had on earlier gameplay-successful client-only Phase1843. Do not equate this exit status with a witnessed gameplay crash; do not claim clean OS termination or a known fault location.
+
+**Verified checkpoint:** Git head `131957bfdd3e1d22d21a45dc5e02141702b77c32`, PR #1862, 6/6 synthetic-source/Windows x86/Android reference CI workflows green at owner validation. The owner-good hybrid branch should remain a fallback while network-table and other original gameplay dependencies are incrementally reconstructed in later opt-in phases.
