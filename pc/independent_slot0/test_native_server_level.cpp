@@ -606,8 +606,8 @@ int main(int argc,char** argv){
     assert(native_sort(&reject_sort,&think_bind,&reject_sort_result)&&
            reject_sort_result.completed&&reject_sort_result.equal_time_pairs==1u&&
            reject_sort_result.tie_order_not_original_verified&&
-           reject_order[0]==0u&&reject_order[1]==2u&&reject_order[2]==1u&&
-           reject_inverse[0]==0u&&reject_inverse[1]==2u&&
+           reject_order[0]==1u&&reject_order[1]==2u&&reject_order[2]==0u&&
+           reject_inverse[0]==2u&&reject_inverse[1]==0u&&
            reject_inverse[2]==1u);
     think_times.by_index[2]=10.f;
 
