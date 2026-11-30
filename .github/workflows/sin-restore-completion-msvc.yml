@@ -50,7 +50,13 @@ jobs:
           $offset = [BitConverter]::ToInt32($pe,0x3C)
           if ([BitConverter]::ToUInt16($pe,$offset+4) -ne 0x014c) { throw 'Not native x86 PE32' }
           $ascii = [System.Text.Encoding]::ASCII.GetString($pe)
-          if (!$ascii.Contains('SiN_InvokeServerRestoreCompletion')) { throw 'Native restore export name missing' }
+          foreach ($exportName in @(
+            'SiN_InvokeServerRestoreCompletion',
+            'SiN_InvokeIndependentServerClientActive',
+            'SiN_InvokeIndependentSimThinkSort'
+          )) {
+            if (!$ascii.Contains($exportName)) { throw "Independent Win32 export missing: $exportName" }
+          }
           if ($ascii.Contains('sin_original_server.dll') -or $ascii.Contains('sin_original_client.dll')) {
             throw 'Unexpected original-game DLL import'
           }
