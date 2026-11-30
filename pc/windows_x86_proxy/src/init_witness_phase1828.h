@@ -124,6 +124,14 @@ int sin_phase1841_enable_owned_class_descriptors(void);
  */
 int sin_phase1842_enable_owned_network_roots(void);
 
+/* Phase1843: SHA-gated client ONLY, reconstruct and RETURN 191 owned
+ * class descriptors to the real Source engine using original validated
+ * creator/EventCreator and RecvTable pointers. Requires all 1839-1842
+ * opt-ins; no original class nodes or networking tables are modified.
+ * The server class getter is never replaced with owned nodes.
+ */
+int sin_phase1843_enable_published_client_classes(void);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -182,6 +190,8 @@ int sin_phase1841_enable_owned_class_descriptors_test(void);
 
 /* Original-free fake native client/server class-list integration only. */
 int sin_phase1842_enable_owned_network_roots_test(void);
+/* Native fake-original Win32 test only, never production SHA bypass. */
+int sin_phase1843_enable_published_client_classes_test(void);
 #endif
 
 #ifdef __cplusplus
