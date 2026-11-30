@@ -78,7 +78,7 @@ int main() {
     assert(own::cat::kRecvRoots[75].declaredProps==9u);
     assert(std::strcmp(own::cat::kRecvRoots[75].name,"DT_World")==0);
     assert(std::strcmp(own::cat::kSendRoots[156].name,"DT_WORLD")==0);
-    assert(own::sin_phase1841::kClients==191u); // source layout linkage
+    assert(sin_phase1841::kClients==191u); // source layout linkage
 
     // A client-only extra receive property is NOT an original server
     // SendProp, nor proof that source networking is unusable.
