@@ -4,6 +4,7 @@ on:
     paths:
       - "pc/independent_slot0/native_server_restore_completion.*"
       - "pc/independent_slot0/native_server_client_active.*"
+      - "pc/independent_slot0/native_server_client_player_resolve.*"
       - "pc/independent_slot0/native_server_simthink_sort.*"
       - "pc/independent_slot0/native_server_level.*"
       - "pc/independent_slot0/native_server_game_frame.*"
@@ -15,6 +16,7 @@ on:
     paths:
       - "pc/independent_slot0/native_server_restore_completion.*"
       - "pc/independent_slot0/native_server_client_active.*"
+      - "pc/independent_slot0/native_server_client_player_resolve.*"
       - "pc/independent_slot0/native_server_simthink_sort.*"
       - "pc/independent_slot0/native_server_level.*"
       - "pc/independent_slot0/native_server_game_frame.*"
@@ -53,7 +55,8 @@ jobs:
           foreach ($exportName in @(
             'SiN_InvokeServerRestoreCompletion',
             'SiN_InvokeIndependentServerClientActive',
-            'SiN_InvokeIndependentSimThinkSort'
+            'SiN_InvokeIndependentSimThinkSort',
+            'SiN_InvokeIndependentClientPlayerResolve'
           )) {
             if (!$ascii.Contains($exportName)) { throw "Independent Win32 export missing: $exportName" }
           }
