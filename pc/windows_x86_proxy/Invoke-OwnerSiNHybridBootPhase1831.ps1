@@ -26,6 +26,7 @@ param(
   [switch]$RecompileServerGetAllClasses,
   [switch]$RecompileServerTickInterval,
   [switch]$CaptureClassRegistry,
+  [switch]$BuildOwnedClassDescriptors,
   [switch]$ObservePostAssignmentServerClassIds,
   [switch]$ObserveEngineModules,
   [ValidateRange(1,120)][int]$BootObservationSeconds=15,
@@ -34,6 +35,9 @@ param(
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 
+if ($BuildOwnedClassDescriptors -and -not $CaptureClassRegistry) {
+  throw 'BuildOwnedClassDescriptors requires CaptureClassRegistry with both source-authenticated class getters before staging'
+}
 if ($ObservePostAssignmentServerClassIds -and
     (-not $CaptureClassRegistry -or -not $ObserveEngineModules)) {
   throw 'ObservePostAssignmentServerClassIds requires CaptureClassRegistry and ObserveEngineModules'
@@ -130,6 +134,7 @@ try {
   if ($RecompileServerGetAllClasses) { $params['RecompileServerGetAllClasses']=$true }
   if ($RecompileServerTickInterval) { $params['RecompileServerTickInterval']=$true }
   if ($CaptureClassRegistry) { $params['CaptureClassRegistry']=$true }
+  if ($BuildOwnedClassDescriptors) { $params['BuildOwnedClassDescriptors']=$true }
   if ($ObservePostAssignmentServerClassIds) { $params['ObservePostAssignmentServerClassIds']=$true }
   if ($ObserveEngineModules) { $params['ObserveEngineModules']=$true }
   Write-Output 'PHASE1831_START: owner disposable Windows game copy with independently compiled PE32 proxies'
