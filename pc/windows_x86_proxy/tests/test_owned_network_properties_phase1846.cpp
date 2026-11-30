@@ -23,6 +23,9 @@ constexpr std::uint32_t kTableNames=0x60000u;
 constexpr std::size_t kBytes=0x80000u;
 struct FakeMemory { std::uint8_t bytes[kBytes]{}; };
 static FakeMemory fake;
+/* Keep large binary source fixtures OUT of the default Win32 1MB stack. */
+static FakeMemory originalClient{};
+static FakeMemory originalServer{};
 static sin_phase1839::Snapshot source{};
 static sin_phase1846::ClientPropImage clients{};
 static sin_phase1846::ServerPropImage servers{};
@@ -41,8 +44,8 @@ void WriteWord(std::uint32_t address,std::uint32_t value) {
     Write(address,&value,sizeof(value));
 }
 void Setup(bool server) {
-    fake=FakeMemory{};
-    source=sin_phase1839::Snapshot{};
+    std::memset(&fake,0,sizeof(fake));
+    std::memset(&source,0,sizeof(source));
     denyRead=false;
     source.sourceManifestMatches=true;
     const auto roots=server?sin_phase1846::kServers:sin_phase1846::kClients;
@@ -130,7 +133,7 @@ int main() {
     Setup(false);
     if(!Check(sin_phase1841::SourceSnapshot(source,false),
               "client source list corrupt"))return 1;
-    const auto originalClient=fake;
+    std::memcpy(&originalClient,&fake,sizeof(fake));
     if(!Check(sin_phase1846::BuildClient(
          source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
            sin_phase1846::Status::Ok &&
@@ -165,7 +168,7 @@ int main() {
     Setup(true);
     if(!Check(sin_phase1841::SourceSnapshot(source,true),
               "server class order source mismatch"))return 6;
-    const auto originalServer=fake;
+    std::memcpy(&originalServer,&fake,sizeof(fake));
     if(!Check(sin_phase1846::BuildServer(
           source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
             sin_phase1846::Status::Ok &&
