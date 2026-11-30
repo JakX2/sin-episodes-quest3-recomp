@@ -670,6 +670,92 @@ int main(int argc,char** argv){
     assert(native_sort(&singleton_sort,nullptr,&sort_result)&&
            sort_result.completed&&sort_result.visited==1u&&
            single_inverse[2]==0u&&single_order[0]==2u);
+    // Independent player identity lookup must use host-owned edict/unknown
+    // relationships, never dereference the original Source edict vtable.
+    namespace cp=sin_port::native_client_player;
+    const auto native_player=reinterpret_cast<cp::Invoke>(
+        GetProcAddress(server,cp::export_name));
+    assert(native_player&&!GetProcAddress(client,cp::export_name));
+    cp::Entry player_entries[2]{
+        {outer.player,&outer.manager,outer.actor},
+        {&outer.system,nullptr,outer.actor}
+    };
+    cp::Registry player_registry{player_entries,2u};
+    cp::Result player_result{};
+    assert(native_player(&player_registry,outer.player,nullptr,&player_result)&&
+           player_result.completed&&player_result.entry_found&&
+           player_result.unknown_present&&!player_result.fallback_called&&
+           player_result.player==outer.actor);
+    assert(native_player(&player_registry,&outer.system,nullptr,&player_result)&&
+           player_result.completed&&player_result.entry_found&&
+           !player_result.unknown_present&&!player_result.player);
+    assert(!native_player(&player_registry,&outer.startup,nullptr,&player_result)&&
+           !player_result.completed&&!player_result.player);
+    cp::Entry duplicate_players[2]{player_entries[0],player_entries[0]};
+    cp::Registry duplicate_registry{duplicate_players,2u};
+    assert(!native_player(&duplicate_registry,outer.player,nullptr,&player_result)&&
+           !player_result.completed);
+    cp::Registry malformed_registry{nullptr,1u};
+    assert(!native_player(&malformed_registry,outer.player,nullptr,&player_result)&&
+           !player_result.completed);
+    assert(!native_player(nullptr,outer.player,nullptr,&player_result)&&
+           !player_result.completed);
+    cp::Registry too_many_registry{player_entries,cp::maximum_entries+1u};
+    assert(!native_player(&too_many_registry,outer.player,nullptr,&player_result)&&
+           !player_result.completed);
+    assert(!native_player(&player_registry,nullptr,nullptr,&player_result)&&
+           !player_result.completed);
+    cp::Bindings player_fallback{};
+    player_fallback.context=&outer;
+    player_fallback.null_edict=[](void* p,void** found) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(found);f.seq+='n';*found=f.player;return 1;
+    };
+    outer.seq.clear();
+    assert(native_player(&player_registry,nullptr,&player_fallback,&player_result)&&
+           player_result.completed&&player_result.fallback_called&&
+           player_result.entry_found&&player_result.player==outer.actor&&
+           outer.seq=="n");
+    player_fallback.null_edict=[](void*,void** found) noexcept ->int{
+        *found=nullptr;return 1;
+    };
+    assert(native_player(&player_registry,nullptr,&player_fallback,&player_result)&&
+           player_result.completed&&player_result.fallback_called&&
+           !player_result.entry_found&&!player_result.player);
+    player_fallback.null_edict=[](void*,void**) noexcept ->int{return 0;};
+    assert(!native_player(&player_registry,nullptr,&player_fallback,&player_result)&&
+           !player_result.completed);
+
+    // Re-enter the actual independently loaded ClientActive export with
+    // the native player identity graph as the ONLY player resolver.
+    cp::Bindings known_player_fallback{};
+    known_player_fallback.context=&outer;
+    known_player_fallback.null_edict=[](void* p,void** found) noexcept ->int{
+        *found=static_cast<Fixture*>(p)->player;return 1;
+    };
+    const auto foreign_player=outer_bind.resolve_player;
+    outer_bind.resolve_player=nullptr;
+    outer_bind.native_players=&player_registry;
+    outer_bind.native_player_bindings=&known_player_fallback;
+    outer.seq.clear();
+    assert(client_active(&outer_state,&outer.state,&b,outer.player,false,
+                         &outer_bind,&outer_result)&&
+           outer_result.completed&&outer_result.native_player_used&&
+           outer_result.player_resolved&&outer_result.player==outer.actor&&
+           outer_result.player_lookup.entry_found&&
+           outer_result.player_lookup.unknown_present&&
+           outer_state.successful_calls==4u&&outer.seq=="btls");
+    ca::Bindings two_owners=outer_bind;
+    two_owners.resolve_player=foreign_player;
+    ca::State two_owners_state{};
+    outer.seq.clear();
+    assert(!client_active(&two_owners_state,&outer.state,&b,outer.player,false,
+                          &two_owners,&outer_result)&&
+           !two_owners_state.failed&&outer.seq.empty());
+    outer_bind.resolve_player=foreign_player;
+    outer_bind.native_players=nullptr;
+    outer_bind.native_player_bindings=nullptr;
+
     // The source interface permits a null edict; the actual engine path
     // may resolve player zero. Preserve a host-chosen null player instead
     // of manufacturing an actor in the test adapter.
@@ -689,7 +775,7 @@ int main(int argc,char** argv){
     outer.seq.clear();
     assert(client_active(&outer_state,&outer.state,&b,nullptr,false,&outer_bind,&outer_result)&&
            outer_result.completed&&outer_result.restore.inactive&&
-           !outer_result.player&&outer_state.successful_calls==4&&
+           !outer_result.player&&outer_state.successful_calls==5&&
            outer.seq=="btpls");
 
     // All required owner-leaf bindings are fail-closed, even outside a
