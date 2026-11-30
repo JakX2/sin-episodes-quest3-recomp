@@ -62,6 +62,11 @@ int main(int argc,char** argv) {
            sourceStartup.blockedUnimplementedNativeType5==1u);
     assert(schema::kCounts[kSourceLayerTableOrdinal]==5u);
     assert(schema::kCounts[kSourceOverlayTableOrdinal]==1u);
+    // The source-proven parent is slot zero of the overlay table, not
+    // merely any descriptor with the expected type and null child.
+    assert(kSourceOverlayParentSlot<schema::kCounts[kSourceOverlayTableOrdinal]);
+    assert(image.unresolvedOverlayDescriptorToken==
+           image.staticPropArrayTokens[kSourceOverlayTableOrdinal]+kSourceOverlayParentSlot*60u);
     assert(image.arena.Read32(image.unresolvedOverlayDescriptorToken+4u)==5u &&
            image.arena.Read32(image.unresolvedOverlayDescriptorToken+40u)==0u);
 

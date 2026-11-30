@@ -1210,6 +1210,24 @@ add_dependencies(sin_native_fixed_difficulty_service_test sin_slot0_server)
 add_test(NAME independent_native_fixed_difficulty_service
   COMMAND sin_native_fixed_difficulty_service_test "$<TARGET_FILE:sin_slot0_server>")
 
+# W1: actual independent Magnum secondary attack + shared ammo service,
+# with locally owned clip/reserve/timer state and explicit engine leaves.
+add_executable(sin_native_magnum_owned_state_test
+  test_native_magnum_owned_state.cpp
+  ../../src/original_bullet_target_dispatch.cpp
+  ../../src/original_alive_damage.cpp)
+target_include_directories(sin_native_magnum_owned_state_test PRIVATE ../../include)
+target_compile_features(sin_native_magnum_owned_state_test PRIVATE cxx_std_17)
+add_dependencies(sin_native_magnum_owned_state_test sin_slot0_server)
+add_test(NAME independent_native_magnum_owned_state
+  COMMAND sin_native_magnum_owned_state_test "$<TARGET_FILE:sin_slot0_server>")
+
+# Isolate the shared inventory ownership contract from the full DLL test.
+add_executable(sin_magnum_inventory_contract_test test_magnum_inventory_contract.cpp)
+target_include_directories(sin_magnum_inventory_contract_test PRIVATE ../../include)
+target_compile_features(sin_magnum_inventory_contract_test PRIVATE cxx_std_17)
+add_test(NAME independent_magnum_inventory_contract COMMAND sin_magnum_inventory_contract_test)
+
 # Phase691: compare both actual loaded PE32 DLLs' shared ammo metadata.
 add_executable(sin_native_ammo_definition_pair_test test_original_ammo_definition_pair.cpp)
 target_compile_features(sin_native_ammo_definition_pair_test PRIVATE cxx_std_17)

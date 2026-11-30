@@ -1,0 +1,93 @@
+name: SiN W1 cumulative native integration
+on:
+  push:
+    branches:
+      - integration/sin-native-w1-20261201
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  independent-win32:
+    name: Cumulative independent PE32 DLL and gameplay tests
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static interface preflight (synthetic PE32 only)
+        run: python pc/independent_slot0/Owner-ClientActiveReadonlyPreflight.py --self-test
+      - name: Configure independent PE32 tests
+        run: cmake -S pc/independent_slot0 -B build-w1 -G "Visual Studio 17 2022" -A Win32
+      - name: Build cumulative native client/server and focused tests
+        run: >-
+          cmake --build build-w1 --config Release --parallel
+          --target sin_slot0_client sin_slot0_server sin_server_level_test sin_server_game_frame_test
+          sin_native_magnum_owned_state_test sin_magnum_inventory_contract_test
+          sin_original_client_special_overlay_graph_phase1784_test
+          sin_original_client_native32_source_integrity_phase1793_test
+          sin_original_client_generated_recvtable_names_phase1794_test
+      - name: Verify native x86 independent modules
+        shell: pwsh
+        run: |
+          foreach ($dll in @('client.dll','server.dll')) {
+            $bin = "build-w1/bin/Release/$dll"
+            if (!(Test-Path $bin)) { throw "Independent PE32 module missing: $dll" }
+            $pe = [System.IO.File]::ReadAllBytes($bin)
+            if ($pe[0] -ne 0x4D -or $pe[1] -ne 0x5A) { throw 'PE MZ signature missing' }
+            $offset = [BitConverter]::ToInt32($pe,0x3C)
+            if ([BitConverter]::ToUInt16($pe,$offset+4) -ne 0x014c) { throw 'Not native x86 PE32' }
+            $ascii = [System.Text.Encoding]::ASCII.GetString($pe)
+            if ($ascii.Contains('sin_original_server.dll') -or $ascii.Contains('sin_original_client.dll')) {
+              throw "Unexpected original-game DLL import in $dll"
+            }
+          }
+      - name: Execute combined DLL and metadata CTests
+        run: >-
+          ctest --test-dir build-w1 -C Release --output-on-failure --no-tests=error
+          -R "^independent_(server_(level|game_frame)_native|native_magnum_owned_state|magnum_inventory_contract|client_(special_overlay_graph_phase1784|native32_source_integrity_phase1793|generated_recvtable_names_phase1794)_native)$"
+  portable:
+    name: Cumulative full-header Magnum and portable lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Actual reconstructed lifecycle code with explicit level fixture
+        run: |
+          python3 research/portable_lifecycle/run.py --compiler g++
+          python3 research/portable_lifecycle/run.py --compiler clang++ --sanitize
+      - name: Actual reconstructed Magnum, ammo and health code with full headers
+        run: |
+          python3 research/portable_magnum/run.py --compiler g++
+          python3 research/portable_magnum/run.py --compiler clang++ --sanitize
+          g++ -std=c++17 -DNDEBUG -O2 -Wall -Wextra -Werror -Ipc/independent_slot0 pc/independent_slot0/test_magnum_inventory_contract.cpp -o /tmp/sin_inventory_test
+          /tmp/sin_inventory_test
+  source-integrity:
+    name: Corrected original-free client metadata regressions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify documented Phase1705 byte-exact CSV
+        run: |
+          echo "ee990e1ee8a57ffc095ac2fbd49b29619ac28259df4b683a275215446d34f045  research/manifests/original_client_static_recvprops_phase1704.csv" | sha256sum --check
+      - name: Original-free metadata audits
+        run: |
+          python3 research/tools/audit_sin_original_overlay_native_ctors_phase1793.py --self-test
+          python3 research/tools/audit_sin_original_full_227_graph_phase1793.py
+          python3 research/tools/audit_sin_original_generic_table_names_phase1794.py --self-test
+      - name: Strict GCC and Clang metadata regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          catalog=research/manifests/original_client_class_catalog_phase1696.tsv
+          csv=research/manifests/original_client_static_recvprops_phase1704.csv
+          for compiler in g++ clang++; do
+            "$compiler" -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_special_overlay_graph_phase1784.cpp -o /tmp/sin-overlay
+            /tmp/sin-overlay "$catalog"
+            "$compiler" -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_native32_source_integrity_phase1793.cpp -o /tmp/sin-integrity
+            /tmp/sin-integrity "$catalog" "$csv"
+            "$compiler" -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -UNDEBUG -Iinclude tests/test_original_client_generated_recvtable_names_phase1794.cpp -o /tmp/sin-generic
+            /tmp/sin-generic "$catalog" "$csv"
+          done
