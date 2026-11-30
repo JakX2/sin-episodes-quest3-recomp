@@ -41,8 +41,13 @@ typedef struct SyntheticGameDLL {
     unsigned arg_mismatches;
 } SyntheticGameDLL;
 
-static char observations[16][72];
-static DWORD results[16];
+/* Phase1850: Phase1849 root census (8 markers) plus one-hop aux
+ * survey (13 markers) exceed the old 16-event synthetic observer.
+ * Use bounded static storage so all native marker assertions run,
+ * without touching the 1MB Win32 test thread stack.
+ */
+static char observations[128][72];
+static DWORD results[128];
 static size_t observed=0;
 
 static void __cdecl Observe(const char *event,DWORD outcome) {
