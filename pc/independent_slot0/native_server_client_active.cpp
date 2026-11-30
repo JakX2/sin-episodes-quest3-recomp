@@ -14,6 +14,10 @@ extern "C" int __cdecl SiN_InvokeIndependentSimThinkSort(
     sin_port::native_simthink::State*,
     const sin_port::native_simthink::Bindings*,
     sin_port::native_simthink::Result*) noexcept;
+extern "C" int __cdecl SiN_InvokeIndependentClientPlayerResolve(
+    const sin_port::native_client_player::Registry*,
+    void*,const sin_port::native_client_player::Bindings*,
+    sin_port::native_client_player::Result*) noexcept;
 
 namespace sin_port::native_client_active {
 namespace {
@@ -33,8 +37,11 @@ int invoke(State* lifecycle,native_level::State* level,
         (!hooks->native_sort_state||!hooks->native_sort_bindings))||
        (hooks->sort_simulation_thinks &&
         (hooks->native_sort_state||hooks->native_sort_bindings))||
-       !hooks->resolve_player||!hooks->refresh_looping_sounds||
-       !hooks->scene_client_active)
+       (!hooks->resolve_player &&
+        (!hooks->native_players||!hooks->native_player_bindings))||
+       (hooks->resolve_player &&
+        (hooks->native_players||hooks->native_player_bindings))||
+       !hooks->refresh_looping_sounds||!hooks->scene_client_active)
         return 0;
 
     lifecycle->busy=true;
@@ -72,7 +79,13 @@ int invoke(State* lifecycle,native_level::State* level,
     result->sorted=1;
 
     void* player=nullptr;
-    if(!hooks->resolve_player(hooks->context,edict,&player))
+    if(hooks->native_players) {
+        if(!SiN_InvokeIndependentClientPlayerResolve(hooks->native_players,
+                edict,hooks->native_player_bindings,&result->player_lookup))
+            return abort();
+        player=result->player_lookup.player;
+        result->native_player_used=1;
+    } else if(!hooks->resolve_player(hooks->context,edict,&player))
         return abort();
     result->player=player;
     result->player_resolved=1;
