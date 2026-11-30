@@ -164,7 +164,7 @@ int main() {
            "forged class catalog published"))return 13;
     Setup();
     if(!Check(sin_phase1843::BuildClient(
-         source,kBase+kNodes,kOwned,Read,nullptr,published)==
+         source,kBase+kNodes,kOwned,nullptr,&fake,published)==
            sin_phase1843::Status::BadAddress,
            "missing read callback published"))return 14;
     std::puts("PASS Phase1843 original-free active 191-client-class borrowed-table handoff, event-only creators, owned class-ID mutation and malformed-source rejection");
