@@ -367,6 +367,72 @@ int main(int argc,char** argv){
            !release_out.flag_cleared&&!release_out.cleanup_called&&
            release_failure.transition&&release_failure.state.failed&&!release_failure.state.activated&&
            release_failure.seq=="(r)!");
+    // Cleanup fails AFTER the completion helper clears the restore bit.
+    // Previously a second invocation incorrectly returned inactive-success.
+    Fixture cleanup_failed;cleanup_failed.transition=true;
+    cleanup_failed.state.level_ready=true;
+    cleanup_failed.state.transition_vector=nullptr;
+    cleanup_failed.state.transition_cache=nullptr;
+    cleanup_failed.state.transition_count=cleanup_failed.state.transition_capacity=0;
+    cleanup_failed.state.transition_grow=-1;
+    rc::Bindings empty_failed{};
+    empty_failed.context=&cleanup_failed;
+    empty_failed.restore_entity=[](void*,void*) noexcept ->int{assert(false);return 0;};
+    empty_failed.restore_system=[](void* p,void* system) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);
+        assert(f.transition&&system==&f.system);
+        f.seq+='o';return 1;
+    };
+    b=cleanup_failed.bind();
+    b.cleanup=[](void* p) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition);
+        f.seq+='!';return 0;
+    };
+    rc::Result cleanup_failed_out{};
+    assert(!finish_restore(&cleanup_failed.state,&b,&empty_failed,&cleanup_failed_out)&&
+           cleanup_failed_out.aborted&&cleanup_failed_out.flag_cleared&&
+           !cleanup_failed_out.cleanup_called&&!cleanup_failed_out.completed&&
+           cleanup_failed.state.failed&&!cleanup_failed.transition&&
+           !cleanup_failed.state.activation_attempted&&cleanup_failed.seq=="(o)!");
+    assert(!finish_restore(&cleanup_failed.state,&b,&empty_failed,&cleanup_failed_out)&&
+           !cleanup_failed_out.completed&&!cleanup_failed_out.inactive&&
+           cleanup_failed.seq=="(o)!"&&!cleanup_failed.state.activated);
+
+    // Activation failure also happens after flag-clear and successful
+    // completion cleanup. A second call must not claim success or retry.
+    Fixture activation_failed;activation_failed.transition=true;
+    activation_failed.state.level_ready=true;
+    activation_failed.state.transition_vector=nullptr;
+    activation_failed.state.transition_cache=nullptr;
+    activation_failed.state.transition_count=activation_failed.state.transition_capacity=0;
+    activation_failed.state.transition_grow=-1;
+    rc::Bindings activation_failed_bind=empty_failed;
+    activation_failed_bind.context=&activation_failed;
+    b=activation_failed.bind();
+    b.delete_queue_count=[](void* p,unsigned*) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition);
+        f.seq+='!';return 0;
+    };
+    rc::Result activation_failed_out{};
+    assert(!finish_restore(&activation_failed.state,&b,&activation_failed_bind,&activation_failed_out)&&
+           activation_failed_out.aborted&&activation_failed_out.flag_cleared&&
+           activation_failed_out.cleanup_called&&!activation_failed_out.completed&&
+           activation_failed.state.failed&&activation_failed.state.activation_attempted&&
+           !activation_failed.transition&&!activation_failed.state.activated&&
+           activation_failed.seq=="(o)D!");
+    assert(!finish_restore(&activation_failed.state,&b,&activation_failed_bind,&activation_failed_out)&&
+           !activation_failed_out.inactive&&!activation_failed_out.completed&&
+           activation_failed.seq=="(o)D!"&&!activation_failed.state.activated);
+
+    // Busy owners must not report successful inactive completion.
+    Fixture busy_inactive;
+    busy_inactive.state.busy=true;
+    b=busy_inactive.bind();
+    rc::Result busy_inactive_out{};
+    assert(!finish_restore(&busy_inactive.state,&b,&empty_failed,&busy_inactive_out)&&
+           !busy_inactive_out.inactive&&!busy_inactive_out.completed&&
+           busy_inactive.seq.empty());
+
     Fixture missing;b=missing.bind();a={missing.map,"entities",nullptr,nullptr,true,false};
     assert(api->level_init(&missing.state,&a,&b,&o)&&o.descriptor==2&&o.load_called&&!o.load_success&&o.parsed&&!o.restored&&!o.queued);
     Fixture background;b=background.bind();a={background.map,"entities",nullptr,nullptr,false,true};
