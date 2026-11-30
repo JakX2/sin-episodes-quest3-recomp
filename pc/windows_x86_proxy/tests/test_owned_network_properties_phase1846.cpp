@@ -7,6 +7,7 @@
 #include "../src/network_prop_dependency_inventory_phase1849.hpp"
 #include "../src/auxiliary_network_node_survey_phase1850.hpp"
 #include "../src/owned_aux_network_props_phase1851.hpp"
+#include "../src/aux_child_pointer_census_phase1852.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -758,6 +759,202 @@ int main() {
             sin_phase1851::Status::InvalidProp && !auxServerOwned.ready,
           "Phase1851 unsupported server child SendProp type accepted"))
         return 308;
-    std::puts("PASS Phase1851: private Source 29/28 one-level auxiliary table child property graph capture supports 696/681+11 candidates, original-free name relocation, strict 60B/76B ABI, dedup, corruption/read-failure rejection and unchanged original game memory");
+    // Phase1852: live production census uses only source provenance
+    // stored privately by Phase1851, and never reads original child
+    // pointers. This original-free fixture exercises both positive
+    // matches and ambiguous/external edges in complete 939/858 roots.
+    Setup(false);
+    if(!Check(sin_phase1846::BuildClient(
+          source,kBase+kNodes,kOwnClient,Read,&fake,clients)==
+          sin_phase1846::Status::Ok,
+          "Phase1852 baseline 939 client root properties unavailable"))
+        return 400;
+    extraRecv=sin_phase1842::RecvTable32{};
+    extraRecv.props=auxPropsAddr;
+    extraRecv.propCount=3u;
+    extraRecv.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraRecv,sizeof(extraRecv));
+    Write(auxTableNameAddr,kAuxRecvName,sizeof(kAuxRecvName));
+    for(std::uint32_t j=0u;j<3u;++j) {
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_DeepRecv_%u",j);
+        const std::uint32_t namePtr=auxChildNames+j*64u;
+        const std::uint32_t type=(j==0u?5u:j==1u?4u:0u);
+        std::uint8_t raw[sin_phase1846::kRecvSize]{};
+        std::memcpy(raw,&namePtr,4u);
+        std::memcpy(raw+4u,&type,4u);
+        Write(auxPropsAddr+j*sin_phase1846::kRecvSize,raw,sizeof(raw));
+        Write(namePtr,label,std::strlen(label)+1u);
+    }
+    const std::uint32_t clientAux=auxTableAddr;
+    std::memcpy(clients.data[clientType5[0]]+
+                offsetof(sin_phase1849::RecvProp32,dataTable),
+                &clientAux,4u);
+    if(!Check(sin_phase1851::BuildClient(
+          clients,kOwnClient,kOwnAuxClient,Read,&fake,auxClientOwned)==
+            sin_phase1851::Status::Ok &&
+          sin_phase1851::ValidateClient(auxClientOwned,kOwnAuxClient) &&
+          auxClientOwned.sourceAuxTables[0]==auxTableAddr &&
+          auxClientOwned.sourceAuxProps[0]==auxPropsAddr,
+          "Phase1852 auxiliary client source provenance not retained"))
+        return 401;
+    const auto rootClientTable=clients.sourceRootTable[clientRootWithProps];
+    const auto rootClientProp=clients.sourceRootProps[clientRootWithProps];
+    const std::uint32_t rawExternal=0x5ff00000u;
+    const std::uint32_t rawCallback=0x50123450u;
+    const std::uint32_t deepClientTables[3]={
+        rootClientTable,auxTableAddr,rawExternal
+    };
+    const std::uint32_t deepClientArrays[3]={
+        rootClientProp,auxPropsAddr,rawExternal
+    };
+    for(std::size_t j=0u;j<3u;++j) {
+        std::memcpy(auxClientOwned.children[j]+
+          offsetof(sin_phase1849::RecvProp32,dataTable),
+          &deepClientTables[j],4u);
+        std::memcpy(auxClientOwned.children[j]+
+          offsetof(sin_phase1849::RecvProp32,arrayProp),
+          &deepClientArrays[j],4u);
+    }
+    std::memcpy(auxClientOwned.children[0]+
+      offsetof(sin_phase1849::RecvProp32,valueProxy),
+      &rawCallback,4u);
+    sin_phase1852::Census deep{};
+    if(!Check(sin_phase1852::ScanClient(
+          clients,auxClientOwned,kOwnAuxClient,deep) && deep.ready &&
+          deep.children.scanned==3u && deep.arrayCandidates.scanned==0u &&
+          deep.children.tableTargets[(std::size_t)
+            sin_phase1852::TableTarget::KnownRoot]==1u &&
+          deep.children.tableTargets[(std::size_t)
+            sin_phase1852::TableTarget::KnownAuxiliary]==1u &&
+          deep.children.tableTargets[(std::size_t)
+            sin_phase1852::TableTarget::External]==1u &&
+          deep.children.arrayTargets[(std::size_t)
+            sin_phase1852::ArrayTarget::KnownRootProp]==1u &&
+          deep.children.arrayTargets[(std::size_t)
+            sin_phase1852::ArrayTarget::KnownAuxiliaryProp]==1u &&
+          deep.children.arrayTargets[(std::size_t)
+            sin_phase1852::ArrayTarget::External]==1u &&
+          deep.children.borrowedProxyWords==1u &&
+          deep.children.rawType5TableWords==1u &&
+          deep.children.rawType4ArrayWords==1u,
+          "Phase1852 client root/aux/external child graph categories mismatched"))
+        return 402;
+    const std::uint32_t savedClientAuxTable=
+        auxClientOwned.sourceAuxTables[0];
+    const std::uint32_t savedClientAuxProp=
+        auxClientOwned.sourceAuxProps[0];
+    auxClientOwned.sourceAuxTables[0]=rootClientTable;
+    auxClientOwned.sourceAuxProps[0]=rootClientProp;
+    if(!Check(sin_phase1852::ClassifyTable(
+          rootClientTable,clients.sourceRootTable,auxClientOwned)==
+            sin_phase1852::TableTarget::Ambiguous &&
+          sin_phase1852::ClassifyArray(
+          rootClientProp,clients.sourceRootProps,
+          clients.first,auxClientOwned)==
+            sin_phase1852::ArrayTarget::Ambiguous,
+          "Phase1852 cross-root/aux source alias not marked ambiguous"))
+        return 403;
+    auxClientOwned.sourceAuxTables[0]=savedClientAuxTable;
+    auxClientOwned.sourceAuxProps[0]=savedClientAuxProp;
+    auxClientOwned.ready=false;
+    if(!Check(!sin_phase1852::ScanClient(
+          clients,auxClientOwned,kOwnAuxClient,deep) && !deep.ready,
+          "Phase1852 malformed copied client image was scanned"))
+        return 404;
+
+    Setup(true);
+    if(!Check(sin_phase1846::BuildServer(
+          source,kBase+kNodes,kOwnServer,Read,&fake,servers)==
+          sin_phase1846::Status::Ok,
+          "Phase1852 baseline 858 server root properties unavailable"))
+        return 405;
+    extraSend=sin_phase1842::SendTable32{};
+    extraSend.props=auxPropsAddr;
+    extraSend.propCount=2u;
+    extraSend.name=auxTableNameAddr;
+    Write(auxTableAddr,&extraSend,sizeof(extraSend));
+    Write(auxTableNameAddr,kAuxSendName,sizeof(kAuxSendName));
+    for(std::uint32_t j=0u;j<2u;++j) {
+        char label[32]{};
+        (void)std::snprintf(label,sizeof(label),"m_DeepSend_%u",j);
+        const std::uint32_t namePtr=auxChildNames+j*64u;
+        const std::uint32_t type=(j==0u?5u:4u);
+        const std::uint32_t fakeVptr=0x50070000u;
+        std::uint8_t raw[sin_phase1846::kSendSize]{};
+        std::memcpy(raw,&fakeVptr,4u);
+        std::memcpy(raw+sin_phase1848_abi::kTypeOffset,&type,4u);
+        std::memcpy(raw+sin_phase1848_abi::kNameOffset,&namePtr,4u);
+        Write(auxPropsAddr+j*sin_phase1846::kSendSize,raw,sizeof(raw));
+        Write(namePtr,label,std::strlen(label)+1u);
+    }
+    Write(arrayAddr,auxArrayProp,sizeof(auxArrayProp));
+    Write(arrayNameAddr,kAuxArrayName,sizeof(kAuxArrayName));
+    const std::uint32_t serverAux=auxTableAddr;
+    std::memcpy(servers.data[serverType5[0]]+
+       offsetof(sin_phase1848_abi::SendProp32,dataTable),
+       &serverAux,4u);
+    std::memcpy(servers.data[serverType4[0]]+
+       offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+       &arrayAddr,4u);
+    if(!Check(sin_phase1851::BuildServer(
+          servers,kOwnServer,kOwnAuxServer,Read,&fake,auxServerOwned)==
+            sin_phase1851::Status::Ok &&
+          sin_phase1851::ValidateServer(auxServerOwned,kOwnAuxServer) &&
+          auxServerOwned.sourceAuxTables[0]==auxTableAddr &&
+          auxServerOwned.sourceAuxProps[0]==auxPropsAddr &&
+          auxServerOwned.sourceAuxArrays[0]==arrayAddr,
+          "Phase1852 auxiliary server source provenance missing"))
+        return 406;
+    const auto rootServerTable=servers.sourceRootTable[serverRootWithProps];
+    const auto rootServerProp=servers.sourceRootProps[serverRootWithProps];
+    std::memcpy(auxServerOwned.children[0]+
+      offsetof(sin_phase1848_abi::SendProp32,dataTable),
+      &rootServerTable,4u);
+    std::memcpy(auxServerOwned.children[0]+
+      offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+      &rootServerProp,4u);
+    std::memcpy(auxServerOwned.children[1]+
+      offsetof(sin_phase1848_abi::SendProp32,dataTable),
+      &serverAux,4u);
+    std::memcpy(auxServerOwned.children[1]+
+      offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+      &arrayAddr,4u);
+    std::memcpy(auxServerOwned.arrays[0]+
+      offsetof(sin_phase1848_abi::SendProp32,dataTable),
+      &rawExternal,4u);
+    std::memcpy(auxServerOwned.arrays[0]+
+      offsetof(sin_phase1848_abi::SendProp32,arrayProp),
+      &auxPropsAddr,4u);
+    if(!Check(sin_phase1852::ScanServer(
+          servers,auxServerOwned,kOwnAuxServer,deep) && deep.ready &&
+          deep.children.scanned==2u && deep.arrayCandidates.scanned==1u &&
+          deep.children.tableTargets[(std::size_t)
+            sin_phase1852::TableTarget::KnownRoot]==1u &&
+          deep.children.tableTargets[(std::size_t)
+            sin_phase1852::TableTarget::KnownAuxiliary]==1u &&
+          deep.children.arrayTargets[(std::size_t)
+            sin_phase1852::ArrayTarget::KnownRootProp]==1u &&
+          deep.children.arrayTargets[(std::size_t)
+            sin_phase1852::ArrayTarget::KnownArrayDescriptor]==1u &&
+          deep.arrayCandidates.tableTargets[(std::size_t)
+            sin_phase1852::TableTarget::External]==1u &&
+          deep.arrayCandidates.arrayTargets[(std::size_t)
+            sin_phase1852::ArrayTarget::KnownAuxiliaryProp]==1u &&
+          deep.children.borrowedVptrWords==2u &&
+          deep.arrayCandidates.borrowedVptrWords==1u &&
+          deep.children.rawType5TableWords==1u &&
+          deep.children.rawType4ArrayWords==1u,
+          "Phase1852 server auxiliary child/candidate deep graph categories mismatched"))
+        return 407;
+    if(!Check(sin_phase1852::ClassifyArray(
+          0u,servers.sourceRootProps,servers.first,auxServerOwned)==
+            sin_phase1852::ArrayTarget::Null &&
+          sin_phase1852::ClassifyTable(
+          0u,servers.sourceRootTable,auxServerOwned)==
+            sin_phase1852::TableTarget::Null,
+          "Phase1852 null source link erroneously resolved"))
+        return 408;
+    std::puts("PASS Phase1852: original-free read-only complete auxiliary child + array candidate pointer census, root/auxiliary/known-array/external/ambiguous targets, strict RecvProp60/SendProp76, no original code or network publication");
     return 0;
 }
