@@ -1482,7 +1482,7 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
             (void)snprintf(sendNames[index],sizeof(sendNames[index]),
                             "m_SendProperty_%u",(unsigned)index);
             const auto nameptr=(std::uint32_t)(uintptr_t)sendNames[index];
-            const std::uint32_t type=(std::uint32_t)((i+p)%6u);
+            const std::uint32_t type=(std::uint32_t)((i+p)%8u);
             memset(sendProps[index],0,sizeof(sendProps[index]));
             memcpy(sendProps[index],&nameptr,4u);
             memcpy(sendProps[index]+4u,&type,4u);
