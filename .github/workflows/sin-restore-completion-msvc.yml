@@ -7,6 +7,7 @@ on:
       - "pc/independent_slot0/native_server_restore_completion.*"
       - "pc/independent_slot0/native_server_client_active.*"
       - "pc/independent_slot0/native_server_client_player_resolve.*"
+      - "pc/independent_slot0/Owner-ClientActiveReadonlyPreflight.py"
       - "pc/independent_slot0/native_server_simthink_sort.*"
       - "pc/independent_slot0/native_server_level.*"
       - "pc/independent_slot0/native_server_game_frame.*"
@@ -33,6 +34,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Check static owner-original interface preflight against synthetic PE32 fixtures
+        run: python pc/independent_slot0/Owner-ClientActiveReadonlyPreflight.py --self-test
       - name: Configure independent PE32 native tests
         run: cmake -S pc/independent_slot0 -B build-restore -G "Visual Studio 17 2022" -A Win32
       - name: Build only native DLLs and restore/frame test executables
