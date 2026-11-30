@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -80,6 +80,7 @@ param(
   GameArguments=$GameArguments
   DisposableTestCopyConfirmed=[bool]$DisposableTestCopyConfirmed
   InitWitness=[bool]$InitWitness
+  RecompileClientSlot29=[bool]$RecompileClientSlot29
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
 } | ConvertTo-Json -Compress | Set-Content -LiteralPath $env:SIN_PHASE1834_TEST_LAUNCH -Encoding utf8
@@ -136,6 +137,18 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   Assert-True (Test-Path -LiteralPath $launchFile) 'Quoted GameInfo should be accepted'
   $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
   Assert-True ($record.GameArguments -ceq ('-game "{0}"' -f (Split-Path -Parent $gameBin))) 'Quoted GameInfo generated incorrect -game argument'
+
+  # Phase1835 original-free opt-in slot29 mode: the staging wrapper must
+  # forward the opt-in only together with the original-SHA Init witness.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientSlot29 -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.RecompileClientSlot29 -and $record.InitWitness) 'Client slot29 opt-in was not passed to engine launcher'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -RecompileClientSlot29 -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Unsafe slot29 opt-in bypassed pre-staging rejection'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
