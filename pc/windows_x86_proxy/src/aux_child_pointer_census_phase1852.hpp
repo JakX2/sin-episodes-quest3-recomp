@@ -91,7 +91,7 @@ inline ArrayTarget ClassifyArray(
     for(std::size_t i=0u;i<Roots;++i) {
         const auto count=static_cast<std::uint32_t>(
             rootFirst[i+1u]-rootFirst[i]);
-        if(count==0u || !aux::aux::GoodPointer(rootBases[i]) ||
+        if(count==0u || !sin_phase1850::GoodPointer(rootBases[i]) ||
            ptr<rootBases[i])continue;
         const auto delta=ptr-rootBases[i];
         if(delta%stride==0u && delta/stride<count)++rootMatches;
@@ -100,7 +100,7 @@ inline ArrayTarget ClassifyArray(
         const auto count=static_cast<std::uint32_t>(
             image.first[i+1u]-image.first[i]);
         const auto base=image.sourceAuxProps[i];
-        if(count==0u || !aux::aux::GoodPointer(base) ||
+        if(count==0u || !sin_phase1850::GoodPointer(base) ||
            ptr<base)continue;
         const auto delta=ptr-base;
         if(delta%stride==0u && delta/stride<count)++auxMatches;
