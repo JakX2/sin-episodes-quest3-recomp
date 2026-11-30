@@ -23,8 +23,20 @@ int run(State* state,const Bindings* hooks,Result* result) noexcept {
        state->count>state->capacity||
        state->inverse_capacity>maximum_entities||
        (state->count&&(!state->active_indices||!state->inverse_positions))||
-       (state->count>1&&(!hooks||!hooks->next_think_time)))
+       (state->count>1&&(!hooks||!hooks->next_think_time))||
+       state->busy)
         return 0;
+
+    // An owner's time resolver may synchronously recurse into this
+    // export. Keep the current sort's live arrays stable and refuse any
+    // second invocation until the first has finished or failed.
+    struct BusyGuard {
+        State* state;
+        explicit BusyGuard(State* s) noexcept : state(s) {state->busy=true;}
+        ~BusyGuard() noexcept {state->busy=false;}
+        BusyGuard(const BusyGuard&)=delete;
+        BusyGuard& operator=(const BusyGuard&)=delete;
+    } busy_guard(state);
 
     // Snapshot the descriptor BEFORE any owner callback. A think-time
     // resolver can synchronously register/remove an entity and resize its
