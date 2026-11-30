@@ -43,6 +43,8 @@ typedef struct SinWitnessState {
     const void *client_slot5_global;
     int server_slot10_recompiled;
     const void *server_slot10_global;
+    int server_slot9_recompiled;
+    const void *server_slot9_commandline_iat;
 } SinWitnessState;
 
 static SinWitnessState g_witness={0};
@@ -50,6 +52,7 @@ static void *g_shadow_vtable[SIN_WITNESS_CLIENT_METHODS]={0};
 static volatile LONG g_client_slot29_logged=0;
 static volatile LONG g_client_slot5_logged=0;
 static volatile LONG g_server_slot10_logged=0;
+static volatile LONG g_server_slot9_logged=0;
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -238,6 +241,61 @@ static void sin_phase1831_after_original_init(int original_server) {
                     base,fields[i].source_rva,fields[i].is_byte));
 }
 /*
+ * Phase1838: reconstructed original IServerGameDLL::GetTickInterval()
+ * slot9, original 97-byte body SHA and x87 instruction disassembly.
+ * Engine CommandLine() through original imported function pointer,
+ * ICommandLine vtable index3 CheckParm and index7 ParmValue(int).
+ * If "-tickrate" is present and parsed integer >10 -> 1.0/rate.
+ * Otherwise return original 0.015f default. No original server method
+ * is invoked, although the original engine ICommandLine API remains.
+ */
+typedef void* (__cdecl *SinCommandLineAccessorFn)(void);
+typedef const char* (__thiscall *SinCommandLineCheckParmFn)(
+    void *self,const char *name,const char **value);
+typedef int (__thiscall *SinCommandLineParmValueIntFn)(
+    void *self,const char *name,int fallback);
+static float sin_server_tick_interval_engine(
+    const void *commandline_iat,int *used_override) {
+    SinCommandLineAccessorFn accessor=NULL;
+    void *commandline;
+    void **vtable;
+    SinCommandLineCheckParmFn check_parm=NULL;
+    SinCommandLineParmValueIntFn parm_int=NULL;
+    int tickrate;
+    *used_override=0;
+    memcpy(&accessor,commandline_iat,sizeof(accessor));
+    if(accessor==NULL)return 0.015f;
+    commandline=accessor();
+    if(commandline==NULL ||
+       !sin_page_allows(commandline,sizeof(void*),0))
+        return 0.015f;
+    memcpy(&vtable,commandline,sizeof(vtable));
+    if(!sin_page_allows(vtable,8u*sizeof(void*),0))
+        return 0.015f;
+    memcpy(&check_parm,&vtable[3],sizeof(check_parm));
+    memcpy(&parm_int,&vtable[7],sizeof(parm_int));
+    if(check_parm==NULL || parm_int==NULL)return 0.015f;
+    if(check_parm(commandline,"-tickrate",NULL)==NULL)
+        return 0.015f;
+    tickrate=parm_int(commandline,"-tickrate",0);
+    if(tickrate<=10)return 0.015f;
+    *used_override=1;
+    return 1.0f/(float)tickrate;
+}
+static float __fastcall sin_server_get_tick_interval_recompiled(
+    void *self,void *unused_edx) {
+    int used_override=0;
+    float result;
+    (void)self;
+    (void)unused_edx;
+    result=sin_server_tick_interval_engine(
+        g_witness.server_slot9_commandline_iat,&used_override);
+    if(InterlockedCompareExchange(&g_server_slot9_logged,1L,0L)==0L)
+        sin_log("server-slot9-recompiled-called",(DWORD)used_override);
+    return result;
+}
+
+/*
  * Phase1837: source-SHA-pinned original ServerGameDLL003 slot10,
  * IServerGameDLL::GetAllServerClasses() in matching 2004 Source SDK.
  * Original 2006 PE32 6-byte x86 body at RVA 0x1E7C30:
@@ -354,7 +412,9 @@ static int sin_install_exact(
     int client_slot5_opt_in,void *expected_original_slot5,
     const void *client_slot5_global,
     int server_slot10_opt_in,void *expected_original_slot10,
-    const void *server_slot10_global) {
+    const void *server_slot10_global,
+    int server_slot9_opt_in,void *expected_original_slot9,
+    const void *server_slot9_commandline_iat) {
     void **table;
     void *replacement;
     void *previous;
@@ -397,6 +457,11 @@ static int sin_install_exact(
         table[10]!=expected_original_slot10 ||
         !sin_page_allows(server_slot10_global,sizeof(void*),0)))
         return 0;
+    if(server_slot9_opt_in &&
+       (server_role!=1 || expected_original_slot9==NULL ||
+        table[9]!=expected_original_slot9 ||
+        !sin_page_allows(server_slot9_commandline_iat,sizeof(void*),0)))
+        return 0;
     for(i=0;i<count;++i) {
         /* Source 2006 original table has a complete contiguous
          * 31/48 native function-pointer slot run. All must be
@@ -416,6 +481,8 @@ static int sin_install_exact(
         g_shadow_vtable[5]=(void*)sin_client_get_all_classes_recompiled;
     if(server_slot10_opt_in)
         g_shadow_vtable[10]=(void*)sin_server_get_all_classes_recompiled;
+    if(server_slot9_opt_in)
+        g_shadow_vtable[9]=(void*)sin_server_get_tick_interval_recompiled;
     g_witness.object=object;
     g_witness.original_vtable=table;
     g_witness.original_init=expected_original_init;
@@ -427,9 +494,12 @@ static int sin_install_exact(
     g_witness.client_slot5_global=client_slot5_global;
     g_witness.server_slot10_recompiled=server_slot10_opt_in;
     g_witness.server_slot10_global=server_slot10_global;
+    g_witness.server_slot9_recompiled=server_slot9_opt_in;
+    g_witness.server_slot9_commandline_iat=server_slot9_commandline_iat;
     InterlockedExchange(&g_client_slot29_logged,0L);
     InterlockedExchange(&g_client_slot5_logged,0L);
     InterlockedExchange(&g_server_slot10_logged,0L);
+    InterlockedExchange(&g_server_slot9_logged,0L);
     /* Synchronizes with the engine's first virtual call; only the
      * source object's vptr changes. Does NOT modify .text/.rdata,
      * other original data, or invoke original Init ahead of time.
@@ -450,11 +520,11 @@ static int sin_install_exact(
  * (slot10) native methods. The inherited Phase1836, Phase1835 and
  * Phase1828 interfaces retain their previous opt-out behavior.
  */
-int sin_phase1837_install_original(
+int sin_phase1838_install_original(
     void *object,HMODULE original,int server_role,
     SinPhase1828Trace observer,
     int enable_client_slot29,int enable_client_slot5,
-    int enable_server_slot10) {
+    int enable_server_slot10,int enable_server_slot9) {
     uintptr_t base;
     uintptr_t expected_object;
     uintptr_t expected_vtable;
@@ -462,15 +532,18 @@ int sin_phase1837_install_original(
     void *expected_slot29=NULL;
     void *expected_slot5=NULL;
     void *expected_slot10=NULL;
+    void *expected_slot9=NULL;
     const void *client_slot5_global=NULL;
     const void *server_slot10_global=NULL;
+    const void *server_slot9_commandline_iat=NULL;
     if(!original || !object || !observer ||
        (server_role!=0 && server_role!=1) ||
        (enable_client_slot29!=0 && enable_client_slot29!=1) ||
        (enable_client_slot5!=0 && enable_client_slot5!=1) ||
        (enable_server_slot10!=0 && enable_server_slot10!=1) ||
+       (enable_server_slot9!=0 && enable_server_slot9!=1) ||
        (server_role && (enable_client_slot29 || enable_client_slot5)) ||
-       (!server_role && enable_server_slot10))
+       (!server_role && (enable_server_slot10 || enable_server_slot9)))
         return 0;
     if(!sin_full_original_sha256(original,server_role))
         return 0;
@@ -491,13 +564,28 @@ int sin_phase1837_install_original(
         expected_slot10=(void*)(base+0x1E7C30u);
         server_slot10_global=(const void*)(base+0x589050u);
     }
+    if(enable_server_slot9) {
+        expected_slot9=(void*)(base+0x1E7A90u);
+        server_slot9_commandline_iat=(const void*)(base+0x3D2180u);
+    }
     return sin_install_exact(object,(void**)expected_vtable,
                              (void*)expected_init,server_role,observer,1,
                              enable_client_slot29,expected_slot29,
                              enable_client_slot5,expected_slot5,
                              client_slot5_global,
                              enable_server_slot10,expected_slot10,
-                             server_slot10_global);
+                             server_slot10_global,
+                             enable_server_slot9,expected_slot9,
+                             server_slot9_commandline_iat);
+}
+int sin_phase1837_install_original(
+    void *object,HMODULE original,int server_role,
+    SinPhase1828Trace observer,
+    int enable_client_slot29,int enable_client_slot5,
+    int enable_server_slot10) {
+    return sin_phase1838_install_original(
+        object,original,server_role,observer,
+        enable_client_slot29,enable_client_slot5,enable_server_slot10,0);
 }
 int sin_phase1836_install_original(
     void *object,HMODULE original,int server_role,
@@ -527,7 +615,8 @@ int sin_phase1828_install_synthetic(
     SinPhase1828Trace observer) {
     return sin_install_exact(test_object,expected_test_vtable,
                              expected_test_slot_zero,server_role,observer,0,
-                             0,NULL,0,NULL,NULL,0,NULL,NULL);
+                             0,NULL,0,NULL,NULL,0,NULL,NULL,
+                             0,NULL,NULL);
 }
 /* Test-only opt-in replacement. No production code uses this unchecked
  * path. Callers must provide the expected synthetic slot29 address.
@@ -539,7 +628,7 @@ int sin_phase1835_install_synthetic_client_slot29(
     return sin_install_exact(test_object,expected_test_vtable,
                              expected_test_slot_zero,0,observer,0,
                              1,expected_test_slot29,0,NULL,NULL,
-                             0,NULL,NULL);
+                             0,NULL,NULL,0,NULL,NULL);
 }
 /* Phase1836: synthetic host-owned pointer-global. The caller supplies
  * explicit expected original fake slot addresses; never used in retail.
@@ -554,7 +643,7 @@ int sin_phase1836_install_synthetic_client_slot5(
                              expected_test_slot_zero,0,observer,0,
                              enable_slot29,expected_test_slot29,
                              1,expected_test_slot5,synthetic_global,
-                             0,NULL,NULL);
+                             0,NULL,NULL,0,NULL,NULL);
 }
 /*
  * Phase1837: ONLY test-host fake server global, fake table and fake
@@ -567,7 +656,24 @@ int sin_phase1837_install_synthetic_server_slot10(
     return sin_install_exact(test_object,expected_test_vtable,
                              expected_test_slot_zero,1,observer,0,
                              0,NULL,0,NULL,NULL,
-                             1,expected_test_slot10,synthetic_global);
+                             1,expected_test_slot10,synthetic_global,
+                             0,NULL,NULL);
+}
+
+/* Test-only fake CommandLine() IAT slot, fake ICommandLine object and
+ * server source vtable. Never linked into production DLLs.
+ */
+int sin_phase1838_install_synthetic_server_tickrate(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot9,
+    const void *synthetic_iat,int enable_server_slot10,
+    void *expected_test_slot10,const void *synthetic_global,
+    SinPhase1828Trace observer) {
+    return sin_install_exact(test_object,expected_test_vtable,
+                             expected_test_slot_zero,1,observer,0,
+                             0,NULL,0,NULL,NULL,
+                             enable_server_slot10,expected_test_slot10,synthetic_global,
+                             1,expected_test_slot9,synthetic_iat);
 }
 
 #endif
