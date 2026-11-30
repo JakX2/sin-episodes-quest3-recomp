@@ -66,6 +66,15 @@ static volatile LONG g_client_slot29_logged=0;
 static volatile LONG g_client_slot5_logged=0;
 static volatile LONG g_server_slot10_logged=0;
 static volatile LONG g_server_slot9_logged=0;
+/* Phase1856: independently compiled server slot24 IsRestoring() reads
+ * ONE original game BSS byte at original RVA 0x5721F5 on EVERY call.
+ * The user's SHA-authenticated server.dll contains an unconditional
+ * byte load and ret at the exact original slot24 RVA 0x1E7B50.
+ * No original method executes. Source/game state is NOT reconstructed
+ * yet: a verified original state byte is still borrowed.
+ */
+static const volatile unsigned char *g_server_restoring_byte=NULL;
+static volatile LONG g_server_restoring_logged=0;
 /* These are owned by our compiled proxy, not the original game DLL.
  * No pointer, creator or RecvTable from the retail game is retained.
  */
@@ -1507,6 +1516,69 @@ static int __fastcall sin_client_get_sprite_size_recompiled(
     return 0x30;
 }
 
+/*
+ * Phase1856: original 2006 IServerGameDLL003 slot24 IsRestoring().
+ * The authenticated original PE32 method has no arguments/branches/
+ * calls. The state variable may change during save/load, so use a
+ * volatile byte read, NEVER an Init-time snapshot or bool reduction.
+ * Only AL is part of the original unsigned char ABI return.
+ */
+static unsigned char __fastcall sin_server_is_restoring_recompiled(
+    void *self,void *unused_edx) {
+    (void)self;
+    (void)unused_edx;
+    const volatile unsigned char *state=g_server_restoring_byte;
+    const unsigned char value=state!=NULL?*state:0u;
+    if(InterlockedCompareExchange(&g_server_restoring_logged,1L,0L)==0L)
+        sin_log("server-slot24-recompiled-called",(DWORD)value);
+    return value;
+}
+/* Swap exactly one slot inside the PROXY's already installed shadow
+ * vtable. Never mutate the commercial game's .text/.rdata/vtable.
+ * The original per-module whole-file SHA check MUST precede this.
+ */
+static int sin_phase1856_switch_server_slot24(
+    void *expected_original_slot24,
+    const volatile unsigned char *state) {
+    void **current=NULL;
+    void *previous=NULL;
+    if(!g_witness.installed || !g_witness.role_server ||
+       !expected_original_slot24 || !state ||
+       g_witness.original_vtable==NULL ||
+       g_witness.original_vtable[24]!=expected_original_slot24 ||
+       !sin_page_allows(g_witness.object,sizeof(void*),0) ||
+       !sin_page_allows((const void*)(uintptr_t)state,1u,0))
+        return 0;
+    memcpy(&current,g_witness.object,sizeof(current));
+    if(current!=g_shadow_vtable)return 0;
+    g_server_restoring_byte=state;
+    InterlockedExchange(&g_server_restoring_logged,0L);
+    previous=InterlockedCompareExchangePointer(
+        (PVOID volatile*)&g_shadow_vtable[24],
+        (PVOID)sin_server_is_restoring_recompiled,
+        (PVOID)expected_original_slot24);
+    if(previous!=expected_original_slot24) {
+        g_server_restoring_byte=NULL;
+        return 0;
+    }
+    return 1;
+}
+/* No standalone engine substitute claimed: this exact state-byte
+ * read continues to borrow original owner-game BSS memory.
+ */
+int sin_phase1856_enable_server_is_restoring(HMODULE original) {
+    const uintptr_t base=(uintptr_t)original;
+    if(!original || !g_witness.installed ||
+       !g_witness.retail_source_authenticated ||
+       !g_witness.role_server ||
+       base>UINTPTR_MAX-0x5721F5u ||
+       (uintptr_t)g_witness.original_init!=base+0x1E7640u)
+        return 0;
+    return sin_phase1856_switch_server_slot24(
+        (void*)(base+0x1E7B50u),
+        (const volatile unsigned char*)(base+0x5721F5u));
+}
+
 /* The Source 2006 THISCALL entry passes "this" in ECX and
  * its other args on the stack. Declaring a FASTCALL thunk with
  * one ignored EDX argument preserves exact x86 stack cleanup:
@@ -1635,6 +1707,8 @@ static int sin_install_exact(
     InterlockedExchange(&g_client_slot5_logged,0L);
     InterlockedExchange(&g_server_slot10_logged,0L);
     InterlockedExchange(&g_server_slot9_logged,0L);
+    InterlockedExchange(&g_server_restoring_logged,0L);
+    g_server_restoring_byte=NULL;
     InterlockedExchange(&g_registry_snapshot_requested,0L);
     InterlockedExchange(&g_registry_snapshot_state,0L);
     InterlockedExchange(&g_owned_descriptors_requested,0L);
@@ -1842,6 +1916,32 @@ int sin_phase1837_install_synthetic_server_slot10(
                              0,NULL,NULL);
 }
 
+/* Phase1856: test-only source-state byte and synthetic slot24.
+ * No retail SHA bypass exists in production. Bad slot or unreadable
+ * source is rejected BEFORE the fake singleton is modified.
+ */
+int sin_phase1856_install_synthetic_server_is_restoring(
+    void *test_object,void **expected_test_table,
+    void *expected_test_slot_zero,void *expected_test_slot24,
+    const volatile unsigned char *synthetic_state,
+    SinPhase1828Trace observer) {
+    if(!test_object || !expected_test_table ||
+       !expected_test_slot_zero || !expected_test_slot24 ||
+       expected_test_table[24]!=expected_test_slot24 ||
+       !sin_page_allows((const void*)(uintptr_t)synthetic_state,1u,0))
+        return 0;
+    if(!sin_install_exact(
+           test_object,expected_test_table,expected_test_slot_zero,
+           1,observer,0,0,NULL,0,NULL,NULL,0,NULL,NULL,0,NULL,NULL))
+        return 0;
+    if(!sin_phase1856_switch_server_slot24(
+        expected_test_slot24,synthetic_state)) {
+        sin_phase1828_restore();
+        return 0;
+    }
+    return 1;
+}
+
 /* Test-only fake CommandLine() IAT slot, fake ICommandLine object and
  * server source vtable. Never linked into production DLLs.
  */
@@ -1874,6 +1974,9 @@ void sin_phase1828_restore(void) {
     /* If another module changed the object's vptr after ours,
      * do NOT overwrite its pointer or free the static shadow.
      */
-    if(previous==(void*)g_shadow_vtable)
+    if(previous==(void*)g_shadow_vtable) {
+        g_server_restoring_byte=NULL;
+        InterlockedExchange(&g_server_restoring_logged,0L);
         memset(&g_witness,0,sizeof(g_witness));
+    }
 }
