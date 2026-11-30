@@ -1484,8 +1484,13 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
             const auto nameptr=(std::uint32_t)(uintptr_t)sendNames[index];
             const std::uint32_t type=(std::uint32_t)((i+p)%8u);
             memset(sendProps[index],0,sizeof(sendProps[index]));
-            memcpy(sendProps[index],&nameptr,4u);
-            memcpy(sendProps[index]+4u,&type,4u);
+            const std::uint32_t fakeVptr=0x50070000u;
+            const std::uint32_t fakeMatchedRecv=0x50071000u;
+            memcpy(sendProps[index],&fakeVptr,4u);
+            memcpy(sendProps[index]+4u,&fakeMatchedRecv,4u);
+            memcpy(sendProps[index]+sin_phase1848_abi::kTypeOffset,&type,4u);
+            memcpy(sendProps[index]+sin_phase1848_abi::kNameOffset,
+                   &nameptr,4u);
             ++index;
         }
     }
@@ -1527,8 +1532,10 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
     // original prop names, raw bytes or pointer values.
     const std::uint32_t invalidSendType=8u;
     std::uint32_t originalSendType=0u;
-    memcpy(&originalSendType,sendProps[0]+4u,4u);
-    memcpy(sendProps[0]+4u,&invalidSendType,4u);
+    memcpy(&originalSendType,
+           sendProps[0]+sin_phase1848_abi::kTypeOffset,4u);
+    memcpy(sendProps[0]+sin_phase1848_abi::kTypeOffset,
+           &invalidSendType,4u);
     memset(&server,0,sizeof(server));server.vptr=server_table;
     ResetLogs();
     if(!Check(sin_phase1837_install_synthetic_server_slot10(
@@ -1561,7 +1568,8 @@ static int TestPhase1846NativePrivatePropertyImages(void) {
     sin_phase1828_restore();
     if(!Check(server.vptr==server_table,
               "Phase1847 negative server getter not restored"))return 0;
-    memcpy(sendProps[0]+4u,&originalSendType,4u);
+    memcpy(sendProps[0]+sin_phase1848_abi::kTypeOffset,
+           &originalSendType,4u);
 
     // A corrupted original RecvProp type must not reach ready state.
     std::uint32_t damaged=0u;
