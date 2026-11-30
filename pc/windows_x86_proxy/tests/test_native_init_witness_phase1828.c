@@ -24,6 +24,7 @@ typedef unsigned char (__thiscall *ServerInitCall)(
 typedef int (__thiscall *OtherSlotCall)(void *self);
 typedef void* (__thiscall *ClientClassGetterCall)(void *self);
 typedef void* (__thiscall *ServerClassGetterCall)(void *self);
+typedef float (__thiscall *ServerTickIntervalCall)(void *self);
 
 typedef struct SyntheticGameDLL {
     void **vptr;
@@ -110,6 +111,49 @@ static void* __fastcall SyntheticOriginalServerGetAllClasses(
     ++s->other_calls;
     return s->expected_engine;
 }
+/* Phase1838 source original-free ICommandLine fakes exercise the
+ * REAL Win32 virtual dispatch ABI of CheckParm(slot3) and
+ * ParmValue(int)(slot7), including exactly two stack arguments.
+ */
+typedef struct SyntheticCommandLine {
+    void **vptr;
+    unsigned check_calls;
+    unsigned value_calls;
+    unsigned abi_mismatches;
+    int has_tickrate;
+    int tickrate;
+} SyntheticCommandLine;
+static SyntheticCommandLine g_synthetic_commandline;
+static void* __cdecl SyntheticCommandLineAccessor(void) {
+    return &g_synthetic_commandline;
+}
+static const char* __fastcall SyntheticCheckParm(
+    void *self,void *unused_edx,const char *name,const char **value) {
+    SyntheticCommandLine *c=(SyntheticCommandLine*)self;
+    (void)unused_edx;
+    ++c->check_calls;
+    if(self!=&g_synthetic_commandline ||
+       strcmp(name,"-tickrate")!=0 || value!=NULL)
+        ++c->abi_mismatches;
+    return c->has_tickrate?"-tickrate":NULL;
+}
+static int __fastcall SyntheticParmValueInt(
+    void *self,void *unused_edx,const char *name,int fallback) {
+    SyntheticCommandLine *c=(SyntheticCommandLine*)self;
+    (void)unused_edx;
+    ++c->value_calls;
+    if(self!=&g_synthetic_commandline ||
+       strcmp(name,"-tickrate")!=0 || fallback!=0)
+        ++c->abi_mismatches;
+    return c->tickrate;
+}
+static float __fastcall SyntheticOriginalServerTickInterval(
+    void *self,void *unused_edx) {
+    SyntheticGameDLL *s=(SyntheticGameDLL*)self;
+    (void)unused_edx;
+    ++s->other_calls;
+    return 2.0f; /* DELIBERATELY different from native fallback/override. */
+}
 static int __fastcall SyntheticOriginalClientSlot29(
     void *self,void *unused_edx) {
     SyntheticGameDLL *s=(SyntheticGameDLL*)self;
@@ -154,6 +198,11 @@ static ClientClassGetterCall ClientGetClassesMethod(void **vtable) {
 static ServerClassGetterCall ServerGetClassesMethod(void **vtable) {
     ServerClassGetterCall fn=NULL;
     memcpy(&fn,&vtable[10],sizeof(fn));
+    return fn;
+}
+static ServerTickIntervalCall ServerGetTickIntervalMethod(void **vtable) {
+    ServerTickIntervalCall fn=NULL;
+    memcpy(&fn,&vtable[9],sizeof(fn));
     return fn;
 }
 static OtherSlotCall OtherMethod(void **vtable) {
@@ -524,6 +573,158 @@ static int TestServerGetAllClassesRecompiled(void) {
     return Check(object.vptr==table,
                  "server default vptr not restored");
 }
+/* Phase1838: actual synthetic x86 THISCALL + floating ST0 result and
+ * two virtual ICommandLine callbacks. Original DLL never loaded.
+ */
+static int TestServerTickIntervalRecompiled(void) {
+    void *table[31];
+    void *original[31];
+    void *cmd_table[12];
+    SyntheticGameDLL object;
+    void *source_engine=(void*)0x11001100u;
+    void *fake_global=(void*)0x66550000u;
+    float (__fastcall *old_slot9)(void*,void*)=
+        SyntheticOriginalServerTickInterval;
+    void* (__cdecl *fake_accessor)(void)=SyntheticCommandLineAccessor;
+    const char* (__fastcall *fake_check)(
+        void*,void*,const char*,const char**)=SyntheticCheckParm;
+    int (__fastcall *fake_value)(void*,void*,const char*,int)=SyntheticParmValueInt;
+    void* (__fastcall *old_slot10)(void*,void*)=
+        SyntheticOriginalServerGetAllClasses;
+    float value;
+    size_t i;
+    MakeServerTable(table);
+    memcpy(&table[9],&old_slot9,sizeof(old_slot9));
+    memcpy(&table[10],&old_slot10,sizeof(old_slot10));
+    memcpy(original,table,sizeof(table));
+    for(i=0;i<12u;++i)
+        cmd_table[i]=table[1];
+    memcpy(&cmd_table[3],&fake_check,sizeof(fake_check));
+    memcpy(&cmd_table[7],&fake_value,sizeof(fake_value));
+    memset(&g_synthetic_commandline,0,sizeof(g_synthetic_commandline));
+    g_synthetic_commandline.vptr=cmd_table;
+    memset(&object,0,sizeof(object));
+    object.vptr=table;
+    object.expected_engine=source_engine;
+    object.expected_second=(void*)0x22220000u;
+    object.expected_filesystem=(void*)0x33330000u;
+    object.expected_globals=(void*)0x44440000u;
+    object.forced_result=1;
+    ResetLogs();
+
+    if(!Check(!sin_phase1838_install_synthetic_server_tickrate(
+        &object,table,table[0],table[10],&fake_accessor,
+        0,NULL,NULL,Observe),"wrong original GetTickInterval slot9 accepted"))
+        return 0;
+    if(!Check(!sin_phase1838_install_synthetic_server_tickrate(
+        &object,table,table[1],table[9],&fake_accessor,
+        0,NULL,NULL,Observe),"wrong original server Init accepted"))return 0;
+    if(!Check(!sin_phase1838_install_synthetic_server_tickrate(
+        &object,table,table[0],table[9],(const void*)1,
+        0,NULL,NULL,Observe),"unreadable original CommandLine IAT accepted"))
+        return 0;
+    if(!Check(object.vptr==table && observed==0u,
+        "rejected tick interval source opt-in mutated singleton"))return 0;
+    if(!Check(sin_phase1838_install_synthetic_server_tickrate(
+        &object,table,table[0],table[9],&fake_accessor,
+        0,NULL,NULL,Observe),"authentic fake tick interval opt-in rejected"))
+        return 0;
+    if(!Check(!sin_phase1838_install_synthetic_server_tickrate(
+        &object,table,table[0],table[9],&fake_accessor,
+        0,NULL,NULL,Observe),"duplicate server slot9 install accepted"))return 0;
+    if(!Check(object.vptr[0]!=table[0] &&
+              object.vptr[9]!=table[9] &&
+              object.vptr[10]==table[10],
+        "server slot9 opt-in changed unexpected source callback"))return 0;
+    for(i=1u;i<31u;++i) {
+        if(i==9u)continue;
+        if(!Check(object.vptr[i]==original[i],
+          "server tick interval opt-in changed unrelated vtable pointer"))
+            return 0;
+    }
+    value=ServerGetTickIntervalMethod(object.vptr)(&object);
+    if(!Check(value==0.015f && observed==1u &&
+        strcmp(observations[0],"server-slot9-recompiled-called")==0 &&
+        results[0]==0u && object.other_calls==0u &&
+        g_synthetic_commandline.check_calls==1u &&
+        g_synthetic_commandline.value_calls==0u &&
+        g_synthetic_commandline.abi_mismatches==0u,
+        "default tick interval or CheckParm ABI mismatch"))return 0;
+
+    g_synthetic_commandline.has_tickrate=1;
+    g_synthetic_commandline.tickrate=10;
+    value=ServerGetTickIntervalMethod(object.vptr)(&object);
+    if(!Check(value==0.015f &&
+              g_synthetic_commandline.value_calls==1u && observed==1u,
+        "-tickrate 10 must use 0.015 default"))return 0;
+    g_synthetic_commandline.tickrate=-66;
+    if(!Check(ServerGetTickIntervalMethod(object.vptr)(&object)==0.015f,
+        "-tickrate negative must use default"))return 0;
+    g_synthetic_commandline.tickrate=11;
+    value=ServerGetTickIntervalMethod(object.vptr)(&object);
+    if(!Check(value==1.0f/11.0f &&
+              observed==1u && object.other_calls==0u,
+        "-tickrate 11 override returned wrong x87 float"))return 0;
+    g_synthetic_commandline.tickrate=60;
+    if(!Check(ServerGetTickIntervalMethod(object.vptr)(&object)==1.0f/60.0f &&
+        g_synthetic_commandline.abi_mismatches==0u &&
+        g_synthetic_commandline.check_calls==5u &&
+        g_synthetic_commandline.value_calls==4u,
+        "-tickrate 60 engine interface or repeated live reads failed"))return 0;
+    if(!Check(ServerMethod(object.vptr)(
+        &object,source_engine,object.expected_second,
+        object.expected_filesystem,object.expected_globals)==1u &&
+        object.init_calls==1u && object.arg_mismatches==0u &&
+        observed==3u,"server four-stack-argument original Init broken by slot9"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(object.vptr==table &&
+              ServerGetTickIntervalMethod(object.vptr)(&object)==2.0f &&
+              object.other_calls==1u,
+        "restoration did not reinstate original server tick getter"))return 0;
+
+    /* Combined server 9+10: original complete 31-slot vtable unchanged;
+     * both independently recompiled functions must dispatch natively.
+     */
+    ResetLogs();
+    g_synthetic_commandline.tickrate=66;
+    if(!Check(sin_phase1838_install_synthetic_server_tickrate(
+        &object,table,table[0],table[9],&fake_accessor,
+        1,table[10],&fake_global,Observe),
+        "combined server getter/tick interval install rejected"))return 0;
+    for(i=0u;i<31u;++i) {
+        if(i==0u || i==9u || i==10u) {
+            if(!Check(object.vptr[i]!=original[i],
+                      "combined server independent slot did not replace"))
+                return 0;
+        } else if(!Check(object.vptr[i]==original[i],
+             "combined server mode altered unrelated virtual slot"))
+            return 0;
+    }
+    if(!Check(table[0]==original[0] && table[9]==original[9] &&
+              table[10]==original[10],
+        "combined server mode wrote into source vtable"))return 0;
+    if(!Check(ServerGetClassesMethod(object.vptr)(&object)==fake_global &&
+              ServerGetTickIntervalMethod(object.vptr)(&object)==1.0f/66.0f &&
+              observed==2u &&
+              strcmp(observations[0],"server-slot10-recompiled-called")==0 &&
+              strcmp(observations[1],"server-slot9-recompiled-called")==0 &&
+              results[1]==1u && object.other_calls==1u,
+        "both independent server callbacks did not coexist"))return 0;
+    sin_phase1828_restore();
+    ResetLogs();
+    if(!Check(sin_phase1828_install_synthetic(
+          &object,table,table[0],1,Observe),
+          "legacy server Init witness failed after tick interval test"))
+        return 0;
+    if(!Check(object.vptr[9]==table[9] &&
+              ServerGetTickIntervalMethod(object.vptr)(&object)==2.0f &&
+              object.other_calls==2u && observed==0u,
+              "default opt-out altered original tick interval"))return 0;
+    sin_phase1828_restore();
+    return Check(object.vptr==table,
+                 "server tick interval opt-out vptr not restored");
+}
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -601,6 +802,7 @@ int main(void) {
     if(!TestClientSlot29Recompile())return 12;
     if(!TestClientGetAllClassesRecompiled())return 13;
     if(!TestServerGetAllClassesRecompiled())return 14;
+    if(!TestServerTickIntervalRecompiled())return 15;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
