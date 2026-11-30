@@ -160,6 +160,111 @@ int main(int argc,char** argv){
            !frame_out.transition&&frame_out.pre_systems&&frame_out.pre_actors&&
            frame_out.event_called&&frame_out.tail&&frame_out.cleanup_calls==3&&
            frame_observer.sequence=="[cSPMB(c)s{Q}czT]");
+    // Reverse traversal must consume *live* handle entries. The last valid
+    // entry mutates the first entry before it is encountered, invalidating it.
+    Fixture mutating;mutating.transition=true;mutating.state.level_ready=true;
+    unsigned live_handles[6]{0x5000u,0x6000u,0xffffffffu,0x7002u,0x6001u,0x5000u};
+    mutating.state.transition_vector=live_handles;
+    mutating.state.transition_cache=live_handles;
+    mutating.state.transition_count=mutating.state.transition_capacity=6;
+    mutating.state.transition_grow=-1; // externally managed: no release
+    sin_independent::EntityHandleEntry live_entries[3]{};
+    live_entries[0].serial=5;live_entries[0].entity=reinterpret_cast<CBaseEntity*>(mutating.actor);
+    live_entries[1].serial=6;live_entries[1].entity=reinterpret_cast<CBaseEntity*>(mutating.removed);
+    live_entries[2].serial=7; // null pointer, must be skipped
+    struct RestoreObserver {Fixture* fixture;unsigned* handles;unsigned calls=0;bool fail=false;};
+    RestoreObserver mutating_observer{&mutating,live_handles};
+    rc::Bindings mutating_bind{};mutating_bind.context=&mutating_observer;
+    mutating_bind.entries=live_entries;mutating_bind.entry_count=3;
+    mutating_bind.restore_entity=[](void* p,void* entity) noexcept ->int{
+        auto& m=*static_cast<RestoreObserver*>(p);
+        assert(m.fixture->transition&&entity==m.fixture->actor);
+        ++m.calls;m.fixture->seq+='r';
+        if(m.handles)m.handles[0]=0x6000u; // not a snapshot: make first entry stale
+        return m.fail?0:1;
+    };
+    mutating_bind.restore_system=[](void* p,void* system) noexcept ->int{
+        auto& m=*static_cast<RestoreObserver*>(p);
+        assert(m.fixture->transition&&system==&m.fixture->system);
+        m.fixture->seq+='o';return 1;
+    };
+    b=mutating.bind();rc::Result mutating_out{};
+    assert(finish_restore(&mutating.state,&b,&mutating_bind,&mutating_out)&&
+           mutating_out.handles_seen==6&&mutating_out.handles_skipped==5&&
+           mutating_out.entities_restored==1&&mutating_observer.calls==1&&
+           live_handles[0]==0x6000u&&mutating_out.systems_restored==1&&
+           !mutating_out.vector_released&&mutating.state.transition_vector==live_handles&&
+           mutating.state.transition_cache==live_handles&&mutating.state.transition_capacity==6&&
+           !mutating.state.transition_count&&!mutating.transition&&
+           mutating.seq=="(r)(o)Dw(A)(Y)ZEHVG");
+
+    // A restoration callback failure is not a successful load; its engine
+    // scope is still closed, state stays active, and repeated delivery fails.
+    Fixture rejected;rejected.transition=true;rejected.state.level_ready=true;
+    rejected.storage=0x5000u;rejected.state.transition_vector=&rejected.storage;
+    rejected.state.transition_capacity=rejected.state.transition_count=1;
+    rejected.state.transition_grow=-1;
+    sin_independent::EntityHandleEntry reject_entries[1]{};
+    reject_entries[0].serial=5;reject_entries[0].entity=reinterpret_cast<CBaseEntity*>(rejected.actor);
+    RestoreObserver rejected_observer{&rejected,nullptr,0,true};
+    rc::Bindings reject_bind=mutating_bind;reject_bind.context=&rejected_observer;
+    reject_bind.entries=reject_entries;reject_bind.entry_count=1;
+    b=rejected.bind();rc::Result rejected_out{};
+    assert(!finish_restore(&rejected.state,&b,&reject_bind,&rejected_out)&&
+           rejected_out.aborted&&rejected_out.scopes_entered==1&&
+           rejected_out.scopes_closed==1&&rejected_out.entities_restored==0&&
+           rejected.transition&&rejected.state.failed&&!rejected.state.activated&&
+           rejected.seq=="(r)");
+    assert(!finish_restore(&rejected.state,&b,&reject_bind,&rejected_out)&&
+           rejected.seq=="(r)"&&rejected.transition);
+
+    // Empty restored-entity list still notifies game systems, clears the flag
+    // and activates; non-null callbacks are required even when count is zero.
+    Fixture empty;empty.transition=true;empty.state.level_ready=true;
+    empty.state.transition_vector=nullptr;empty.state.transition_cache=nullptr;
+    empty.state.transition_count=empty.state.transition_capacity=0;
+    empty.state.transition_grow=-1;
+    rc::Bindings empty_bind{};empty_bind.context=&empty;
+    empty_bind.restore_entity=[](void*,void*) noexcept ->int{assert(false);return 0;};
+    empty_bind.restore_system=[](void* p,void* sys) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(f.transition&&sys==&f.system);
+        f.seq+='o';return 1;
+    };
+    b=empty.bind();rc::Result empty_out{};
+    assert(finish_restore(&empty.state,&b,&empty_bind,&empty_out)&&
+           empty_out.completed&&empty_out.handles_seen==0&&
+           empty_out.entities_restored==0&&empty_out.systems_restored==1&&
+           empty_out.flag_cleared&&!empty.transition&&
+           empty.seq=="(o)Dw(A)(Y)ZEHVG");
+    // Active restore must refuse missing bindings without false clearing.
+    Fixture precondition;precondition.transition=true;
+    precondition.state.level_ready=true;b=precondition.bind();
+    rc::Result refused_out{};
+    assert(!finish_restore(&precondition.state,&b,nullptr,&refused_out)&&
+           precondition.transition&&!precondition.state.failed&&precondition.seq.empty());
+
+    // Owned-vector release failure is partial state. Do not notify systems,
+    // clear the flag, activate, or attempt an automatic retry.
+    Fixture release_failure;release_failure.transition=true;release_failure.state.level_ready=true;
+    release_failure.storage=0x5000u;
+    release_failure.state.transition_vector=&release_failure.storage;
+    release_failure.state.transition_capacity=release_failure.state.transition_count=1;
+    release_failure.state.transition_grow=0;
+    sin_independent::EntityHandleEntry release_entries[1]{};
+    release_entries[0].serial=5;release_entries[0].entity=reinterpret_cast<CBaseEntity*>(release_failure.actor);
+    RestoreObserver release_observer{&release_failure,nullptr};
+    rc::Bindings release_bind=mutating_bind;release_bind.context=&release_observer;
+    release_bind.entries=release_entries;release_bind.entry_count=1;
+    b=release_failure.bind();
+    b.release=[](void* p,void* addr) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(addr==&f.storage);f.seq+='!';return 0;
+    };
+    rc::Result release_out{};
+    assert(!finish_restore(&release_failure.state,&b,&release_bind,&release_out)&&
+           release_out.aborted&&release_out.entities_restored==1&&!release_out.systems_restored&&
+           !release_out.flag_cleared&&!release_out.cleanup_called&&
+           release_failure.transition&&release_failure.state.failed&&!release_failure.state.activated&&
+           release_failure.seq=="(r)!");
     Fixture missing;b=missing.bind();a={missing.map,"entities",nullptr,nullptr,true,false};
     assert(api->level_init(&missing.state,&a,&b,&o)&&o.descriptor==2&&o.load_called&&!o.load_success&&o.parsed&&!o.restored&&!o.queued);
     Fixture background;b=background.bind();a={background.map,"entities",nullptr,nullptr,false,true};
