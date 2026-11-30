@@ -275,6 +275,19 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   } 'requires CaptureClassRegistry'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1842 owner table root accepted no authenticated class source'
 
+  # Phase1843: actual ENGINE-FACING 191-node registry is a distinct
+  # aggressive opt-in and must preserve every dependency through the
+  # hybrid launcher. Test against a fake executable, never original game.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -BuildOwnedNetworkTableRoots -PublishClientClassList -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.PublishClientClassList -and $record.BuildOwnedNetworkTableRoots -and $record.BuildOwnedClassDescriptors -and $record.CaptureClassRegistry -and $record.InitWitness) 'Phase1843 full active publication opt-in not forwarded'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -PublishClientClassList -DisposableTestCopyConfirmed
+  } 'requires BuildOwnedNetworkTableRoots'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1843 publication bypassed pre-staging dependency'
+
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
 SteamAppId 1301 // Comment containing 1300 cannot authorize another app
