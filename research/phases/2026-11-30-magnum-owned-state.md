@@ -72,3 +72,41 @@ fire-to-hit/damage boundary. Only an owner-original game run with the
 required independent code/state and dependency ledger can pass W1.
 Do not mark W1 or W2 complete on these source tests. No original DLLs,
 original disassembly, assets or owner-private files are included.
+
+
+## Follow-up: split character-wide inventory from weapon state
+
+The new `magnum_owned::Inventory` is separate from `State`. One explicitly
+supplied inventory is shared by distinct weapon states belonging to the
+same full character identity (epoch, index, generation). The weapon
+retains clip and both deadlines. Reserve changes and notification counters
+are now character-owned. The caller must enforce one inventory object per
+live character; this change does not install a global player registry.
+The inventory busy latch blocks another weapon from entering during the
+same operation. Any uncertain partial completion conservatively latches
+both owners, so changing weapons cannot bypass failure.
+
+Eight new adapter contract cases passed locally using GCC -O2 and Clang
+ASan/UBSan, with warnings as errors. The exact adapter and test blobs were
+hash-verified. These tests use a reduced declarations-only API header and
+explicit attack/ammo test doubles; they do not execute the recovered attack
+or shared ammo functions. The existing actual DLL-loading test was updated
+to use the new interface and contains six additional cases (20 total),
+including two distinct map-owned Magnums sharing reserve ammo, depletion,
+cross-weapon recursion, cross-weapon failure and identity rejection. That
+updated integration test and the complete checkout header build are pending.
+The portable runner from the previous section targets the updated loader
+test and likewise still needs a fresh full-header execution.
+
+Standalone contract test on Linux, using the full project declarations:
+
+```sh
+g++ -std=c++17 -Wall -Wextra -Werror -O2 -Ipc/independent_slot0 \
+    pc/independent_slot0/test_magnum_inventory_contract.cpp -o /tmp/sin-inventory-test
+/tmp/sin-inventory-test
+```
+
+The staged CMake build also registers `independent_magnum_inventory_contract`.
+No retail code, original assets, actual game firing/damage, or network
+publication was exercised. The next gameplay boundary is game-frame
+admission with the real live player/weapon owner and actual firing effects.
