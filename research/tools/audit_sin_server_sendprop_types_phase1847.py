@@ -35,7 +35,7 @@ REQUIRED={
         "serverType6>0u && serverType7>0u",
         "server DataTable=6",
         "server Int64=7",
-        "WriteWord(kBase+kProps+4u,8u)",
+        "WriteWord(kBase+kProps+sin_phase1848_abi::kTypeOffset,8u)",
         "servers.failedRoot==0u && servers.failedSlot==0u",
         "server-only send type extension",
     ),
