@@ -6,6 +6,13 @@
 #include "../src/class_registry_snapshot_phase1839.hpp"
 #include "class_registry_manifest_phase1839.hpp"
 #include <algorithm>
+/* This executable is intentionally assertion-driven. CI's MSVC Release
+ * configuration defines NDEBUG by default: undefine it BEFORE <cassert>
+ * so the checks actually run and verified locals are not compiled away.
+ */
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
