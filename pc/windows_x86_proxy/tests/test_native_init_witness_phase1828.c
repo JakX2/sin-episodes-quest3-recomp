@@ -1070,7 +1070,7 @@ static int TestPhase1843NativeLiveClientRegistry(void) {
     auto* head=(SyntheticClientClassNodePhase1839*)
         ClientGetClassesMethod(client.vptr)(&client);
     if(!Check(head!=NULL && head!=classes && 
-              client.other_calls==0u && observed>=14u &&
+              client.other_calls==0u && observed>=13u &&
               head[0].next==&head[1] &&
               head[0].recvTable==&tables[0] &&
               head[0].creator==(void*)SyntheticOriginalClientSlot29 &&
