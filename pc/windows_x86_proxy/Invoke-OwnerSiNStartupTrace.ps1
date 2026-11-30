@@ -643,10 +643,10 @@ if ($InitWitness) {
         $expected=if ($role -eq 'client') { 939 } else { 858 }
         $built=@($logLines | Where-Object {
           $_.Contains("role=$role phase=$role-own-root-prop-image-built") -and
-          $_ -match ("(?:^|\\s)detail={0}\\s*$" -f $expected) }).Count -gt 0
+          $_ -match ("(?:^|\s)detail={0}\s*$" -f $expected) }).Count -gt 0
         $names=@($logLines | Where-Object {
           $_.Contains("role=$role phase=$role-own-root-prop-names-owned") -and
-          $_ -match ("(?:^|\\s)detail={0}\\s*$" -f $expected) }).Count -gt 0
+          $_ -match ("(?:^|\s)detail={0}\s*$" -f $expected) }).Count -gt 0
         if ($built -and $names) {
           Write-Output ("ORIGINAL_{0}_OWN_PROP_DESCRIPTORS_CAPTURED: pid={1} descriptors={2} own_property_names={2}; raw original callback/nested table pointers BORROWED; NOT engine-published" -f $role.ToUpperInvariant(),$witnessPid,$expected)
         } elseif (@($logLines | Where-Object {
