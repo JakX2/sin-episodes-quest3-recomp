@@ -124,7 +124,9 @@ typedef struct SyntheticCommandLine {
     int tickrate;
 } SyntheticCommandLine;
 static SyntheticCommandLine g_synthetic_commandline;
+static unsigned g_synthetic_commandline_accessor_calls=0u;
 static void* __cdecl SyntheticCommandLineAccessor(void) {
+    ++g_synthetic_commandline_accessor_calls;
     return &g_synthetic_commandline;
 }
 static const char* __fastcall SyntheticCheckParm(
@@ -603,6 +605,7 @@ static int TestServerTickIntervalRecompiled(void) {
     memcpy(&cmd_table[7],&fake_value,sizeof(fake_value));
     memset(&g_synthetic_commandline,0,sizeof(g_synthetic_commandline));
     g_synthetic_commandline.vptr=cmd_table;
+    g_synthetic_commandline_accessor_calls=0u;
     memset(&object,0,sizeof(object));
     object.vptr=table;
     object.expected_engine=source_engine;
@@ -647,6 +650,7 @@ static int TestServerTickIntervalRecompiled(void) {
         strcmp(observations[0],"server-slot9-recompiled-called")==0 &&
         results[0]==0u && object.other_calls==0u &&
         g_synthetic_commandline.check_calls==1u &&
+        g_synthetic_commandline_accessor_calls==1u &&
         g_synthetic_commandline.value_calls==0u &&
         g_synthetic_commandline.abi_mismatches==0u,
         "default tick interval or CheckParm ABI mismatch"))return 0;
@@ -669,6 +673,7 @@ static int TestServerTickIntervalRecompiled(void) {
     if(!Check(ServerGetTickIntervalMethod(object.vptr)(&object)==1.0f/60.0f &&
         g_synthetic_commandline.abi_mismatches==0u &&
         g_synthetic_commandline.check_calls==5u &&
+        g_synthetic_commandline_accessor_calls==9u &&
         g_synthetic_commandline.value_calls==4u,
         "-tickrate 60 engine interface or repeated live reads failed"))return 0;
     if(!Check(ServerMethod(object.vptr)(
@@ -709,7 +714,8 @@ static int TestServerTickIntervalRecompiled(void) {
               observed==2u &&
               strcmp(observations[0],"server-slot10-recompiled-called")==0 &&
               strcmp(observations[1],"server-slot9-recompiled-called")==0 &&
-              results[1]==1u && object.other_calls==1u,
+              results[1]==1u && object.other_calls==1u &&
+              g_synthetic_commandline_accessor_calls==11u,
         "both independent server callbacks did not coexist"))return 0;
     sin_phase1828_restore();
     ResetLogs();
