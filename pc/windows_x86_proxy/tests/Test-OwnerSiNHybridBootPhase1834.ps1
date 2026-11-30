@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -85,6 +85,7 @@ param(
   RecompileServerGetAllClasses=[bool]$RecompileServerGetAllClasses
   RecompileServerTickInterval=[bool]$RecompileServerTickInterval
   CaptureClassRegistry=[bool]$CaptureClassRegistry
+  BuildOwnedClassDescriptors=[bool]$BuildOwnedClassDescriptors
   ObservePostAssignmentServerClassIds=[bool]$ObservePostAssignmentServerClassIds
   ObserveEngineModules=[bool]$ObserveEngineModules
   BootObservationSeconds=$BootObservationSeconds
@@ -233,6 +234,25 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -ObservePostAssignmentServerClassIds -DisposableTestCopyConfirmed
   } 'requires CaptureClassRegistry'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1840 observation accepted missing module observation'
+
+  # Phase1841: independently allocated ClientClass/ServerClass shapes
+  # MUST only be allowed with both source-authenticated class getters
+  # and source-name registry capture. Invalid combinations must never
+  # stage or replace DLLs in the owner's game.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileClientGetAllClasses -RecompileServerGetAllClasses -CaptureClassRegistry -BuildOwnedClassDescriptors -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.InitWitness -and $record.RecompileClientGetAllClasses -and $record.RecompileServerGetAllClasses -and $record.CaptureClassRegistry -and $record.BuildOwnedClassDescriptors) 'Phase1841 independent client/server descriptor opt-in not forwarded'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -BuildOwnedClassDescriptors -DisposableTestCopyConfirmed
+  } 'requires CaptureClassRegistry'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1841 builder bypassed staging guard without registry snapshot'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -BuildOwnedClassDescriptors -CaptureClassRegistry -InitWitness -RecompileClientGetAllClasses -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Phase1841 builder accepted missing SHA-authenticated server getter'
 
   # Invalid app ID MUST fail before the stager can modify any files.
   Set-Content -LiteralPath $gameInfo -Encoding utf8 -Value @'
