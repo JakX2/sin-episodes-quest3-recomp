@@ -6,6 +6,7 @@ on:
     paths:
       - "pc/independent_slot0/native_server_restore_completion.*"
       - "pc/independent_slot0/native_server_client_active.*"
+      - "pc/independent_slot0/native_server_base_client_active.h"
       - "pc/independent_slot0/native_server_client_player_resolve.*"
       - "pc/independent_slot0/Owner-ClientActiveReadonlyPreflight.py"
       - "pc/independent_slot0/native_server_simthink_sort.*"

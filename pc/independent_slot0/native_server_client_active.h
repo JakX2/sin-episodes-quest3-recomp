@@ -6,6 +6,7 @@
 #include "native_server_restore_completion.h"
 #include "native_server_simthink_sort.h"
 #include "native_server_client_player_resolve.h"
+#include "native_server_base_client_active.h"
 
 namespace sin_port::native_client_active {
 inline constexpr char export_name[]="SiN_InvokeIndependentServerClientActive";
@@ -16,6 +17,16 @@ struct State {
     bool busy=false;
     bool failed=false;
     unsigned successful_calls=0;
+    native_base_client_active::State base{};
+};
+
+// The native base route reuses the same owned identity registry as the
+// post-restore player lookup. Only actual player behavior stays host-bound.
+struct BaseOperations {
+    void* context;
+    int (__cdecl *as_player)(void*,void*,void**) noexcept;
+    int (__cdecl *activate)(void*,void*) noexcept;
+    int (__cdecl *fresh_game)(void*,void*) noexcept;
 };
 
 // Each leaf requires a functioning authoritative owner implementation.
@@ -39,6 +50,9 @@ struct Bindings {
     int (__cdecl *refresh_looping_sounds)(void*,void* player) noexcept;
     int (__cdecl *scene_client_active)(void*,void* player) noexcept;
     const native_restore_completion::Bindings* restore;
+    // Exclusive alternative to base_client_active. Requires native_players
+    // and native_player_bindings, and the same registry for both lookups.
+    const BaseOperations* native_base=nullptr;
 };
 
 struct Result {
@@ -49,6 +63,8 @@ struct Result {
     native_restore_completion::Result restore;
     native_simthink::Result sort;
     native_client_player::Result player_lookup;
+    unsigned native_base_used;
+    native_base_client_active::Result base;
 };
 
 // Integration-only status API: no claim to the retail virtual method

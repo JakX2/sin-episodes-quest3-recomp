@@ -30,7 +30,14 @@ int invoke(State* lifecycle,native_level::State* level,
        lifecycle->busy||lifecycle->failed||level->failed||level->busy||
        !level->transition||!level->startup||
        !level->startup->game_init_complete||!level->level_ready||
-       !hooks->base_client_active||
+       // Exactly one base activation route. The native base shares the
+       // later owned identity graph and uses the DLL's own resolver.
+       (static_cast<bool>(hooks->base_client_active)==static_cast<bool>(hooks->native_base))||
+       (hooks->native_base&&(!hooks->native_players||!hooks->native_player_bindings||
+        !hooks->native_base->as_player||!hooks->native_base->activate||
+        (!loaded_game&&!hooks->native_base->fresh_game)||
+        (!edict&&!hooks->native_player_bindings->null_edict)||
+        lifecycle->base.busy||lifecycle->base.failed))||
        // One unambiguous sorting route only. Native state is never
        // silently ignored in favor of a foreign callback.
        (!hooks->sort_simulation_thinks &&
@@ -50,6 +57,8 @@ int invoke(State* lifecycle,native_level::State* level,
     // The host still pins each referenced callback context/state.
     const Bindings prepared=*hooks;
     hooks=&prepared;
+    const auto player_lookup=hooks->native_player_bindings?
+        *hooks->native_player_bindings:native_client_player::Bindings{};
 
     lifecycle->busy=true;
     auto abort=[&]() noexcept -> int {
@@ -62,9 +71,18 @@ int invoke(State* lifecycle,native_level::State* level,
     };
 
     // ClientActive's base game/player behavior precedes completion of
-    // pending savegame restoration. The host must implement that behavior,
-    // including the bLoadGame-dependent branch.
-    if(!hooks->base_client_active(hooks->context,edict,loaded_game))
+    // pending savegame restoration. Select the independent model or the
+    // authoritative host callback, never both.
+    if(hooks->native_base) {
+        const auto& base=*hooks->native_base;
+        const native_base_client_active::Bindings bindings{
+            base.context,hooks->native_players,&player_lookup,
+            SiN_InvokeIndependentClientPlayerResolve,base.as_player,
+            base.activate,base.fresh_game};
+        result->native_base_used=1;
+        if(!native_base_client_active::invoke(&lifecycle->base,&bindings,
+                edict,loaded_game,&result->base))return abort();
+    } else if(!hooks->base_client_active(hooks->context,edict,loaded_game))
         return abort();
     result->base_called=1;
 
@@ -88,7 +106,7 @@ int invoke(State* lifecycle,native_level::State* level,
     void* player=nullptr;
     if(hooks->native_players) {
         if(!SiN_InvokeIndependentClientPlayerResolve(hooks->native_players,
-                edict,hooks->native_player_bindings,&result->player_lookup))
+                edict,&player_lookup,&result->player_lookup))
             return abort();
         player=result->player_lookup.player;
         result->native_player_used=1;

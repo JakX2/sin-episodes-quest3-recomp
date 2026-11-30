@@ -952,6 +952,101 @@ int main(int argc,char** argv){
     assert(!client_active(&post_outer_state,&post_outer.state,&pb,post_outer.player,
                           false,&post_outer_bind,&post_outer_result)&&post_outer.seq=="b!");
 
+    // Connect the owned player activation leaf to real loaded-DLL restore
+    // completion and the same owned identity graph used for later notices.
+    // The test callbacks remain owner models, not retail player methods.
+    Fixture integrated;integrated.transition=true;integrated.load=true;
+    auto ib=integrated.bind();
+    a={integrated.map,"entities","SE1_intro03","landmark",true,false};
+    assert(api->level_init(&integrated.state,&a,&ib,&o)&&o.completed&&integrated.transition);
+    integrated.storage=0x5000u;
+    integrated.state.transition_vector=&integrated.storage;
+    integrated.state.transition_cache=&integrated.storage;
+    integrated.state.transition_count=integrated.state.transition_capacity=1;
+    integrated.state.transition_grow=0;
+    sin_independent::EntityHandleEntry integrated_entries[1]{};
+    integrated_entries[0].serial=5;
+    integrated_entries[0].entity=reinterpret_cast<CBaseEntity*>(integrated.actor);
+    auto integrated_restore=outer_restore;
+    integrated_restore.context=&integrated;
+    integrated_restore.entries=integrated_entries;
+    cp::Entry integrated_player{integrated.player,&integrated.manager,integrated.actor};
+    cp::Registry integrated_registry{&integrated_player,1u};
+    cp::Bindings integrated_lookup{&integrated,[](void* p,void** found) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);f.seq+='n';*found=f.player;return 1;
+    }};
+    ca::BaseOperations integrated_base{&integrated,
+        [](void* p,void* entity,void** player) noexcept ->int{
+            auto& f=*static_cast<Fixture*>(p);
+            assert(entity==f.actor&&f.state.level_ready);f.seq+='c';*player=f.actor;return 1;
+        },
+        [](void* p,void* player) noexcept ->int{
+            auto& f=*static_cast<Fixture*>(p);
+            assert(player==f.actor);f.seq+='a';return 1;
+        },
+        nullptr};
+    ca::Bindings integrated_bind{};
+    integrated_bind.context=&integrated;
+    integrated_bind.native_base=&integrated_base;
+    integrated_bind.native_players=&integrated_registry;
+    integrated_bind.native_player_bindings=&integrated_lookup;
+    integrated_bind.restore=&integrated_restore;
+    integrated_bind.sort_simulation_thinks=[](void* p) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(!f.transition&&f.state.activated);
+        f.seq+='t';return 1;
+    };
+    integrated_bind.refresh_looping_sounds=[](void* p,void* player) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(player==f.actor&&!f.transition);
+        f.seq+='l';return 1;
+    };
+    integrated_bind.scene_client_active=[](void* p,void* player) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(player==f.actor&&!f.transition);
+        f.seq+='s';return 1;
+    };
+    ca::State integrated_state{};ca::Result integrated_result{};
+    integrated.seq.clear();
+    // Reject mixed base ownership and a missing fresh-game callback
+    // before invoking any callback or consuming the pending restore.
+    integrated_bind.base_client_active=[](void*,void*,bool) noexcept ->int{return 0;};
+    assert(!client_active(&integrated_state,&integrated.state,&ib,integrated.player,true,
+                          &integrated_bind,&integrated_result)&&
+           integrated.seq.empty()&&integrated.transition&&!integrated_state.failed);
+    integrated_bind.base_client_active=nullptr;
+    assert(!client_active(&integrated_state,&integrated.state,&ib,integrated.player,false,
+                          &integrated_bind,&integrated_result)&&
+           integrated.seq.empty()&&integrated.transition&&!integrated_state.failed);
+    // A restored game must skip the additional player operation.
+    assert(client_active(&integrated_state,&integrated.state,&ib,integrated.player,true,
+                         &integrated_bind,&integrated_result)&&
+           integrated_result.native_base_used&&integrated_result.base.completed&&
+           integrated_result.base.activated&&!integrated_result.base.fresh_game_called&&
+           integrated_result.restore.flag_cleared&&integrated_result.native_player_used&&
+           integrated_result.player==integrated.actor&&integrated.state.activated&&
+           integrated.seq=="ca(r)F(o)Dw(A)(Y)ZEHVGtls");
+    integrated_base.fresh_game=[](void* p,void* player) noexcept ->int{
+        auto& f=*static_cast<Fixture*>(p);assert(player==f.actor);f.seq+='f';return 1;
+    };
+    integrated.seq.clear();
+    // The native base and post-restore resolver both use the same
+    // fallback binding, but do separate lookups in lifecycle order.
+    assert(client_active(&integrated_state,&integrated.state,&ib,nullptr,false,
+                         &integrated_bind,&integrated_result)&&
+           integrated_result.base.fresh_game_called&&integrated_result.restore.inactive&&
+           integrated_result.base.lookup.fallback_called&&integrated_result.player_lookup.fallback_called&&
+           integrated_state.successful_calls==2u&&integrated.seq=="ncaftnls");
+    integrated.seq.clear();
+    integrated_base.fresh_game=[](void* p,void*) noexcept ->int{
+        static_cast<Fixture*>(p)->seq+='!';return 0;
+    };
+    assert(!client_active(&integrated_state,&integrated.state,&ib,integrated.player,false,
+                          &integrated_bind,&integrated_result)&&
+           integrated_result.native_base_used&&integrated_result.base.activated&&
+           integrated_result.base.aborted&&!integrated_result.restore_called&&
+           integrated_state.failed&&integrated_state.base.failed&&integrated.state.failed&&
+           integrated.seq=="ca!");
+    assert(!client_active(&integrated_state,&integrated.state,&ib,integrated.player,false,
+                          &integrated_bind,&integrated_result)&&integrated.seq=="ca!");
+
     Fixture missing;b=missing.bind();a={missing.map,"entities",nullptr,nullptr,true,false};
     assert(api->level_init(&missing.state,&a,&b,&o)&&o.descriptor==2&&o.load_called&&!o.load_success&&o.parsed&&!o.restored&&!o.queued);
     Fixture background;b=background.bind();a={background.map,"entities",nullptr,nullptr,false,true};
