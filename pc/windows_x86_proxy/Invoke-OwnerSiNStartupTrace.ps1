@@ -30,6 +30,23 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Phase1843: Keep signed Win32 Process.ExitCode and its exact NTSTATUS bit
+# pattern together. This does not identify a faulting DLL, exception time,
+# shutdown phase, child process status, or a cause.
+function Format-SiNOwnerExitDiagnostic {
+  param([int]$ExitCode,[int]$LaunchedPid)
+  $exitUnsigned = [BitConverter]::ToUInt32([BitConverter]::GetBytes($ExitCode),0)
+  $exitHex = ('0x{0:X8}' -f $exitUnsigned)
+  $classification = 'NONZERO_OTHER'
+  if ($ExitCode -eq 0) {
+    $classification = 'ZERO_EXIT'
+  } elseif ($exitUnsigned -eq 3221225477) {
+    $classification = 'ACCESS_VIOLATION_NTSTATUS'
+  }
+  return ('OWNER_PROCESS_EXIT_STATUS: pid={0} signed={1} hex={2} classification={3}; launched PID only, fault module, exit phase and cause UNPROVEN' -f
+    $LaunchedPid,$ExitCode,$exitHex,$classification)
+}
+
 if ($BuildOwnedNetworkTableRoots -and -not $BuildOwnedClassDescriptors) {
   throw 'BuildOwnedNetworkTableRoots requires BuildOwnedClassDescriptors, CaptureClassRegistry and both source-authenticated class getters before game startup'
 }
@@ -259,14 +276,23 @@ try {
     $sawEngine = $false
     $sawClient = $false
     $sawServer = $false
+    $modulePolls = 0
+    $moduleSamples = 0
+    $moduleReadErrors = 0
+    $moduleEarlyExit = $false
     $expectedClient = [System.IO.Path]::GetFullPath((Join-Path $bin 'client.dll'))
     $expectedServer = [System.IO.Path]::GetFullPath((Join-Path $bin 'server.dll'))
     $rounds = [Math]::Max(1, ($BootObservationSeconds * 4))
     for ($tick = 0; $tick -lt $rounds; ++$tick) {
-      if ($game.HasExited) { break }
+      ++$modulePolls
       try {
         $game.Refresh()
+        if ($game.HasExited) {
+          $moduleEarlyExit = $true
+          break
+        }
         $modules = @($game.Modules)
+        ++$moduleSamples
         $sawEngine = $sawEngine -or (@($modules | Where-Object {
           $_.ModuleName -eq 'engine.dll' }).Count -gt 0)
         $sawClient = $sawClient -or (@($modules | Where-Object {
@@ -282,15 +308,18 @@ try {
           break
         }
       } catch {
-        # Different bitness/permission or early process exit may
-        # prevent read-only module enumeration, not evidence of boot.
+        # Different bitness, permissions, a racing exit or host .NET
+        # exception can prevent read-only enumeration. Report a COUNT,
+        # not potentially private exception/path text.
+        ++$moduleReadErrors
       }
       Start-Sleep -Milliseconds 250
     }
     if ($sawAll) {
       Write-Output ("ORIGINAL_ENGINE_MODULES_OBSERVED: pid={0} engine.dll=1 staged_client.dll=1 staged_server.dll=1; this is MODULE LOAD, not level spawn or reconstructed Init success" -f $game.Id)
     } else {
-      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} staged_client.dll={2} staged_server.dll={3}. A game launcher may spawn a child process; do not infer boot success" -f $game.Id,$sawEngine,$sawClient,$sawServer)
+      Write-Warning ("ORIGINAL_ENGINE_MODULES_UNPROVEN: pid={0} engine.dll={1} staged_client.dll={2} staged_server.dll={3} polls={4} successful_enumerations={5} enumeration_errors={6} observed_process_exit={7}; read-only module inventory inconclusive, same-PID proxy Init witnesses checked separately" -f
+        $game.Id,$sawEngine,$sawClient,$sawServer,$modulePolls,$moduleSamples,$moduleReadErrors,$moduleEarlyExit)
     }
     # Phase1840: observe the SAME game PID after its initial DLL load.
     # This independent x86 helper reads only source ServerClass names
@@ -312,6 +341,7 @@ try {
     $game.Refresh()
   }
   Write-Output ("Game launcher exit code: {0}" -f $game.ExitCode)
+  Write-Output (Format-SiNOwnerExitDiagnostic -ExitCode ([int]$game.ExitCode) -LaunchedPid ([int]$game.Id))
 } finally {
   [Environment]::SetEnvironmentVariable('SIN_PC_PROXY_TRACE_FILE', $previous, 'Process')
   [Environment]::SetEnvironmentVariable('SIN_PC_GRUNT_BRIDGE_PROBE', $previousGrunt, 'Process')
@@ -604,6 +634,10 @@ if ($InitWitness) {
     if ($clientArmed -and $serverArmed -and $clientTrue -and $serverTrue) {
       Write-Output ("ORIGINAL_INIT_BOTH_OBSERVED: pid={0} both original 2006 PE32 game Init methods returned nonzero; engine map/player and reconstructed replacement boot NOT PROVEN" -f $witnessPid)
       $bothFound = $true
+      if ($ObserveEngineModules -and -not $sawAll -and
+          $witnessPid -ceq [string]$game.Id) {
+        Write-Output ("OWNER_SAME_PID_PROXY_INIT_WITHOUT_MODULE_ENUMERATION: pid={0} both source-authenticated proxy Init witnesses executed; engine.dll path NOT independently enumerated" -f $witnessPid)
+      }
     }
   }
   if (-not $bothFound) {
