@@ -9,8 +9,9 @@
  * Each descriptor is copied through an injected *read-only* callback.
  * Only the 32-bit property name at record offset +0 is relocated
  * to a 64B owned UTF-8/ASCII buffer. A 32-bit property enum at +4 is
- * checked against 0..5; ALL 939 client root types are additionally
- * matched to the Phase1700 source manifest.
+ * checked against 0..5 for the client and 0..7 for the server.
+ * Source SendPropType includes DataTable=6 and Int64=7. ALL 939
+ * client root types are additionally matched to Phase1700 source.
  *
  * This is a shallow byte-for-byte descriptor SHADOW, not independent
  * property logic. In particular, callback pointers, auxiliary data
@@ -58,6 +59,12 @@ struct ServerPropImage final {
     std::uint16_t first[kServers+1u];
     std::uint32_t count;
     bool ready;
+    /* Failure-only, bounded diagnostic site: no source names/pointers.
+     * UINT32_MAX means no root, slot or validated type was read.
+     */
+    std::uint32_t failedRoot;
+    std::uint32_t failedSlot;
+    std::uint32_t failedType;
 };
 enum class Status : std::uint32_t {
     Ok=0u,
@@ -109,8 +116,11 @@ inline Status CaptureProp(sin_phase1839::ReadFn read,void* context,
         return Status::BadAddress;
     if(!read(context,source,data,sizeof(data)))
         return Status::ReadFailed;
+    static_assert(N==kRecvSize || N==kSendSize,
+                  "Only original PE32 RecvProp60/SendProp76 layouts supported");
     const auto type=ReadWord(data,4u);
-    if(type>5u || (expectedType<=5u && type!=expectedType) ||
+    constexpr std::uint32_t maxType=N==kSendSize?7u:5u;
+    if(type>maxType || (expectedType<=5u && type!=expectedType) ||
        !ReadPropName(read,context,ReadWord(data,0u),name))
         return Status::PropMismatch;
     std::memcpy(data,&ownedNamePtr,sizeof(ownedNamePtr));
@@ -187,6 +197,9 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
                           sin_phase1839::ReadFn read,void* context,
                           ServerPropImage& target) noexcept {
     target.ready=false; target.count=0u;
+    target.failedRoot=UINT32_MAX;
+    target.failedSlot=UINT32_MAX;
+    target.failedType=UINT32_MAX;
     if(!sin_phase1841::SourceSnapshot(source,true))
         return Status::BadSnapshot;
     std::uint32_t dummy=0u;
@@ -197,6 +210,8 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
     std::uint32_t current=originalHead;
     std::size_t ordinal=0u;
     for(std::size_t i=0u;i<kServers;++i) {
+        target.failedRoot=static_cast<std::uint32_t>(i);
+        target.failedSlot=UINT32_MAX;
         target.first[i]=static_cast<std::uint16_t>(ordinal);
         sin_phase1841::ServerClass32 node{};
         if(current<0x10000u || (current&3u)!=0u)
@@ -218,6 +233,7 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
            ordinal+count>kSendProps)
             return Status::RootMismatch;
         for(std::uint32_t p=0u;p<count;++p) {
+            target.failedSlot=p;
             std::uint32_t address=0u,nameAddress=0u;
             if(!sin_phase1839::TryAdd(
                    table.props,static_cast<std::uint32_t>(p*kSendSize),address) ||
@@ -229,7 +245,14 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
             const auto code=CaptureProp(
                 read,context,address,nameAddress,
                 target.data[ordinal],target.names[ordinal],0xFFu);
-            if(code!=Status::Ok)return code;
+            if(code!=Status::Ok) {
+                /* Numeric type bucket only, never raw prop bytes or ptrs. */
+                if(code==Status::PropMismatch) {
+                    const auto type=ReadWord(target.data[ordinal],4u);
+                    target.failedType=type<=7u?type:8u;
+                }
+                return code;
+            }
             ++ordinal;
         }
         current=node.next;
@@ -237,6 +260,9 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
     if(ordinal!=kSendProps)return Status::InvalidImage;
     target.first[kServers]=static_cast<std::uint16_t>(ordinal);
     target.count=static_cast<std::uint32_t>(ordinal);
+    target.failedRoot=UINT32_MAX;
+    target.failedSlot=UINT32_MAX;
+    target.failedType=UINT32_MAX;
     target.ready=true;
     return Status::Ok;
 }
@@ -262,7 +288,7 @@ inline bool ValidateImage(const Image& image,std::uint32_t base,
            ReadWord(image.data[i],0u)!=expected)
             return false;
         const auto type=ReadWord(image.data[i],4u);
-        if(type>5u ||
+        if(type>(checkClientTypes?5u:7u) ||
            (checkClientTypes && type!=sin_phase1846_types::Type(i)))
             return false;
         bool terminated=false;
