@@ -24,6 +24,7 @@
 #include "owned_network_properties_phase1846.hpp"
 #include "network_prop_dependency_inventory_phase1849.hpp"
 #include "auxiliary_network_node_survey_phase1850.hpp"
+#include "owned_aux_network_props_phase1851.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -93,6 +94,12 @@ static sin_phase1846::ClientPropImage g_private_recvprop_image={};
 static sin_phase1846::ServerPropImage g_private_sendprop_image={};
 static volatile LONG g_private_prop_requested=0;
 static volatile LONG g_private_prop_state=0; /* 0 idle,1 copying,2 complete,3 rejected */
+/* Phase1851: optional PRIVATE own-allocated first-level auxiliary
+ * child property arrays and candidate array descriptors. The actual
+ * engine continues to use original SendTable/RecvTable networks.
+ */
+static sin_phase1851::ClientImage g_private_client_aux_props={};
+static sin_phase1851::ServerImage g_private_server_aux_props={};
 /* Phase1843: opt-in real engine use of independently allocated CLIENT
  * descriptors, while retaining original SHA-pinned creators/RecvTables.
  * This is a true class-registry handoff, unlike private Phase1841/1842.
@@ -981,6 +988,64 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
             sin_log(server?"server-own-aux-survey-unavailable":
                            "client-own-aux-survey-unavailable",1u);
         }
+        /* Phase1851 never publishes the auxiliary records, callbacks
+         * or runtime table precalculations to the engine. A rejected
+         * auxiliary copy does NOT affect the proven Phase1848 root
+         * copy or Phase1845 engine class-list/ID mirror.
+         */
+        if(surveyed) {
+            sin_phase1851::Status auxStatus=sin_phase1851::Status::BadInput;
+            bool auxReady=false;
+            std::uint32_t copiedTables=0u,copiedProps=0u,copiedArrays=0u;
+            if(server) {
+                const auto rootsBase=(uintptr_t)&g_private_sendprop_image;
+                const auto auxBase=(uintptr_t)&g_private_server_aux_props;
+                if(rootsBase<=UINT32_MAX && auxBase<=UINT32_MAX) {
+                    auxStatus=sin_phase1851::BuildServer(
+                        g_private_sendprop_image,(std::uint32_t)rootsBase,
+                        (std::uint32_t)auxBase,sin_phase1839_read_original,
+                        NULL,g_private_server_aux_props);
+                    auxReady=(auxStatus==sin_phase1851::Status::Ok) &&
+                        sin_phase1851::ValidateServer(
+                            g_private_server_aux_props,(std::uint32_t)auxBase);
+                } else auxStatus=sin_phase1851::Status::BadAddress;
+                copiedTables=g_private_server_aux_props.tables;
+                copiedProps=g_private_server_aux_props.childCount;
+                copiedArrays=g_private_server_aux_props.arrayCount;
+            } else {
+                const auto rootsBase=(uintptr_t)&g_private_recvprop_image;
+                const auto auxBase=(uintptr_t)&g_private_client_aux_props;
+                if(rootsBase<=UINT32_MAX && auxBase<=UINT32_MAX) {
+                    auxStatus=sin_phase1851::BuildClient(
+                        g_private_recvprop_image,(std::uint32_t)rootsBase,
+                        (std::uint32_t)auxBase,sin_phase1839_read_original,
+                        NULL,g_private_client_aux_props);
+                    auxReady=(auxStatus==sin_phase1851::Status::Ok) &&
+                        sin_phase1851::ValidateClient(
+                            g_private_client_aux_props,(std::uint32_t)auxBase);
+                } else auxStatus=sin_phase1851::Status::BadAddress;
+                copiedTables=g_private_client_aux_props.tables;
+                copiedProps=g_private_client_aux_props.childCount;
+                copiedArrays=g_private_client_aux_props.arrayCount;
+            }
+            if(auxReady && copiedTables==aux.externalTableUnique &&
+               copiedProps==aux.externalTableDeclaredProps &&
+               copiedArrays==aux.externalArrayUnique) {
+                sin_log(server?"server-own-aux-props-built":
+                               "client-own-aux-props-built",1u);
+                sin_log(server?"server-own-aux-props-tables":
+                               "client-own-aux-props-tables",copiedTables);
+                sin_log(server?"server-own-aux-props-children":
+                               "client-own-aux-props-children",copiedProps);
+                sin_log(server?"server-own-aux-props-arrays":
+                               "client-own-aux-props-arrays",copiedArrays);
+            } else {
+                sin_log(server?"server-own-aux-props-rejected":
+                               "client-own-aux-props-rejected",
+                        (DWORD)(auxStatus!=sin_phase1851::Status::Ok?
+                                auxStatus:sin_phase1851::Status::InvalidImage));
+            }
+        }
         InterlockedExchange(&g_private_prop_state,2L);
     } else {
         sin_log(server?"server-own-root-prop-image-rejected":
@@ -1310,6 +1375,14 @@ static int sin_install_exact(
     g_private_recvprop_image.count=0u;
     g_private_sendprop_image.ready=false;
     g_private_sendprop_image.count=0u;
+    g_private_client_aux_props.ready=false;
+    g_private_client_aux_props.tables=0u;
+    g_private_client_aux_props.childCount=0u;
+    g_private_client_aux_props.arrayCount=0u;
+    g_private_server_aux_props.ready=false;
+    g_private_server_aux_props.tables=0u;
+    g_private_server_aux_props.childCount=0u;
+    g_private_server_aux_props.arrayCount=0u;
     InterlockedExchange(&g_published_client_requested,0L);
     InterlockedExchange(&g_published_client_state,0L);
     InterlockedExchange(&g_published_client_return_logged,0L);
