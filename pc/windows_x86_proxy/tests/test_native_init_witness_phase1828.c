@@ -215,7 +215,17 @@ static OtherSlotCall OtherMethod(void **vtable) {
 }
 static int Check(int condition,const char *label) {
     if(!condition) {
+        size_t idx;
         fprintf(stderr,"FAIL Phase1828: %s\n",label);
+        /* Original-free synthetic test only. Useful exact event state
+         * when a new native hook adds an unexpected source phase.
+         * These are invented stand-ins, NOT real game pointers/data.
+         */
+        fprintf(stderr,"FAKE_SOURCE_EVENT_COUNT: %u\n",(unsigned)observed);
+        for(idx=0u;idx<observed && idx<16u;++idx)
+            fprintf(stderr,"FAKE_SOURCE_EVENT: %u %s detail=%lu\n",
+                    (unsigned)idx,observations[idx],
+                    (unsigned long)results[idx]);
         return 0;
     }
     return 1;
