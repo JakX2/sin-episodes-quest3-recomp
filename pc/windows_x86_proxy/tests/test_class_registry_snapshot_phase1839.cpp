@@ -104,7 +104,6 @@ static void TestSourceCatalog(bool server) {
     assert(std::strcmp(result->rows[result->count-1].name,
                        names.back().c_str())==0);
     for(std::size_t i=0;i<names.size();++i) {
-        assert(result->rows[i].name==result->rows[i].name);
         assert(std::strcmp(result->rows[i].name,names[i].c_str())==0);
         assert(result->rows[i].classId==(server?
            static_cast<std::int32_t>(i):-1));
@@ -167,6 +166,7 @@ static void TestMalformed(bool server) {
     m.denyNames=true;
     assert(sin_phase1839::Capture(FakeMemory::kNodesBase,server,
            &FakeMemory::Reader,&m,*snapshot)==Status::Unreadable);
+    m.denyNames=false;
     m.Build(names,server);
     m.names[0]=0u;
     assert(sin_phase1839::Capture(FakeMemory::kNodesBase,server,
