@@ -1,0 +1,56 @@
+name: SiN restore completion Win32 integration
+on:
+  push:
+    paths:
+      - "pc/independent_slot0/native_server_restore_completion.*"
+      - "pc/independent_slot0/native_server_level.*"
+      - "pc/independent_slot0/native_server_game_frame.*"
+      - "pc/independent_slot0/test_native_server_level.cpp"
+      - "pc/independent_slot0/test_native_server_game_frame.cpp"
+      - "pc/independent_slot0/CMakeLists.txt"
+      - ".github/workflows/sin-restore-completion-msvc.yml"
+  pull_request:
+    paths:
+      - "pc/independent_slot0/native_server_restore_completion.*"
+      - "pc/independent_slot0/native_server_level.*"
+      - "pc/independent_slot0/native_server_game_frame.*"
+      - "pc/independent_slot0/test_native_server_level.cpp"
+      - "pc/independent_slot0/test_native_server_game_frame.cpp"
+      - "pc/independent_slot0/CMakeLists.txt"
+      - ".github/workflows/sin-restore-completion-msvc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore-level-frame-win32:
+    name: PE32 native restore to frame tests (no retail files)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure independent PE32 native tests
+        run: cmake -S pc/independent_slot0 -B build-restore -G "Visual Studio 17 2022" -A Win32
+      - name: Build only native DLLs and restore/frame test executables
+        run: >
+          cmake --build build-restore --config Release --parallel
+          --target sin_slot0_client sin_slot0_server sin_server_level_test sin_server_game_frame_test
+      - name: Assert restore completion export in independent server.dll
+        shell: pwsh
+        run: |
+          $bin = 'build-restore/bin/Release/server.dll'
+          if (!(Test-Path $bin)) { throw "Independent PE32 server.dll missing" }
+          $pe = [System.IO.File]::ReadAllBytes($bin)
+          if ($pe[0] -ne 0x4D -or $pe[1] -ne 0x5A) { throw 'PE MZ signature missing' }
+          $offset = [BitConverter]::ToInt32($pe,0x3C)
+          if ([BitConverter]::ToUInt16($pe,$offset+4) -ne 0x014c) { throw 'Not native x86 PE32' }
+          $ascii = [System.Text.Encoding]::ASCII.GetString($pe)
+          if (!$ascii.Contains('SiN_InvokeServerRestoreCompletion')) { throw 'Native restore export name missing' }
+          if ($ascii.Contains('sin_original_server.dll') -or $ascii.Contains('sin_original_client.dll')) {
+            throw 'Unexpected original-game DLL import'
+          }
+      - name: Execute actual Windows DLL loader, restore and GameFrame CTests
+        run: >
+          ctest --test-dir build-restore -C Release --output-on-failure
+          --no-tests=error -R "^independent_server_(level|game_frame)_native$"
