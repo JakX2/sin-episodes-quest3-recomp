@@ -87,6 +87,23 @@ int sin_phase1837_install_original(
     int enable_client_slot5,
     int enable_server_slot10);
 
+/* Phase1838: independently rebuilt IServerGameDLL::GetTickInterval()
+ * at original server slot9. Uses original engine ICommandLine API
+ * (not original server method), reproducing -tickrate >10 override
+ * or fallback 0.015f. Strict whole-original server SHA, source
+ * slot9 RVA and readable original CommandLine IAT pointer required.
+ * This remains a hybrid engine-dependent implementation.
+ */
+int sin_phase1838_install_original(
+    void *actual_original_interface,
+    HMODULE original_module,
+    int server_role,
+    SinPhase1828Trace observer,
+    int enable_client_slot29,
+    int enable_client_slot5,
+    int enable_server_slot10,
+    int enable_server_slot9);
+
 /* If still installed, restore the original singleton's exact vptr.
  * Called from proxy DLL_PROCESS_DETACH on explicit FreeLibrary only.
  */
@@ -127,6 +144,14 @@ int sin_phase1837_install_synthetic_server_slot10(
     void *test_object,void **expected_test_vtable,
     void *expected_test_slot_zero,void *expected_test_slot10,
     const void *synthetic_global,SinPhase1828Trace observer);
+
+/* Test-only fake CommandLine IAT, source table, and optional slot10. */
+int sin_phase1838_install_synthetic_server_tickrate(
+    void *test_object,void **expected_test_vtable,
+    void *expected_test_slot_zero,void *expected_test_slot9,
+    const void *synthetic_iat,int enable_server_slot10,
+    void *expected_test_slot10,const void *synthetic_global,
+    SinPhase1828Trace observer);
 #endif
 
 #ifdef __cplusplus
