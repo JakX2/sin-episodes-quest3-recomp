@@ -9,6 +9,7 @@
  */
 #include "../src/init_witness_phase1828.h"
 #include "class_registry_manifest_phase1839.hpp"
+#include "../src/published_client_classes_phase1843.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1016,6 +1017,114 @@ static int TestPhase1841NativeOwnedClassDescriptors(void) {
         "Phase1841 server original vptr not restored");
 }
 
+/*
+ * Phase1843: actual native x86 getter HANDS AN ENGINE CLIENT A NEW 191-NODE
+ * CLASS LIST, not just a private metadata snapshot. Original fake tables,
+ * native creator callbacks and original static descriptors are unmodified.
+ * The two negative cases reject publication and return ORIGINAL head.
+ */
+static int TestPhase1843NativeLiveClientRegistry(void) {
+    static SyntheticClientClassNodePhase1839 classes[191];
+    static sin_phase1842::RecvTable32 tables[191];
+    void *client_table[48];
+    SyntheticGameDLL client;
+    void *client_global=NULL;
+    void* (__fastcall *old_slot5)(void*,void*)=
+        SyntheticOriginalClientGetAllClasses;
+    size_t i;
+    for(i=0u;i<191u;++i) {
+        memset(&classes[i],0,sizeof(classes[i]));
+        memset(&tables[i],0,sizeof(tables[i]));
+        classes[i].networkName=sin_phase1839_test_manifest::kClientNames[i];
+        classes[i].next=i+1u<191u?(void*)&classes[i+1u]:NULL;
+        classes[i].classId=-1;
+        classes[i].creator=i%2u?NULL:(void*)SyntheticOriginalClientSlot29;
+        classes[i].eventCreator=i%2u?(void*)SyntheticOriginalClientSlot29:NULL;
+        classes[i].recvTable=&tables[i];
+        tables[i].name=(std::uint32_t)(uintptr_t)
+            sin_phase1842_catalog::kRecvRoots[i].name;
+        tables[i].propCount=sin_phase1842_catalog::kRecvRoots[i].declaredProps;
+        tables[i].props=tables[i].propCount>0?0x10101010u:0u;
+    }
+    MakeClientTable(client_table);
+    memcpy(&client_table[5],&old_slot5,sizeof(old_slot5));
+    memset(&client,0,sizeof(client));
+    client.vptr=client_table;
+    client_global=&classes[0];
+    ResetLogs();
+    if(!Check(!sin_phase1843_enable_published_client_classes() &&
+              !sin_phase1843_enable_published_client_classes_test(),
+              "Phase1843 active getter unexpectedly enabled before install"))return 0;
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+          &client,client_table,client_table[0],client_table[5],
+          &client_global,0,NULL,Observe),
+          "Phase1843 independent client getter not installed"))return 0;
+    if(!Check(!sin_phase1843_enable_published_client_classes_test() &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              !sin_phase1843_enable_published_client_classes() &&
+              sin_phase1843_enable_published_client_classes_test(),
+              "Phase1843 active class publication bypassed authenticated prerequisite chain"))
+        return 0;
+    auto* head=(SyntheticClientClassNodePhase1839*)
+        ClientGetClassesMethod(client.vptr)(&client);
+    if(!Check(head!=NULL && head!=classes && 
+              client.other_calls==0u && observed>=14u &&
+              head[0].next==&head[1] &&
+              head[0].recvTable==&tables[0] &&
+              head[0].creator==(void*)SyntheticOriginalClientSlot29 &&
+              head[1].creator==NULL &&
+              head[1].eventCreator==(void*)SyntheticOriginalClientSlot29 &&
+              head[190].next==NULL &&
+              strcmp(head[190].networkName,
+                     sin_phase1839_test_manifest::kClientNames[190])==0,
+              "native client getter did not hand engine owned 191-class registry"))
+        return 0;
+    if(!Check(classes[0].classId==-1 &&
+              classes[0].recvTable==&tables[0] &&
+              classes[0].next==&classes[1],
+              "original class changed during active metadata handoff"))
+        return 0;
+    head[0].classId=77;
+    if(!Check(classes[0].classId==-1 &&
+              ClientGetClassesMethod(client.vptr)(&client)==head,
+              "engine class ID write leaked into original or getter changed head"))
+        return 0;
+    sin_phase1828_restore();
+    if(!Check(client.vptr==client_table,"Phase1843 failed original vptr restoration"))
+        return 0;
+
+    // Break the first root source metadata and test strictly original fallback.
+    tables[0].propCount+=1;
+    memset(&client,0,sizeof(client));
+    client.vptr=client_table;
+    ResetLogs();
+    if(!Check(sin_phase1836_install_synthetic_client_slot5(
+          &client,client_table,client_table[0],client_table[5],
+          &client_global,0,NULL,Observe) &&
+              sin_phase1839_enable_registry_snapshot_test() &&
+              sin_phase1841_enable_owned_class_descriptors_test() &&
+              sin_phase1842_enable_owned_network_roots_test() &&
+              sin_phase1843_enable_published_client_classes_test(),
+              "Phase1843 negative case native mode not armed"))
+        return 0;
+    if(!Check(ClientGetClassesMethod(client.vptr)(&client)==&classes[0] &&
+              classes[0].classId==-1 &&
+              ClientGetClassesMethod(client.vptr)(&client)==&classes[0],
+              "invalid native RecvTable published instead of original head"))
+        return 0;
+    bool sawReject=false;
+    for(size_t n=0;n<observed;++n)
+        if(strcmp(observations[n],"client-published-class-list-rejected")==0)
+            sawReject=true;
+    if(!Check(sawReject,"rejected network metadata had no native witness"))
+        return 0;
+    sin_phase1828_restore();
+    return Check(client.vptr==client_table,
+                 "Phase1843 negative case did not restore original vtable");
+}
+
 static int TestServer(void) {
     void *table[31];
     void *original[31];
@@ -1096,6 +1205,7 @@ int main(void) {
     if(!TestServerTickIntervalRecompiled())return 15;
     if(!TestPhase1839NativeRegistrySnapshot())return 16;
     if(!TestPhase1841NativeOwnedClassDescriptors())return 17;
+    if(!TestPhase1843NativeLiveClientRegistry())return 18;
     if(!TestServer())return 5;
     // Phase1831 original-free source-state memory verifier:
     // it checks ONLY presence bits of synthetic host-owned bytes.
