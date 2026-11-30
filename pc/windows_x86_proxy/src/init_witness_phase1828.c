@@ -17,6 +17,7 @@
 #include "init_witness_phase1828.h"
 #include "class_registry_snapshot_phase1839.hpp"
 #include "owned_class_descriptors_phase1841.hpp"
+#include "owned_network_table_roots_phase1842.hpp"
 #include <bcrypt.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -70,6 +71,14 @@ static sin_phase1841::ClientImage g_owned_client_descriptors={};
 static sin_phase1841::ServerImage g_owned_server_descriptors={};
 static volatile LONG g_owned_descriptors_requested=0;
 static volatile LONG g_owned_descriptors_state=0; /* 0 idle,1 building,2 built,3 rejected */
+/* Phase1842 root headers hold ONLY names and original SOURCE declared
+ * property counts. Both props fields are NULL; callbacks and network
+ * field graphs have NOT been reconstructed. Never publish to game.
+ */
+static sin_phase1842::ClientRoots g_owned_client_recv_roots={};
+static sin_phase1842::ServerRoots g_owned_server_send_roots={};
+static volatile LONG g_owned_network_roots_requested=0;
+static volatile LONG g_owned_network_roots_state=0; /* 0 idle,1 busy,2 valid,3 rejected */
 
 /* All bytes in these arrays are SHA256 of WHOLE owner original files,
  * including unused sections. No original executable bytes included.
@@ -190,6 +199,74 @@ static bool sin_phase1839_read_original(
     memcpy(output,(const void*)(uintptr_t)address,length);
     return true;
 }
+/* Phase1842: independently reconstructed 20-byte RecvTable/SendTable
+ * ROOT HEADERS and copied original-source table names/counts. The
+ * original source PROP ARRAYS are deliberately absent. This is safe
+ * only after source-authenticated Phase1841 descriptor build.
+ *
+ * The root images are never put into the native ClientClass.recvTable
+ * or ServerClass.sendTable fields: those fields remain NULL and the
+ * real original class getter still returns its original pointer.
+ */
+static void sin_phase1842_build_network_roots(int server) {
+    sin_phase1842::Status status=sin_phase1842::Status::BadSnapshot;
+    bool valid=false;
+    if(InterlockedCompareExchange(&g_owned_network_roots_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_network_roots_state,1L,0L)!=0L)
+        return;
+    if(InterlockedCompareExchange(&g_owned_descriptors_state,0L,0L)!=2L) {
+        sin_log(server?"server-own-network-roots-rejected":
+                       "client-own-network-roots-rejected",
+                (DWORD)sin_phase1842::Status::BadSnapshot);
+        InterlockedExchange(&g_owned_network_roots_state,3L);
+        return;
+    }
+    if(server) {
+        const uintptr_t address=(uintptr_t)&g_owned_server_send_roots;
+        if(address>UINT32_MAX)
+            status=sin_phase1842::Status::AddressOverflow;
+        else {
+            const std::uint32_t base=(std::uint32_t)address;
+            status=sin_phase1842::BuildServer(
+                g_registry_snapshot,base,g_owned_server_send_roots);
+            valid=status==sin_phase1842::Status::Ok &&
+                sin_phase1842::ValidateServer(g_owned_server_send_roots,base);
+        }
+    } else {
+        const uintptr_t address=(uintptr_t)&g_owned_client_recv_roots;
+        if(address>UINT32_MAX)
+            status=sin_phase1842::Status::AddressOverflow;
+        else {
+            const std::uint32_t base=(std::uint32_t)address;
+            status=sin_phase1842::BuildClient(
+                g_registry_snapshot,base,g_owned_client_recv_roots);
+            valid=status==sin_phase1842::Status::Ok &&
+                sin_phase1842::ValidateClient(g_owned_client_recv_roots,base);
+        }
+    }
+    if(valid) {
+        if(server) {
+            sin_log("server-own-network-roots-count",164u);
+            sin_log("server-own-network-roots-declared-sendprops",
+                    g_owned_server_send_roots.totalDeclared);
+            sin_log("server-own-network-roots-unresolved-sendprops",
+                    g_owned_server_send_roots.totalDeclared);
+        } else {
+            sin_log("client-own-network-roots-count",191u);
+            sin_log("client-own-network-roots-declared-recvprops",
+                    g_owned_client_recv_roots.totalDeclared);
+            sin_log("client-own-network-roots-unresolved-recvprops",
+                    g_owned_client_recv_roots.totalDeclared);
+        }
+        InterlockedExchange(&g_owned_network_roots_state,2L);
+    } else {
+        sin_log(server?"server-own-network-roots-rejected":
+                       "client-own-network-roots-rejected",
+                (DWORD)(status!=sin_phase1842::Status::Ok?
+                        status:sin_phase1842::Status::BadImage));
+        InterlockedExchange(&g_owned_network_roots_state,3L);
+    }
+}
 /* Phase1841: safe independent snapshot-to-descriptor conversion.
  * This is ONLY native proxy memory, no original object writes.
  * A complete source name-order fingerprint is mandatory. The
@@ -242,6 +319,7 @@ static void sin_phase1841_build_descriptors(int server) {
             sin_log("client-own-descriptor-unresolved-recvtables",191u);
         }
         InterlockedExchange(&g_owned_descriptors_state,2L);
+        sin_phase1842_build_network_roots(server);
     } else {
         sin_log(server?"server-own-descriptor-rejected":
                        "client-own-descriptor-rejected",
@@ -307,6 +385,34 @@ int sin_phase1841_enable_owned_class_descriptors(void) {
     InterlockedExchange(&g_owned_descriptors_requested,1L);
     return 1;
 }
+int sin_phase1842_enable_owned_network_roots(void) {
+    if(!g_witness.installed || !g_witness.retail_source_authenticated ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_descriptors_requested,0L,0L)==0L)
+        return 0;
+    if(g_witness.role_server) {
+        if(!g_witness.server_slot10_recompiled)return 0;
+    } else {
+        if(!g_witness.client_slot5_recompiled)return 0;
+    }
+    InterlockedExchange(&g_owned_network_roots_requested,1L);
+    return 1;
+}
+#ifdef SIN_PHASE1828_TEST_HOST
+int sin_phase1842_enable_owned_network_roots_test(void) {
+    if(!g_witness.installed ||
+       InterlockedCompareExchange(&g_registry_snapshot_requested,0L,0L)==0L ||
+       InterlockedCompareExchange(&g_owned_descriptors_requested,0L,0L)==0L)
+        return 0;
+    if(g_witness.role_server) {
+        if(!g_witness.server_slot10_recompiled)return 0;
+    } else {
+        if(!g_witness.client_slot5_recompiled)return 0;
+    }
+    InterlockedExchange(&g_owned_network_roots_requested,1L);
+    return 1;
+}
+#endif
 #ifdef SIN_PHASE1828_TEST_HOST
 int sin_phase1841_enable_owned_class_descriptors_test(void) {
     if(!g_witness.installed ||
@@ -698,6 +804,10 @@ static int sin_install_exact(
     InterlockedExchange(&g_registry_snapshot_state,0L);
     InterlockedExchange(&g_owned_descriptors_requested,0L);
     InterlockedExchange(&g_owned_descriptors_state,0L);
+    InterlockedExchange(&g_owned_network_roots_requested,0L);
+    InterlockedExchange(&g_owned_network_roots_state,0L);
+    g_owned_client_recv_roots.ready=false;
+    g_owned_server_send_roots.ready=false;
     g_owned_client_descriptors.ready=false;
     g_owned_server_descriptors.ready=false;
     g_registry_snapshot.count=0u;
