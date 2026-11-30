@@ -5,6 +5,8 @@ on:
       - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
       - 'pc/windows_x86_proxy/src/init_witness_phase1828.*'
       - 'pc/windows_x86_proxy/src/factory_proxy.c'
+      - 'pc/windows_x86_proxy/src/sendprop_native_abi_phase1848.hpp'
+      - 'research/tools/audit_sin_source_sendprop_abi_phase1848.py'
       - 'pc/windows_x86_proxy/src/owned_network_properties_phase1846.hpp'
       - 'pc/windows_x86_proxy/src/source_client_recvprop_types_phase1846.hpp'
       - 'pc/windows_x86_proxy/tests/test_owned_network_properties_phase1846.cpp'
@@ -111,6 +113,8 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -Ipc/windows_x86_proxy/src pc/windows_x86_proxy/tests/test_server_classid_mirror_phase1845.cpp -o /tmp/sin-phase1845-mirror
           /tmp/sin-phase1845-mirror
+      - name: Phase1848 archived Source SendProp76 ABI vptr+0/type+8/name+44, private-only send property source audit
+        run: python3 research/tools/audit_sin_source_sendprop_abi_phase1848.py --self-test
       - name: Phase1847 separate Source SendProp type6 DataTable / type7 Int64 audit, with bounded failure diagnostics
         run: python3 research/tools/audit_sin_server_sendprop_types_phase1847.py --self-test
       - name: Phase1846 exact 939 original RecvProp source type metadata and private 939/858 root-property copy audit
@@ -175,6 +179,8 @@ jobs:
         run: python research/tools/audit_sin_published_server_classes_phase1844.py --self-test
       - name: Phase1845 original static server IDs mirror production SHA guard, all 164 names and no partial source mutation audit
         run: python research/tools/audit_sin_server_classid_mirror_phase1845.py --self-test
+      - name: Phase1848 verify archived SendProp76 polymorphic vtable/type/name layout and private-ownership gates
+        run: python research/tools/audit_sin_source_sendprop_abi_phase1848.py --self-test
       - name: Phase1847 strict SendProp 6/7 acceptance, client 0..5, indexed validation failures
         run: python research/tools/audit_sin_server_sendprop_types_phase1847.py --self-test
       - name: Phase1846 original-root property source cardinality, exact client type parity and private native capture audit

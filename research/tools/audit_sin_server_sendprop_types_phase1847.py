@@ -22,7 +22,8 @@ FILES={
 }
 REQUIRED={
     "builder":(
-        "constexpr std::uint32_t maxType=N==kSendSize?7u:5u;",
+        "constexpr std::uint32_t maxType=send?",
+        "sin_phase1848_abi::kMaxSendType:5u;",
         "if(type>maxType || (expectedType<=5u && type!=expectedType) ||",
         "if(type>(checkClientTypes?5u:7u) ||",
         "target.failedRoot=static_cast<std::uint32_t>(i)",
@@ -35,7 +36,7 @@ REQUIRED={
         "serverType6>0u && serverType7>0u",
         "server DataTable=6",
         "server Int64=7",
-        "WriteWord(kBase+kProps+4u,8u)",
+        "WriteWord(kBase+kProps+sin_phase1848_abi::kTypeOffset,8u)",
         "servers.failedRoot==0u && servers.failedSlot==0u",
         "server-only send type extension",
     ),

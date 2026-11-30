@@ -7,11 +7,14 @@
  *   164 ServerClass SendTable roots -> 858 76B SendProp records
  *
  * Each descriptor is copied through an injected *read-only* callback.
- * Only the 32-bit property name at record offset +0 is relocated
- * to a 64B owned UTF-8/ASCII buffer. A 32-bit property enum at +4 is
- * checked against 0..5 for the client and 0..7 for the server.
- * Source SendPropType includes DataTable=6 and Int64=7. ALL 939
- * client root types are additionally matched to Phase1700 source.
+ * RecvProp60 name +0 / type +4 and SendProp76 name +44 / type +8
+ * are DIFFERENT ABIs. The SendProp has a vptr +0 and matched-RecvProp
+ * +4 (no type until +8). Only each record's ACTUAL name field is
+ * relocated to an owned 64B buffer. RecvProp types 0..5 match the
+ * 939 Phase1700 static source manifest. SendProp types 0..7 are
+ * bounded but lack an independently authenticated ordered catalog.
+ * Original SendProp vptr, matched RecvProp, callback and nested-table
+ * pointer fields are retained and explicitly BORROWED.
  *
  * This is a shallow byte-for-byte descriptor SHADOW, not independent
  * property logic. In particular, callback pointers, auxiliary data
@@ -27,6 +30,7 @@
  */
 #include "published_server_classes_phase1844.hpp"
 #include "source_client_recvprop_types_phase1846.hpp"
+#include "sendprop_native_abi_phase1848.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -76,9 +80,10 @@ enum class Status : std::uint32_t {
     InvalidImage=6u
 };
 
-/* Strictly bounded original property var-name: +0 pointer, +4 type.
- * The other 52/68 bytes are retained but are NOT parsed or trusted
- * for independently usable callbacks/data tables.
+/* Strict original ABI bounds: RecvProp60 name+0 type+4.
+ * SendProp76 has a C++ vptr+0, matchingRecvProp+4, type+8,
+ * name+44. All additional words remain original borrowed runtime
+ * state, including callback pointers and nested graphs.
  */
 inline bool ReadPropName(sin_phase1839::ReadFn read,void* context,
                          std::uint32_t ptr,
@@ -118,12 +123,26 @@ inline Status CaptureProp(sin_phase1839::ReadFn read,void* context,
         return Status::ReadFailed;
     static_assert(N==kRecvSize || N==kSendSize,
                   "Only original PE32 RecvProp60/SendProp76 layouts supported");
-    const auto type=ReadWord(data,4u);
-    constexpr std::uint32_t maxType=N==kSendSize?7u:5u;
+    constexpr bool send=(N==kSendSize);
+    constexpr std::size_t typeOffset=send?
+        sin_phase1848_abi::kTypeOffset:4u;
+    constexpr std::size_t nameOffset=send?
+        sin_phase1848_abi::kNameOffset:0u;
+    constexpr std::uint32_t maxType=send?
+        sin_phase1848_abi::kMaxSendType:5u;
+    const auto type=ReadWord(data,typeOffset);
+    /* Do not accidentally treat a Source SendProp vtable as a name:
+     * all real original SendProps have a C++ virtual destructor.
+     */
+    if constexpr(send) {
+        const auto vptr=ReadWord(data,sin_phase1848_abi::kVptrOffset);
+        if(vptr<0x10000u || (vptr&3u)!=0u)
+            return Status::PropMismatch;
+    }
     if(type>maxType || (expectedType<=5u && type!=expectedType) ||
-       !ReadPropName(read,context,ReadWord(data,0u),name))
+       !ReadPropName(read,context,ReadWord(data,nameOffset),name))
         return Status::PropMismatch;
-    std::memcpy(data,&ownedNamePtr,sizeof(ownedNamePtr));
+    std::memcpy(data+nameOffset,&ownedNamePtr,sizeof(ownedNamePtr));
     return Status::Ok;
 }
 inline bool GoodRootName(sin_phase1839::ReadFn read,void* context,
@@ -248,7 +267,8 @@ inline Status BuildServer(const sin_phase1839::Snapshot& source,
             if(code!=Status::Ok) {
                 /* Numeric type bucket only, never raw prop bytes or ptrs. */
                 if(code==Status::PropMismatch) {
-                    const auto type=ReadWord(target.data[ordinal],4u);
+                    const auto type=ReadWord(target.data[ordinal],
+                        sin_phase1848_abi::kTypeOffset);
                     target.failedType=type<=7u?type:8u;
                 }
                 return code;
@@ -282,12 +302,22 @@ inline bool ValidateImage(const Image& image,std::uint32_t base,
     }
     for(std::size_t i=0u;i<Count;++i) {
         std::uint32_t expected=0u;
+        constexpr bool isSend=(sizeof(image.data[0])==kSendSize);
+        constexpr std::size_t nameOffset=isSend?
+            sin_phase1848_abi::kNameOffset:0u;
+        constexpr std::size_t typeOffset=isSend?
+            sin_phase1848_abi::kTypeOffset:4u;
         if(!sin_phase1841::Relocated(
              base,sizeof(image),
              offsetof(Image,names)+i*kPropNameBytes,expected) ||
-           ReadWord(image.data[i],0u)!=expected)
+           ReadWord(image.data[i],nameOffset)!=expected)
             return false;
-        const auto type=ReadWord(image.data[i],4u);
+        if constexpr(isSend) {
+            const auto vptr=ReadWord(image.data[i],0u);
+            if(vptr<0x10000u || (vptr&3u)!=0u)
+                return false;
+        }
+        const auto type=ReadWord(image.data[i],typeOffset);
         if(type>(checkClientTypes?5u:7u) ||
            (checkClientTypes && type!=sin_phase1846_types::Type(i)))
             return false;
