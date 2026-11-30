@@ -77,9 +77,9 @@ inline Status BuildClient(const sin_phase1839::Snapshot& source,
         if(!ReadName(read,context,old.networkName,originalName) ||
            std::strcmp(originalName,source.rows[i].name)!=0)
             return Status::ClassMismatch;
-        if((old.creator<0x10000u && old.eventCreator<0x10000u) ||
-           old.recvTable<0x10000u ||
-           (old.recvTable&3u)!=0u)
+        // Source classes may legitimately have no creator callback:
+        // preserve the authentic original callback words unchanged.
+        if(old.recvTable<0x10000u || (old.recvTable&3u)!=0u)
             return Status::ClassMismatch;
         sin_phase1842::RecvTable32 nativeRoot{};
         if(!read(context,old.recvTable,&nativeRoot,sizeof(nativeRoot)))
@@ -140,8 +140,7 @@ inline bool ValidateClient(const ClientPublishedImage& image,
               offsetof(ClientPublishedImage,nodes)+
                 (i+1u)*sizeof(sin_phase1841::ClientClass32),expectedNext)))
             return false;
-        if((d.creator<0x10000u && d.eventCreator<0x10000u) ||
-           d.recvTable<0x10000u ||
+        if(d.recvTable<0x10000u ||
            (d.recvTable&3u)!=0u ||
            d.networkName!=expectedName || d.next!=expectedNext)
             return false;
