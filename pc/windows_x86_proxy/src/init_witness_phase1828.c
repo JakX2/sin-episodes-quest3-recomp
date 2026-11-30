@@ -1206,7 +1206,9 @@ static void sin_phase1846_try_capture_props(void* original_head,int server) {
                          * skipped; portable C++ covers positive clones.
                          */
                         const bool ownerShape=
+                            second.children.tableEdges==4u &&
                             second.children.tableUnique==4u &&
+                            second.children.arrayEdges==(server?2u:0u) &&
                             second.children.tableValid==4u &&
                             second.children.tableRejected==0u &&
                             second.children.tableDeclaredProps==
