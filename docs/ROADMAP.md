@@ -1,5 +1,7 @@
 # Engineering roadmap
 
+> **Current execution plan (2026-11-30):** [Master Issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874) · [Engineering handoff plan](EXECUTION_PLAN_2026-11-30.md). The historic R0–R6 table below describes the early portable-library roadmap; later experimental research/Windows proxy phases are on feature branches and must not be mistaken for merged standalone-game capabilities. **Next gates:** modifiable Quest engine feasibility, owned Magnum gameplay vertical slice, safe integration of divergent branches.
+
 | Milestone | Deliverable | Status |
 |---|---|---|
 | R0 | Portable C++17 project and mock-host weapon tests | Implemented as prototype |
