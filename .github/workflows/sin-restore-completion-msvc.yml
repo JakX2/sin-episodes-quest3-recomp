@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - "pc/independent_slot0/native_server_restore_completion.*"
+      - "pc/independent_slot0/native_server_client_active.*"
       - "pc/independent_slot0/native_server_level.*"
       - "pc/independent_slot0/native_server_game_frame.*"
       - "pc/independent_slot0/test_native_server_level.cpp"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "pc/independent_slot0/native_server_restore_completion.*"
+      - "pc/independent_slot0/native_server_client_active.*"
       - "pc/independent_slot0/native_server_level.*"
       - "pc/independent_slot0/native_server_game_frame.*"
       - "pc/independent_slot0/test_native_server_level.cpp"
