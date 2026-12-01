@@ -1,0 +1,432 @@
+{
+  "candidate": "dc9f0780ac71f593adf551953acc248feea6156f",
+  "main": "3188451557d4d06e591127099f2da7debaa382fa",
+  "merge_base": "86325e8e38c7ce2e898cd9d08c36d9c8bac3aec0",
+  "research_ahead": 7189,
+  "main_ahead": 32,
+  "paths": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "main": "6890b8c2577b4e170dd430f1f6f1e9383205de71",
+      "candidate": "8c4238e3365e3ab64dd50935622b53768ea3c01b",
+      "resolution": "retain all candidate CI jobs; restore main's WebXR source check",
+      "result": "951b3e69d08072512b660bc7a46e322759f3f0bd"
+    },
+    {
+      "path": ".github/workflows/sin-ghidra-headless.yml",
+      "main": "5f5ad784462053f1618ac6c585272e664a57c188",
+      "candidate": "6c144427568eeecb5bd70a5a95ec96b776026186",
+      "resolution": "retain newer non-PIE synthetic seed and targeted Ghidra smoke",
+      "result": "6c144427568eeecb5bd70a5a95ec96b776026186"
+    },
+    {
+      "path": "README.md",
+      "main": "c03885ae1ea06a1e28cc8ede918e6c42d8fbf4c5",
+      "candidate": "bae12913c1fb025e32a8202aee058cb91d49d2a4",
+      "resolution": "retain candidate history; add verified baseline and main WebXR distinction",
+      "result": "e5eb29355ea7872dc482ed0ee9f5f915895ef1c3"
+    },
+    {
+      "path": "docs/EXECUTION_PLAN_2026-11-30.md",
+      "main": "d86d30df75a1004bc8c710dd5eb9e1c47f4dd9a5",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "d86d30df75a1004bc8c710dd5eb9e1c47f4dd9a5"
+    },
+    {
+      "path": "docs/HANDOFF.md",
+      "main": "dd9bdb3fb237f213047e80e7165f38f2e8eb0bd1",
+      "candidate": "230883c501f7f1bd4d25be57c81edfb764eb7006",
+      "resolution": "retain main plan; clarify native baseline",
+      "result": "7b9acb24d8fbef8e604ad9b67d42e781854a6f60"
+    },
+    {
+      "path": "docs/ROADMAP.md",
+      "main": "e663ac98549607118f566b03322ad97baa475d39",
+      "candidate": "789c0693a9919eaef4aa4db6d65290ac69c66cfb",
+      "resolution": "retain main plan; distinguish canonical and historical gates",
+      "result": "9c35a6b4114df565f8bca5b2372040e73421ceab"
+    },
+    {
+      "path": "docs/SOURCEVR_HOST_ADAPTER_CHECKLIST.md",
+      "main": "0b21c63bc0d780edfcab13b72792308dd4a81d2f",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "0b21c63bc0d780edfcab13b72792308dd4a81d2f"
+    },
+    {
+      "path": "docs/quest3-prototype/MILESTONE.md",
+      "main": "c60336573c68a98ab832327dd3ee522cbeb83d64",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "c60336573c68a98ab832327dd3ee522cbeb83d64"
+    },
+    {
+      "path": "docs/quest3-prototype/README.md",
+      "main": "17c0b87933fbf4d6dfb63e0252ff1d8bfb8d4c74",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "17c0b87933fbf4d6dfb63e0252ff1d8bfb8d4c74"
+    },
+    {
+      "path": "docs/quest3-prototype/index.html",
+      "main": "7f025c7bd3ca2bf353aa9c2ebccd8f6d44d5516f",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "7f025c7bd3ca2bf353aa9c2ebccd8f6d44d5516f"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/README.md",
+      "main": "1c19274c522c89b4c6f0fbbeb0c7455b5a0bb64a",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "1c19274c522c89b4c6f0fbbeb0c7455b5a0bb64a"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_cover_chaingun_state_evidence_14.json",
+      "main": "ead9de749ab9a83fee51f9143476880d6185b53c",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "ead9de749ab9a83fee51f9143476880d6185b53c"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_cover_elite_runtime_evidence_13.json",
+      "main": "3d17c05d4678867d425851b46d470549853befb3",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "3d17c05d4678867d425851b46d470549853befb3"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_elite_cover_evidence_12.json",
+      "main": "5a6e37e232967ef2994dba673291bf7ff2a37e21",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "5a6e37e232967ef2994dba673291bf7ff2a37e21"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_grunt_combat_evidence_11.json",
+      "main": "4e4108b484a5ab1ea5fc535d0518fe8e5c74e8d6",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "4e4108b484a5ab1ea5fc535d0518fe8e5c74e8d6"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_jetpack_securitybot_pulse_evidence_16.json",
+      "main": "f65068a2473e4043795720baca19a71963903486",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "f65068a2473e4043795720baca19a71963903486"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_original_entity_code_crosswalk_17.csv",
+      "main": "60825a4b1bfd846425d4dc3b515110ef037d0716",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "60825a4b1bfd846425d4dc3b515110ef037d0716"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/evidence/sin_original_entity_code_crosswalk_17.json",
+      "main": "d9eb0452feca0ef89a53404b4d261fe911f0338d",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "d9eb0452feca0ef89a53404b4d261fe911f0338d"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_HL2_Runtime_Entity_Failure_DeepDive_08.md",
+      "main": "0c8db11bbf11ce6caad55586092bb9d5cf5ac44e",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "0c8db11bbf11ce6caad55586092bb9d5cf5ac44e"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Antigen_Damage_Flag_DeepDive.md",
+      "main": "12b1e2cb9a48a80fc77a1d2e73ab78c38f486bfa",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "12b1e2cb9a48a80fc77a1d2e73ab78c38f486bfa"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Client_Server_DLL_Inventory.md",
+      "main": "0dd74a75fa4b6e5e2705b3ccbb9f3abde5dbc695",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "0dd74a75fa4b6e5e2705b3ccbb9f3abde5dbc695"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Cover_Behavior_Elite_Event_Runtime_DeepDive_13.md",
+      "main": "db76442833af6362c585005939177221dcdb7812",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "db76442833af6362c585005939177221dcdb7812"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Cover_Retry_Chaingun_State_DeepDive_14.md",
+      "main": "dd0c7dd684da50c69af9cf25722d787e74c3599a",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "dd0c7dd684da50c69af9cf25722d787e74c3599a"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Custom_Entity_DeepDive_01.md",
+      "main": "252fb30de2d662ef876c7ae7f6ec38a4325ed74d",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "252fb30de2d662ef876c7ae7f6ec38a4325ed74d"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Custom_Entity_DeepDive_02.md",
+      "main": "a23ba37a384498b97f1c2e81c55e0bb9be53fcc2",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "a23ba37a384498b97f1c2e81c55e0bb9be53fcc2"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Drive_DLL_Asset_Crosswalk_DeepDive_09.md",
+      "main": "a296ac87e1885249010e8173554fd0e66b736817",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "a296ac87e1885249010e8173554fd0e66b736817"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Elite_Grunt_Takecover_DeepDive_12.md",
+      "main": "dd08dff8a05390de3e240318a83f02b0395f66d1",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "dd08dff8a05390de3e240318a83f02b0395f66d1"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Entity_Damage_Health_Handlers_DeepDive.md",
+      "main": "534c947902e41f71dc5ad0a82ac46474704f7129",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "534c947902e41f71dc5ad0a82ac46474704f7129"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Jessica_JC_AI_DeepDive_07.md",
+      "main": "de2f3366b5ae7f40c28f1870406e2ea1b5988921",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "de2f3366b5ae7f40c28f1870406e2ea1b5988921"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Jetpack_SecurityBot_DeepDive_15.md",
+      "main": "c2eef11c5407f9d1f62769aa6ce3eada01a6ade8",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "c2eef11c5407f9d1f62769aa6ce3eada01a6ade8"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Jetpack_SecurityBot_Pulse_DeepDive_16.md",
+      "main": "8f523b4c85f154833921febe3e8cd744a710c9b5",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "8f523b4c85f154833921febe3e8cd744a710c9b5"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/reports/SiN_Original_Missing_Entity_Code_Crosswalk_DeepDive_17.md",
+      "main": "33f9996d409d39e3d6d3bb29fcb41fc6b1fb6a6a",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "33f9996d409d39e3d6d3bb29fcb41fc6b1fb6a6a"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_cover_chaingun_state_audit_14.py",
+      "main": "3b090ef3589e8485b1398cd5fe72a90be55e1750",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "3b090ef3589e8485b1398cd5fe72a90be55e1750"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_cover_elite_runtime_audit_13.py",
+      "main": "9698313b91b10d8acde27230f42dd5b6a2e4211e",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "9698313b91b10d8acde27230f42dd5b6a2e4211e"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_drive_crosswalk_audit.py",
+      "main": "dfd6e261ee6c07f7b8c74a1ec6a23f61e16c20eb",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "dfd6e261ee6c07f7b8c74a1ec6a23f61e16c20eb"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_elite_cover_audit_12.py",
+      "main": "9e0de6c01377d051e5cf0b974a64b73d38eee10b",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "9e0de6c01377d051e5cf0b974a64b73d38eee10b"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_grunt_combat_audit_11.py",
+      "main": "307a2517c000f6f28fa0fcaae9dd347649d7032b",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "307a2517c000f6f28fa0fcaae9dd347649d7032b"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_hl2_missing_factory_audit.py",
+      "main": "d1e8ba41b8e6175792b083c4f582736ae84771e1",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "d1e8ba41b8e6175792b083c4f582736ae84771e1"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_jetpack_securitybot_audit_15.py",
+      "main": "655ebcee942829012e5124d230126adb3e6a6bc8",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "655ebcee942829012e5124d230126adb3e6a6bc8"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_jetpack_securitybot_pulse_audit_16.py",
+      "main": "fc2ade5d6a2837f6105b8077daff0fba5dc72b64",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "fc2ade5d6a2837f6105b8077daff0fba5dc72b64"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_missing_entity_atlas_audit.py",
+      "main": "9f5117900da8f83017ebf35dd23f5532f3ce7dc7",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "9f5117900da8f83017ebf35dd23f5532f3ce7dc7"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_original_entity_code_crosswalk_17.py",
+      "main": "98d9668380f29b4fb4499decbee0c00d559837d4",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "98d9668380f29b4fb4499decbee0c00d559837d4"
+    },
+    {
+      "path": "research/2026-11-04-original-dll/verifiers/sin_original_jessica_jc_audit.py",
+      "main": "2cbc5a888de7a44b0c11babf631d60de0d2d6d7f",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "2cbc5a888de7a44b0c11babf631d60de0d2d6d7f"
+    },
+    {
+      "path": "research/README.md",
+      "main": "ae049248bf9f275631ed2baa9433d795fb6ee871",
+      "candidate": "3dffef7c6fb3699db0f2dcdba2327d044ce43e50",
+      "resolution": "restore backfilled archives and retain Phase56 documentation",
+      "result": "3bc0763a610f753a8ee765268b5fd4c7d4fc00d4"
+    },
+    {
+      "path": "research/ghidra/ExportOriginalFunctionAtlas.java",
+      "main": "c5cda140c9b773ec853b93674bac8b0b3bd20901",
+      "candidate": "c5cda140c9b773ec853b93674bac8b0b3bd20901",
+      "resolution": "already identical",
+      "result": "c5cda140c9b773ec853b93674bac8b0b3bd20901"
+    },
+    {
+      "path": "research/phases/phase253-hosted-ghidra-actions-setup.md",
+      "main": "fe321e5b046997fbf0b9e1f8566b8fd4edaf2bb4",
+      "candidate": "51fee77c2bfc20a4e2b60065e8bb3cba77ff5152",
+      "resolution": "retain standalone deployment history with updated scope",
+      "result": "c36448b4889552a4eee243db2f941da6b5f9df9e"
+    },
+    {
+      "path": "research/recovered/README.md",
+      "main": "0d8ef8c46c6f0ff9a12e14d56e9aef4f98b21ad0",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "0d8ef8c46c6f0ff9a12e14d56e9aef4f98b21ad0"
+    },
+    {
+      "path": "research/recovered/phase23-34-gameplay.md",
+      "main": "829b028ee8d5c2d993ea6d359fd9bf8c9add47bf",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "829b028ee8d5c2d993ea6d359fd9bf8c9add47bf"
+    },
+    {
+      "path": "research/recovered/phase35-36-weapons.md",
+      "main": "a74e4753f05dca6340823df1e19cd7182f24f962",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "a74e4753f05dca6340823df1e19cd7182f24f962"
+    },
+    {
+      "path": "research/recovered/phase37-43-magnum-ads.md",
+      "main": "37de9d79005c5d45d2bb82aa106c6300a5b08269",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "37de9d79005c5d45d2bb82aa106c6300a5b08269"
+    },
+    {
+      "path": "research/tests/test_compare_ghidra_original_atlas.py",
+      "main": "2e42e62bbdb49a32837aef32cfc9c6aa43937f19",
+      "candidate": "c52eaac9d8ea5385fb2cbbdfc42c164eae7fe672",
+      "resolution": "retain missing-catalog test; add directory and malformed-data refusal tests",
+      "result": "9c3e5ae7dfa4979fd25c2c8d442a2187ed4ab335"
+    },
+    {
+      "path": "research/tests/test_stage_original_pe_from_drive_zips.py",
+      "main": "8ad0197e66e2e63a739018d75bb9aef9c2d24230",
+      "candidate": "8ad0197e66e2e63a739018d75bb9aef9c2d24230",
+      "resolution": "already identical",
+      "result": "8ad0197e66e2e63a739018d75bb9aef9c2d24230"
+    },
+    {
+      "path": "research/tools/compare_ghidra_original_atlas.py",
+      "main": "16c657a8487e7dbc3ad6d267aca1b1bc1338ce2e",
+      "candidate": "36075e40252e087f5135e7fc31cde8b71596f946",
+      "resolution": "retain absent-catalog provenance; malformed and directory inputs stay errors",
+      "result": "9902ad1e42b6d50a0e65205867e8dfa93b76024a"
+    },
+    {
+      "path": "research/tools/install_pinned_ghidra.sh",
+      "main": "bd45f51700da08fd8d4379861b8d18d8533da90b",
+      "candidate": "bd45f51700da08fd8d4379861b8d18d8533da90b",
+      "resolution": "already identical",
+      "result": "bd45f51700da08fd8d4379861b8d18d8533da90b"
+    },
+    {
+      "path": "research/tools/run_ghidra_original.sh",
+      "main": "85b74f3d27964465cbf5bf48dfa23227019123e6",
+      "candidate": "1559a30076640d7a39d63485f6957f67aeba6568",
+      "resolution": "retain newer modes, reviewed seed support and private-output restrictions",
+      "result": "1559a30076640d7a39d63485f6957f67aeba6568"
+    },
+    {
+      "path": "research/tools/stage_original_pe_from_drive_zips.py",
+      "main": "7d2752214ba4a53b0c91869013bdde2a58e17b34",
+      "candidate": "7d2752214ba4a53b0c91869013bdde2a58e17b34",
+      "resolution": "already identical",
+      "result": "7d2752214ba4a53b0c91869013bdde2a58e17b34"
+    },
+    {
+      "path": "research/verifiers/phase23-43-backfill-verify.py",
+      "main": "7faefa7322573b1dae2c313ff5520c60c1804e4d",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "7faefa7322573b1dae2c313ff5520c60c1804e4d"
+    },
+    {
+      "path": "tests/test_webxr_static.py",
+      "main": "1c90b7615845b589b41a5742f9d6494fb3ae72ab",
+      "candidate": null,
+      "resolution": "exact main blob",
+      "result": "1c90b7615845b589b41a5742f9d6494fb3ae72ab"
+    }
+  ],
+  "extra_changes": [
+    {
+      "path": ".github/workflows/sin-w1-cumulative-integration.yml",
+      "result": "7592fbacd20370a7b76b48a591680d2e387392de",
+      "reason": "run unchanged cumulative gates on reconciliation candidate"
+    },
+    {
+      "path": "docs/STATUS.md",
+      "result": "c910cde39e5e48a95d98ba0c3320fd2dc8042cf6",
+      "reason": "add current baseline and preserve historical records"
+    },
+    {
+      "path": "research/quest/ENGINE_FEASIBILITY.md",
+      "result": "7ac8b4732791a36042f3659ad9ef4d958c7447e5",
+      "reason": "document blocked Q0 with pinned upstream evidence"
+    }
+  ]
+}

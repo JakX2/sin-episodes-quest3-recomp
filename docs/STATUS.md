@@ -1,3 +1,11 @@
+# Current status (2026-12-01)
+
+Exact independent native baseline [dc9f078](https://github.com/JakX2/sin-episodes-quest3-recomp/commit/dc9f0780ac71f593adf551953acc248feea6156f) passed all three [cumulative CI jobs](https://github.com/JakX2/sin-episodes-quest3-recomp/actions/runs/46541251258). These are controlled tests: independent Windows client/server DLL compilation and seven CTests; full-header Magnum (70), inventory (8), lifecycle (18); original-free client metadata regressions. Real-engine W1/W2 remain open. No original-game boot or actual retail firing event has been demonstrated.
+
+The canonical [execution plan](EXECUTION_PLAN_2026-11-30.md) and [master issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874) govern active work. The [main reconciliation candidate](../research/phases/2026-12-01-main-reconciliation.md) adds reviewed historical material and main's changes; its own verification is pending at creation. [Quest feasibility](../research/quest/ENGINE_FEASIBILITY.md) remains blocked.
+
+The entries below are historical checkpoint records, not the current runtime acceptance status.
+
 # Phase 56 checkpoint: codebase bootstrap
 
 ## Evidence boundary

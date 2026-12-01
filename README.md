@@ -1,5 +1,11 @@
 # SiN Episodes: Emergence | public reverse-engineering research
 
+## Current native integration baseline (2026-12-01)
+
+The [execution plan](docs/EXECUTION_PLAN_2026-11-30.md) and [master issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874) govern active work. Exact baseline [dc9f078](https://github.com/JakX2/sin-episodes-quest3-recomp/commit/dc9f0780ac71f593adf551953acc248feea6156f) passed all three [cumulative CI jobs](https://github.com/JakX2/sin-episodes-quest3-recomp/actions/runs/46541251258): Win32 independent client/server DLL compilation and seven focused CTests; full-header portable Magnum (70 cases), inventory (8), lifecycle (18); and original-free client metadata regressions. These are **experiment-verified controlled tests**, not an original-engine gameplay boot. Live input, tracing/MultiDamage, outer life-state, active serialization/HUD and Quest engine integration remain outstanding.
+
+This branch is a reviewable convergence candidate incorporating the separately reviewed main-only history. See [main reconciliation ledger](research/phases/2026-12-01-main-reconciliation.md) and [Quest engine feasibility](research/quest/ENGINE_FEASIBILITY.md). Candidate-specific validation is pending at creation. The historical research summary below is retained for provenance.
+
 > **Current decompilation-first research (21 November 2026):** recover
 > original 2006 `server.dll` and `client.dll` behavior before implementing
 > native Windows, Android or Quest gameplay. Server Phase537 authenticates
@@ -163,3 +169,7 @@ This prototype deliberately does **not** claim to be a drop-in replacement for R
 ## Repository hygiene
 
 Never commit original `server.dll` or `client.dll`, extracted maps, models, assets, game archives, or personal game installation files. The `.gitignore` excludes common formats; review every file before publishing.
+
+## Quest 3 headset-testable tech slice (not the native game)
+
+A small, independently authored WebXR dock encounter is available under [docs/quest3-prototype/](docs/quest3-prototype/). It can be hosted over HTTPS and tried in Quest Browser with Touch controllers. **This is not an APK, SourceVR adapter or the original SiN game**, and cannot substitute for real native client/server integration. See its [acceptance criteria](docs/quest3-prototype/MILESTONE.md).

@@ -45,6 +45,8 @@ class SyntheticGhidraAtlasTests(unittest.TestCase):
         self.file("server.dll", ["0x221FB5F0", "2230f4e0"])
         report = atlas.analyze(self.root, self.catalog)
         self.assertEqual(report["total_new_verified_methods"], 0)
+        self.assertTrue(report["catalog_loaded"])
+        self.assertIsNone(report["catalog_limitation"])
         client = report["modules"]["client.dll"]
         self.assertEqual(client["ghidra_inferred_function_entries"], 3)
         self.assertEqual(client["already_SHA_reviewed_catalog_entries"], 2)
@@ -57,6 +59,33 @@ class SyntheticGhidraAtlasTests(unittest.TestCase):
         server = report["modules"]["server.dll"]
         self.assertEqual(server["sha_reviewed_entries_matched_by_ghidra"], 1)
         self.assertEqual(server["inferred_entries_not_SHA_reviewed"], 1)
+
+    def test_missing_unmerged_catalog_reports_unavailable_not_zero_project_progress(self):
+        self.file("client.dll", ["24126c40", "241281d0"])
+        self.file("server.dll", ["221FB5F0"])
+        result = atlas.analyze(self.root, self.root / "not-yet-merged.json")
+        self.assertFalse(result["catalog_loaded"])
+        self.assertIn("NOT zero project-wide verified",
+                      result["catalog_limitation"])
+        self.assertEqual(result["modules"]["client.dll"][
+            "ghidra_inferred_function_entries"], 2)
+        self.assertEqual(result["total_new_verified_methods"], 0)
+
+    def test_directory_catalog_is_not_treated_as_missing(self):
+        self.file("client.dll", ["24126c40"])
+        self.file("server.dll", ["221FB5F0"])
+        with self.assertRaises(OSError):
+            atlas.analyze(self.root, self.root)
+
+    def test_malformed_catalog_is_not_treated_as_missing(self):
+        self.file("client.dll", ["24126c40"])
+        self.file("server.dll", ["221FB5F0"])
+        self.catalog.write_text("{", encoding="utf-8")
+        with self.assertRaises(json.JSONDecodeError):
+            atlas.analyze(self.root, self.catalog)
+        self.catalog.write_text("{}", encoding="utf-8")
+        with self.assertRaises(atlas.AtlasError):
+            atlas.analyze(self.root, self.catalog)
 
     def test_duplicate_entries_refused(self):
         self.file("client.dll", ["24126C40", "0x24126c40"])

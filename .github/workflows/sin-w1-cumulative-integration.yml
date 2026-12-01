@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - integration/sin-native-w1-20261201
+      - integration/sin-main-reconcile-20261201
   workflow_dispatch:
 permissions:
   contents: read

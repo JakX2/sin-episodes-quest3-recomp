@@ -1,0 +1,41 @@
+# Quest engine feasibility / Q0 — 2026-12-01
+
+**Decision: BLOCKED.** The project has no verified, authorized and reproducible
+Android/Quest Source engine build that accepts an independently built SiN
+game module. Continue Windows W1 in parallel. This is a feasibility decision
+and not a claim that SourceVR itself fails to run its supported games.
+
+## Pinned upstream evidence
+
+| Candidate | Checked revision and evidence | Android/ARM64/custom module | Permission and decision |
+|---|---|---|---|
+| SourceVR | [f34b0c8 README](https://github.com/tinsarfal/SourceVR/blob/f34b0c878cc55c402e9ffea5c498dd65ebbe11b2/README.md), public root at that revision contains only .gitignore and README | Existing Quest/PICO APKs and content mods; README expressly excludes mods with their own client.dll/server.dll. No public engine build tree, custom native module ABI or build instructions found there. | No engine-source license or authorized build access established. Ask maintainer for supported custom-module API and permission. **No-go until verified.** |
+| Valve Source SDK 2013 | [3e957b7 README](https://github.com/ValveSoftware/source-sdk-2013/blob/3e957b70b167929f120360115d359d1ecb4c1699/README.md), [license](https://github.com/ValveSoftware/source-sdk-2013/blob/3e957b70b167929f120360115d359d1ecb4c1699/LICENSE) | Public game-code SDK with Windows/Linux Steam build instructions, not a verified Android engine, and not the original 2006 SiN branch. | Source 1 SDK license restricts use/distribution; do not assume permission for a standalone SiN Android engine. Desktop reference only subject to applicable terms. **Not Q0.** |
+| Publicly described leaked Source engine forks | [Repository's own description](https://github.com/nillerusr/source-engine) identifies 2017 code leaked in 2020; Android/ARM support is claimed | Claimed build availability is not authorization, compatibility or a tested SiN module. No source was downloaded, used or built. | Exclude unless independently established lawful provenance and permission; no use in this project. |
+| Existing project WebXR encounter | [Prototype](../../docs/quest3-prototype/README.md) | Browser-based synthetic encounter; not Android-native game code or Source engine. | Separate tech demo, not Q0/Q1/Q2 evidence. |
+
+The exact SourceVR and Valve revisions, root inventories and README/license
+content were inspected through the GitHub connector on 2026-12-01. No
+authorized engine source access, external build, APK installation, headset
+execution or new retail binary analysis was performed. No proprietary engine
+or game bytes were imported.
+
+## Required proof before native adapter work
+
+1. Obtain a maintainer-supported, legally usable engine source revision or
+   documented native custom-module SDK, with explicit Android ARM64 build
+   permissions and distribution terms.
+2. Pin toolchain/NDK, engine revision, module lifecycle and factory signatures,
+   threading/ownership, native pointer width and platform layout, supported
+   BSP/VPK/material/asset versions, and VR/runtime constraints.
+3. Build the authorized engine and one tiny independently authored ARM64
+   callback against its actual headers; prove invocation with versioned
+   device logs (not merely dlopen in an unrelated test process).
+4. Mount an owner-held SiN map in a disposable local environment and separate
+   geometry/content loading from entity/gameplay, with a dependency report.
+5. Only then port the scoped Magnum path through verified engine services.
+   Existing PE32 object layout and vtable indices are not ARM64 ABI.
+
+If the SourceVR maintainer can provide an authorized integration path, revise
+this decision on new evidence. If not, Windows native recovery remains the
+primary deliverable. See [master plan](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874).

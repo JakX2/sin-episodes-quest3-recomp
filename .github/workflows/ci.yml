@@ -13,6 +13,8 @@ jobs:
         run: cmake --build build --parallel
       - name: Run tests
         run: ctest --test-dir build --output-on-failure
+      - name: Validate Quest WebXR prototype source
+        run: python3 tests/test_webxr_static.py
       - name: Test research PE metadata verifier (synthetic fixtures)
         run: python3 -m unittest discover -s research/tests -p 'test_*.py' -v
       - name: Test Android deployment script with mock adb (no device)

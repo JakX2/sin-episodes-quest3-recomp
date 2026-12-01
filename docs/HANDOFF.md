@@ -1,9 +1,11 @@
 # Maintainer handoff / start here
 
+> **Active work plan (2026-11-30):** Before beginning a new SiN reverse-engineering session, read [Master Issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874) and [the executable-independence/Quest plan](EXECUTION_PLAN_2026-11-30.md). The historic Phase 56 baseline below describes **main**, not all feature-branch work. Current priorities: Quest engine source/ABI feasibility, independently owned Magnum gameplay, and safe branch integration. Update the issue with tested commits, remaining retail-DLL dependencies and the next blocker.
+
 This file exists so the project can be continued even if its original
 organizer becomes unavailable. **No private chat history is required to start.**
 
-## Current state
+## Current state (historical Phase 56 baseline)
 
 - Portable C++17 `sin_weapon_runtime` static library, with a mock host.
 - CMake tests cover zoom toggles/interrupts, zoomed activities, viewmodel
@@ -11,6 +13,13 @@ organizer becomes unavailable. **No private chat history is required to start.**
 - The test fixtures are synthetic; no native Quest game or Source DLL exists.
 - Some reference behavior comes from the prior reverse-engineering phase
   reports. See `third_party/research/PROVENANCE.md` and `docs/STATUS.md`.
+
+## Current native work (2026-12-01)
+
+- Exact integration baseline dc9f078 passed focused cumulative Windows/Linux/source-integrity CI. See [integration evidence](../research/phases/2026-12-01-w1-cumulative-integration.md) and [main reconciliation](../research/phases/2026-12-01-main-reconciliation.md).
+- The independent DLL test path owns Magnum inventory and timing and executes recovered common-health math with explicit host-supplied final arguments. Actual retail input/trace/MultiDamage, class-specific reactions and network feedback remain unverified.
+- [Quest engine feasibility](../research/quest/ENGINE_FEASIBILITY.md): Q0 blocked until authorized modifiable Android engine and custom module invocation are demonstrated. Do not equate WebXR or ARM64 library tests with an engine port.
+- The canonical R1 repository-convergence gate in issue #1874 is distinct from the old R1 SourceVR adapter milestone below. No main merge or retail gameplay claim follows from a candidate merge.
 
 ## Quick start
 
