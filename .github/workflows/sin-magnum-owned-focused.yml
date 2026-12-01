@@ -4,8 +4,11 @@ on:
   push:
     branches:
       - staging/sin-magnum-owned-20261130
+      - staging/sin-magnum-core-20261201
     paths:
       - 'pc/independent_slot0/native_magnum_*.h'
+      - 'pc/independent_slot0/sin_magnum_core.*'
+      - 'pc/magnum_core/**'
       - 'pc/independent_slot0/test_magnum_*.h'
       - 'pc/independent_slot0/test_magnum_inventory_contract.cpp'
       - 'pc/independent_slot0/test_native_magnum_owned_state.cpp'
@@ -52,7 +55,7 @@ jobs:
       - name: Build actual independent server and both Magnum test executables
         run: >-
           cmake --build build-magnum --config Release --parallel
-          --target sin_native_magnum_owned_state_test sin_magnum_inventory_contract_test
+          --target sin_native_magnum_owned_state_test sin_magnum_inventory_contract_test sin_native_fixed_difficulty_service_test sin_native_ammo_definition_pair_test
       - name: Verify native x86 independent module
         shell: pwsh
         run: |
@@ -69,4 +72,45 @@ jobs:
       - name: Execute actual Windows DLL loader and contract tests
         run: >-
           ctest --test-dir build-magnum -C Release --output-on-failure --no-tests=error
-          -R "^independent_(native_magnum_owned_state|magnum_inventory_contract)$"
+          -R "^independent_(native_magnum_owned_state|magnum_inventory_contract|native_fixed_difficulty_service|native_ammo_definition_pair)$"
+
+  android-arm64-core:
+    name: Android ARM64 Magnum core and fixture cross-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install same pinned NDK as reference CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Cross-build actual core and fixture with NDK
+        shell: bash
+        run: |
+          cmake -S pc/magnum_core -B build-magnum-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release -DSIN_MAGNUM_CORE_TESTS=ON
+          cmake --build build-magnum-arm64 --parallel 2
+          cd build-magnum-arm64
+          for f in libsin_magnum_fixture.so sin_magnum_test sin_magnum_inventory_test; do
+            readelf -h "$f" | grep -q 'Machine:.*AArch64'
+          done
+          sha256sum libsin_magnum_core.a libsin_magnum_fixture.so sin_magnum_test sin_magnum_inventory_test > magnum-arm64-sha256.txt
+          echo "ARM64 Android compile only; no device/engine execution"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sin-magnum-arm64-core-original-free
+          path: |
+            build-magnum-arm64/libsin_magnum_core.a
+            build-magnum-arm64/libsin_magnum_fixture.so
+            build-magnum-arm64/sin_magnum_test
+            build-magnum-arm64/sin_magnum_inventory_test
+            build-magnum-arm64/magnum-arm64-sha256.txt
+          if-no-files-found: error

@@ -1,4 +1,5 @@
 #include "server_fixed_difficulty_service.h"
+#include "sin_magnum_core.h"
 #include "native_server_dynamic_resupply.h"
 #include "original_ammo_definitions.h"
 #include "phase45_zoom_transition.hpp"
@@ -26,6 +27,7 @@
 #endif
 
 namespace abi=sin_port::fixed_service;
+namespace magcore=sin_port::magnum_core;
 namespace diff=sin_compat::difficulty;
 namespace fixed=diff::fixed_phase663;
 namespace challenge=diff::info_challenge_phase665;
@@ -280,31 +282,7 @@ int SIN_FIXED_CALL prepare_player_copy(const abi::PlayerDamageRecord* input,
 // the normal finite nonnegative input domain, then f32 stores.
 int SIN_FIXED_CALL common_health_stage(const abi::CommonDamageInput* input,
         abi::CommonDamageOutput* out) noexcept {
-    if(!input||!out)return abi::CommonDamageRejected;
-    const auto in=*input;
-    if(!std::isfinite(in.amount)||in.amount<0.f||
-       !std::isfinite(in.fraction)||in.fraction<0.f||in.fraction>1.f)
-        return abi::CommonDamageRejected;
-    abi::CommonDamageOutput result{in.health,0,in.fraction,0,0};
-    if(in.take_damage==1){*out=result;return abi::CommonDamageEventsOnly;}
-    const double amount=static_cast<double>(in.amount);
-    const float remainder=static_cast<float>(amount-std::floor(amount));
-    double whole=amount-static_cast<double>(remainder);
-    const double combined=static_cast<double>(in.fraction)+static_cast<double>(remainder);
-    double carry=combined;
-    if(combined>=1.0){whole+=1.0;carry-=1.0;}
-    if(whole<0.0||whole>static_cast<double>((std::numeric_limits<std::int32_t>::max)()))
-        return abi::CommonDamageRejected;
-    const auto reduction=static_cast<std::int32_t>(whole);
-    const auto health=static_cast<std::int64_t>(in.health)-reduction;
-    if(health<(std::numeric_limits<std::int32_t>::min)())return abi::CommonDamageRejected;
-    result.health=static_cast<std::int32_t>(health);
-    result.integer_damage=reduction;
-    result.fraction=static_cast<float>(carry);
-    result.fraction_write=1;
-    result.health_changed=reduction!=0?1u:0u;
-    *out=result;
-    return reduction?abi::CommonDamageReduced:abi::CommonDamageFractionOnly;
+    return magcore::common_health_stage(input,out);
 }
 const abi::CombatDamageApi combat_api{abi::combat_version,sizeof(abi::CombatDamageApi),
     &player_gate,&prepare_player_copy,&common_health_stage};
@@ -1254,84 +1232,21 @@ const abi::ScattergunPumpApi scattergun_api{abi::scattergun_version,sizeof(abi::
 
 // Restricted nested ammo service access during the specific original
 // owner query or debit callback. All other callbacks remain guarded.
-struct AmmoAccess {abi::MapEntityRef owner{};std::uint32_t operation=0xffffffffu;};
+using AmmoAccess=magcore::AmmoAccess;
 AmmoAccess ammo_access{};
 bool ammo_active=false;
+const void* magnum_impact_target=nullptr;
 struct AmmoWindow {
     AmmoAccess prior=ammo_access;
     AmmoWindow(abi::MapEntityRef owner,std::uint32_t op) noexcept {ammo_access={owner,op};}
     ~AmmoWindow(){ammo_access=prior;}
 };
-struct AmmoScope {
-    AmmoScope() noexcept {ammo_active=true;}
-    ~AmmoScope(){ammo_active=false;}
-};
-bool same_ammo_owner(abi::MapEntityRef a,abi::MapEntityRef b) noexcept {
-    return a.epoch==b.epoch&&a.index==b.index&&a.generation==b.generation;
+magcore::Runtime magnum_core_runtime() noexcept {
+    return {reading_engine_skill,ammo_access,ammo_active,magnum_impact_target};
 }
 int SIN_FIXED_CALL combat_ammo(abi::MapEntityRef owner,const abi::AmmoRequest* input,
         const abi::AmmoHost* host,void* context,abi::AmmoReport* out) noexcept {
-    if(!out)return 0;
-    abi::AmmoReport report{};
-    const auto finish=[&](std::uint32_t code) noexcept {report.code=code;*out=report;return 1;};
-    if(!input||ammo_active||!active_level(owner.epoch)||
-       owner.index==(std::numeric_limits<std::uint32_t>::max)()||
-       owner.generation==(std::numeric_limits<std::uint32_t>::max)()||
-       (reading_engine_skill&&(!same_ammo_owner(owner,ammo_access.owner)||
-         input->operation!=ammo_access.operation)))return finish(abi::AmmoRejected);
-    const auto in=*input;
-    if(in.operation>abi::AmmoClear)return finish(abi::AmmoRejected);
-    if(in.operation==abi::AmmoGetCount&&in.index==-1)return finish(abi::AmmoRead);
-    if(in.operation==abi::AmmoRemove&&in.amount<=0)return finish(abi::AmmoUnchanged);
-    if(in.operation!=abi::AmmoClear&&(in.index<0||in.index>=static_cast<std::int32_t>(abi::ammo_slots)))
-        return finish(abi::AmmoRejected);
-    if(!host||host->version!=abi::ammo_version||host->size!=sizeof(*host)||!host->live||
-       !host->read||
-       (in.operation!=abi::AmmoGetCount&&(!host->notify||!host->store)))return finish(abi::AmmoRejected);
-    const auto cb=*host;
-    OutputScope scope;
-    AmmoScope ammo_scope;
-    const auto call=[&](auto fn,auto... args){
-        ++report.attempted;
-        if(!fn(context,args...))throw 1;
-        ++report.delivered;
-    };
-    const auto read=[&](std::int32_t index){
-        std::int32_t v=0;call(cb.read,owner,index,&v);return v;
-    };
-    const auto set=[&](std::int32_t index,std::int32_t old,std::int32_t value){
-        report.value=value;
-        if(old==value)return;
-        call(cb.notify,owner);
-        call(cb.store,owner,index,value);
-        ++report.changed_slots;
-    };
-    try {
-        ++report.attempted;
-        if(!cb.live(context,owner))return finish(abi::AmmoRejected);
-        ++report.delivered;
-        if(in.operation==abi::AmmoGetCount||in.operation==abi::AmmoRemove){
-            std::int32_t max=sin_port::original_ammo::original_max_carry(in.index);
-            if(cb.max_count)call(cb.max_count,in.index,&max);
-            if(max==-2){
-                report.infinite=1;
-                if(in.operation==abi::AmmoGetCount){report.value=999;return finish(abi::AmmoRead);}
-                return finish(abi::AmmoUnchanged);
-            }
-            const auto old=read(in.index);
-            if(in.operation==abi::AmmoGetCount){report.value=old;return finish(abi::AmmoRead);}
-            // Native subtract wraps as a DWORD, then clamps using signed
-            // JLE. Explicit unsigned arithmetic avoids C++ signed UB.
-            const auto raw=static_cast<std::uint32_t>(old)-static_cast<std::uint32_t>(in.amount);
-            const auto value=(raw&0x80000000u)?0:static_cast<std::int32_t>(raw);
-            set(in.index,old,value);
-        }else if(in.operation==abi::AmmoSet){
-            set(in.index,read(in.index),in.amount);
-        }else{
-            for(std::int32_t i=0;i<static_cast<std::int32_t>(abi::ammo_slots);++i)set(i,read(i),0);
-        }
-    }catch(...){return finish(abi::AmmoUncertain);}
-    return finish(report.changed_slots?abi::AmmoChanged:abi::AmmoUnchanged);
+    return magcore::combat_ammo(magnum_core_runtime(),active_level(owner.epoch),owner,input,host,context,out);
 }
 const abi::CombatAmmoApi ammo_api{abi::ammo_version,sizeof(abi::CombatAmmoApi),&combat_ammo};
 
@@ -1716,10 +1631,9 @@ MapEntity* find_magnum(abi::MapEntityRef ref) noexcept {
 // Narrow synchronous nesting: an actual game firing callback can
 // call this exact weapon's impact handler. No other mutation or
 // recursive impact is enabled, and the outer guard is restored.
-MapEntity* magnum_impact_target=nullptr;
 bool magnum_impact_active=false;
 struct MagnumImpactWindow {
-    MapEntity* prior=magnum_impact_target;
+    const void* prior=magnum_impact_target;
     explicit MagnumImpactWindow(MapEntity* e) noexcept {magnum_impact_target=e;}
     ~MagnumImpactWindow(){magnum_impact_target=prior;}
 };
@@ -1858,135 +1772,9 @@ const abi::MagnumApi magnum_api{abi::magnum_version,sizeof(abi::MagnumApi),
 int SIN_FIXED_CALL magnum_secondary(abi::MapEntityRef ref,const abi::MagnumSecondaryObservation* input,
         const abi::MagnumSecondaryHost* host,void* context,abi::MagnumSecondaryReport* out) noexcept {
     if(!out)return 0;
-    abi::MagnumSecondaryReport report{};
     auto* e=find_magnum(ref);
-    const auto finish=[&](std::uint32_t code) noexcept {
-        report.code=code;report.needs_resync=e&&e->magnum_uncertain?1u:0u;
-        *out=report;return 1;
-    };
-    if(reading_engine_skill||!e||e->weapon_resync||e->magnum_uncertain||!input||
-       input->owner_present>1||!host||host->version!=abi::magnum_secondary_version||
-       host->size!=sizeof(*host)||!host->query||!host->effect||!host->fire)
-        return finish(abi::MagSecondaryRejected);
-    const auto in=*input;
-    if(in.owner_present&&(!valid_launch_ref(in.owner,ref.epoch)||in.owner.index==ref.index))
-        return finish(abi::MagSecondaryRejected);
-    const auto cb=*host;
-    OutputScope scope;
-    const auto q=[&](std::uint32_t op,std::uint32_t arg=0u){
-        abi::MagnumSecondaryValue v{};
-        ++report.queries_attempted;
-        AmmoWindow window(in.owner,op==abi::MagSecondaryReserveCount?abi::AmmoGetCount:0xffffffffu);
-        if(!cb.query(context,ref,in.owner,op,arg,&v))throw 1;
-        ++report.queries_delivered;return v;
-    };
-    const auto boolean=[&](std::uint32_t op){
-        const auto v=q(op).integer;
-        if(v!=0&&v!=1)throw 1;
-        return v!=0;
-    };
-    const auto real=[&](std::uint32_t op,std::uint32_t arg=0u){
-        const float v=q(op,arg).real;
-        if(!std::isfinite(v))throw 1;
-        return v;
-    };
-    const auto vector=[&](std::uint32_t op,std::uint32_t arg=0u){
-        const auto v=q(op,arg).vector;
-        if(!finite_vector(v))throw 1;
-        return v;
-    };
-    const auto effect=[&](std::uint32_t op,std::int32_t word=0,float f=0.f,
-                          abi::NpcSpread v={},std::int32_t extra=0){
-        const abi::MagnumSecondaryValue value{word,f,v};
-        ++report.effects_attempted;
-        AmmoWindow window(in.owner,op==abi::MagSecondaryDebitReserve?abi::AmmoRemove:0xffffffffu);
-        if(!cb.effect(context,ref,in.owner,op,&value,extra))throw 1;
-        ++report.effects_delivered;
-    };
-    const auto deadline=[&](float interval){
-        const float value=static_cast<float>(static_cast<double>(interval)+real(abi::MagSecondaryClock));
-        if(!std::isfinite(value))throw 1;
-        return value;
-    };
-    try {
-        if(boolean(abi::MagSecondaryUsesClip)&&q(abi::MagSecondaryReadClip).integer==0){
-            effect(abi::MagSecondaryEmpty);return finish(abi::MagSecondaryEmptyClip);
-        }
-        // Retail dereferences the owner later even on the fallback
-        // branch. Refuse a missing live owner rather than emulate a crash.
-        if(!in.owner_present)return finish(abi::MagSecondaryRejected);
-        const bool direct=boolean(abi::MagSecondaryOwnerCapable);
-        effect(abi::MagSecondaryEvent,3,0.f,{},0);
-        effect(abi::MagSecondaryActivity,q(abi::MagSecondarySelection).integer);
-        const float interval=real(abi::MagSecondaryInterval,in.timing_arg);
-        effect(abi::MagSecondaryPrimaryTimer,0,deadline(interval));
-        effect(abi::MagSecondarySecondaryTimer,0,deadline(interval));
-        if(direct){
-            effect(abi::MagSecondaryOwnerFire);
-            effect(abi::MagSecondaryOwnerAnimation,5);
-        }
-        auto& record=report.record;
-        record.shots=1;record.weapon=ref;record.tracer_frequency=1;
-        record.distance=56755.83984375f;record.force_scale=1.f;
-        record.origin=vector(abi::MagSecondaryOrigin);
-        record.direction=direct?vector(abi::MagSecondaryDirectVector,0x3db27eb6u):
-            vector(abi::MagSecondaryFallbackVector);
-        if(direct){
-            if(boolean(abi::MagSecondaryUsesClip)){
-                const auto clip=q(abi::MagSecondaryReadClip).integer;
-                // Original signed minimum, even if the host reports
-                // negative values. The original subtract helper owns
-                // wrap/dirty notification, not this record.
-                record.shots=clip<1?clip:1;
-                effect(abi::MagSecondaryDebitClip,record.shots);
-            }else{
-                auto type=q(abi::MagSecondaryAmmoType).integer;
-                const auto count=q(abi::MagSecondaryReserveCount,static_cast<std::uint32_t>(type)).integer;
-                if(record.shots>=count){
-                    type=q(abi::MagSecondaryAmmoType).integer;
-                    record.shots=q(abi::MagSecondaryReserveCount,static_cast<std::uint32_t>(type)).integer;
-                }
-                type=q(abi::MagSecondaryAmmoType).integer;
-                effect(abi::MagSecondaryDebitReserve,record.shots,0.f,{},type);
-            }
-        }
-        record.ammo_type=q(abi::MagSecondaryAmmoType).integer;
-        record.spread=vector(abi::MagSecondarySpread);
-        if(direct&&!boolean(abi::MagSecondaryZoomed)){
-            if(static_cast<std::uint32_t>(q(abi::MagSecondaryOwnerFlags).integer)&0x800u)
-                effect(abi::MagSecondaryOwnerFlagHelper);
-            const auto v=vector(abi::MagSecondaryAuxVector);
-            // Exact f32 stores of the game's auxiliary point. This
-            // field is not assigned a guessed source-level name.
-            record.aux_position={
-                static_cast<float>(record.origin.x+static_cast<float>(v.x*4.f)),
-                static_cast<float>(record.origin.y+static_cast<float>(v.y*4.f)),
-                static_cast<float>(record.origin.z+static_cast<float>(v.z*4.f))};
-            if(!finite_vector(record.aux_position))throw 1;
-            record.aux_enabled=1;
-        }
-        {
-            MagnumImpactWindow window(e);
-            report.fire_attempted=1;
-            if(!cb.fire(context,in.owner,&record))throw 1;
-            report.fire_delivered=1;
-            if(e->magnum_uncertain)throw 1;
-        }
-        if(direct){
-            effect(abi::MagSecondaryFeedback,6);
-            auto angles=vector(abi::MagSecondaryOwnerAngles);
-            const auto r1=q(abi::MagSecondaryRandomInt).integer;
-            const auto r2=q(abi::MagSecondaryRandomInt).integer;
-            if(r1< -1||r1>1||r2< -1||r2>1)throw 1;
-            angles.x+=static_cast<float>(r1);angles.y+=static_cast<float>(r2);angles.z=0.f;
-            if(!finite_vector(angles))throw 1;
-            effect(abi::MagSecondaryAngleHelper,0,0.f,angles);
-            const auto punch=real(abi::MagSecondaryRandomFloat);
-            if(punch< -2.f||punch>2.f)throw 1;
-            effect(abi::MagSecondaryPunch,0,0.f,{-8.f,punch,0.f});
-        }
-    }catch(...){e->magnum_uncertain=true;return finish(abi::MagSecondaryUncertain);}
-    return finish(abi::MagSecondaryCompleted);
+    const magcore::WeaponAccess weapon{e,e?&e->magnum_uncertain:nullptr,e&&e->weapon_resync};
+    return magcore::magnum_secondary(magnum_core_runtime(),weapon,ref,input,host,context,out);
 }
 const abi::MagnumSecondaryApi magnum_secondary_api{abi::magnum_secondary_version,
     sizeof(abi::MagnumSecondaryApi),&magnum_secondary};
