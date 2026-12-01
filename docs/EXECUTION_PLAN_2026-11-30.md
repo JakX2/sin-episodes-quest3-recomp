@@ -1,6 +1,6 @@
-# SiN Episodes executable-independence and Quest feasibility execution plan
+# SiN Episodes Android and Meta Quest 3 execution plan
 
-**Adopted:** 2026-11-30  
+**Adopted:** 2026-11-30 · **Objective clarified:** 2026-12-01  
 **Canonical, editable task tracker:** [GitHub issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874)  
 **Applies to:** Original `server.dll`/`client.dll` recovery, native Windows reconstruction, Android/Quest 3 feasibility, and mainline integration.
 
@@ -8,7 +8,11 @@
 
 ## Project objective
 
-Recover *the actual gameplay behavior* of 2006 SiN Episodes: Emergence into independently compiled and increasingly **independently state-owning** game code. Establish Windows correctness using the original compatible Source engine, then prove a usable ARM64/Quest engine integration path. This is not a game rewrite with similar mechanics.
+**Objective:** Run the original SiN Episodes: Emergence campaign on ARM64 Android and Meta Quest 3 using each player's lawfully owned retail assets. Deliver a flat-screen Android gameplay build as the preferred first device milestone, then Quest 3 VR with native controller input, stereo rendering and usable performance. Flat-screen Android is a deliberate engineering milestone, not an absolute technical prerequisite to a VR-first engine path.
+
+**Means:** Recover actual 2006 game behavior into independently compiled, independently state-owning client and server code. Windows and the compatible original Source engine are the behavioral verification platform, not the final product. Engine availability and custom ARM64 module invocation are the critical path. This is not a remake with similar mechanics.
+
+**Target to pin:** record the authorized engine revision, SDK/header set, compiler/NDK and module ABI in `research/quest/ENGINE_FEASIBILITY.md`. The current engine target is UNSELECTED and Q0 is BLOCKED. Keep portable game logic separate from engine and platform ABI adapters.
 
 **A successful subsystem removes original DLL behavior/state dependencies for a scoped runtime path** and demonstrates that path actually executing under an engine. Independent compiled wrappers that still read original mutable state are intermediate results, not full independence.
 
@@ -16,18 +20,18 @@ Recover *the actual gameplay behavior* of 2006 SiN Episodes: Emergence into inde
 
 | Priority | Track | Near-term deliverable | Acceptance evidence |
 |---|---|---|---|
-| P0, immediately | **Quest engine source/ABI feasibility** | Evidence-backed engine candidate matrix and build/modify decision | Android engine source/permissions/build/test-hook proven, or exact blockers recorded |
+| P0, immediately | **Android engine source/ABI feasibility (critical path)** | Evidence-backed engine candidate matrix and build/modify decision | Android engine source/permissions/build/test-hook proven, or exact blockers recorded |
 | P1, engine-dependent | **Original SiN content smoke test** | One owner-held original SiN map + dependency/compatibility report | Runtime log of map/asset load and explicit limits; geometry ≠ gameplay |
 | P2, in parallel | **Native Windows Magnum vertical slice** | Coherent fire, ammo, hit/damage and associated *owned state* through native compiled code | Real-engine invocation traces and zero retail game-DLL calls/reads/writes **inside that scoped implementation** |
-| P3, after engine access | **ARM64 game module integration** | Engine actually invokes custom ARM64 callback, then Magnum path on device | Reproducible build, target-device run, verified callback/gameplay path |
-| P4, parallel | **Safe repository convergence** | Tested integration branch and mainline migration plan | Merge-base audit, 29 diverged main commits accounted for, tests pass, no history loss |
+| P3, after engine access | **ARM64 game module integration** | Engine invokes custom ARM64 callback, then Magnum path on flat-screen Android and Quest 3 VR | Reproducible device builds, verified callback and gameplay, measured VR input/performance |
+| P4, parallel | **Safe repository convergence** | Tested integration branch and mainline migration plan | Merge-base audit, all divergent main commits accounted for, tests pass, no history loss |
 | P5, later | **Campaign reconstruction** | Other weapons, player/entity systems, active network/serialization, HUD, save/load, Grunt/AI, scripted campaign, VR input/performance | Reproducible gameplay on real targets; no synthetic-only completion claims |
 
 ### First hard gate: the Android engine must actually be available
 
 [SourceVR](https://github.com/tinsarfal/SourceVR)'s public README currently supports **content mods**, not drop-in custom `client.dll`/`server.dll` code; its publicly browsable root does not supply an engine source tree (checked 2026-11-30). [Valve's Source SDK 2013](https://github.com/ValveSoftware/source-sdk-2013) has game code but is **not proof** of an Android-ready compatible SiN engine. Find source availability/license/build details first. Do not write a speculative ARM64 loader for an unverified engine interface.
 
-Record evidence in `research/quest/ENGINE_FEASIBILITY.md`, including engine revision, permitted use, ABI/module mechanism, Android build reproducibility and blockers. If there is no modifiable engine, keep Windows native recovery moving and record Quest as blocked instead of claiming it's on track.
+Record evidence in `research/quest/ENGINE_FEASIBILITY.md`, including engine revision, permitted use, ABI/module mechanism, Android build reproducibility and blockers. If there is no authorized modifiable Android engine, keep Windows game-code recovery moving as a parallel means to the Android/Quest objective, not as a substitute deliverable. Seek a maintainer-supported custom module path; if unavailable, evaluate other engines with lawful provenance. Do not equate ARM64 library compilation or WebXR with Android-native gameplay.
 
 ### First meaningful gameplay target: Magnum
 
@@ -36,7 +40,11 @@ Use the original retail Windows game as a behavioral oracle in a **disposable ow
 Acceptance has separate gates:
 - **W1:** real engine invokes owned Magnum behavior/state; within the scoped implementation, no original `server.dll`/`client.dll` calls, reads, or writes remain. Scope and unrelated runtime dependencies must be enumerated precisely.
 - **W2:** active network/prediction/client feedback is exercised, not just copied metadata, and compared to original behavior.
-- **Q2/Q3:** an Android engine **actually invokes** independent ARM64 game code and later executes the corresponding path on device. Loading assets alone is not enough.
+- **Q0:** authorized usable Android engine, documented custom module mechanism, pinned SDK/ABI and reproducible build.
+- **Q1:** original owner-held map loads on the selected engine with an itemized compatibility report.
+- **Q2:** Android engine actually invokes independent ARM64 game code on device, with versioned runtime evidence.
+- **Q3:** the corresponding Magnum gameplay path runs on device; establish the flat-screen Android milestone first where practical, then verify the Quest 3 VR path. Record each separately. Loading assets alone is not enough.
+- **Final acceptance:** the original campaign is playable on Android and in Quest 3 VR with owner assets, correct gameplay, save/load, input, audio/visual feedback and device performance. W1/W2 remain Windows verification gates, not final product milestones.
 
 ### Repo convergence: treat the branch history carefully
 
@@ -55,9 +63,9 @@ Never publish retail executable bytes/DLLs, source disassembly dumps, licensed g
 ## Instructions to the next contributor / scheduled engineering session
 
 1. **Open [issue #1874](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874) first.** Review recent comments/checklist status, `main` and the latest active feature PR; avoid duplicate work.
-2. Choose the **highest-priority unblocked gate**. Engine feasibility first; otherwise independently executable Magnum code/tests. Do not stall unrelated Windows work solely because Quest engine source is unavailable.
+2. Choose the **highest-priority unblocked gate**. Prioritize authorized Android engine access/ABI and real device execution; while Q0 is blocked, advance the Windows behavioral oracle and owned gameplay toward W1/W2. Count a test only as evidence for a named dependency/gate. Do not pursue perfect Windows independence as an end in itself or stall portable recovery solely because engine access is unavailable.
 3. Produce an actual deliverable: code + test, verified engine candidate/build, owner test kit, or written compatibility experiment with negative results. Keep scope finite and reversible.
 4. Record original vs owned dependency boundary, test/CI outcomes, exact branch and commit, and what remains **unproven**.
 5. Update issue #1874 with a concise evidence-backed session log and next unblocker. Only check off criteria with actual acceptance evidence. The issue is the persistent memory across separate chats and autonomous runs.
 
-**Next immediate actions:** establish modifiable Android engine availability and document Q0; independently test Phase 1856 `IsRestoring()` actual real-game invocation during save/load; trace the Magnum path and select the first owned state/function cluster; inventory integration conflicts between main and the cumulative branch.
+**Next immediate actions:** request maintainer guidance on the custom Android game-module path and permitted access; evaluate lawful alternatives if unavailable; record the exact SDK/ABI only when verified. In parallel, use the validated owner-test package for the original Windows save/load invocation and progress the actual Magnum gameplay/active-networking ownership boundary. Preserve the tested main-reconciled integration baseline. Do not substitute new metadata counts for gameplay evidence.

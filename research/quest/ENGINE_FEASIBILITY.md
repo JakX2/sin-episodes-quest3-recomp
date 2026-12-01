@@ -1,9 +1,13 @@
-# Quest engine feasibility / Q0 — 2026-12-01
+# Android and Quest engine feasibility / Q0 — 2026-12-01
 
 **Decision: BLOCKED.** The project has no verified, authorized and reproducible
 Android/Quest Source engine build that accepts an independently built SiN
 game module. Continue Windows W1 in parallel. This is a feasibility decision
 and not a claim that SourceVR itself fails to run its supported games.
+
+**End target:** original SiN campaign on Android ARM64, then Quest 3 VR using owner-held assets. Flat-screen Android is the preferred first milestone; a compatible VR-first engine is also acceptable if it can meet both product goals. Windows is the verification platform, not the primary product.
+
+**Target pin:** UNSELECTED. Engine revision, SDK/headers, custom-module ABI, toolchain/NDK, engine license and authorized access are unresolved. The current portable ARM64 library is not a game module linked to a verified engine.
 
 ## Pinned upstream evidence
 
@@ -37,5 +41,4 @@ or game bytes were imported.
    Existing PE32 object layout and vtable indices are not ARM64 ABI.
 
 If the SourceVR maintainer can provide an authorized integration path, revise
-this decision on new evidence. If not, Windows native recovery remains the
-primary deliverable. See [master plan](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874).
+this decision on new evidence. Otherwise assess further lawful Android engine candidates; do not assume that a publicly available fork is authorized or compatible. Windows recovery remains an intermediate verification and portable-code workstream, not a substitute for Android/Quest delivery. See [master plan](https://github.com/JakX2/sin-episodes-quest3-recomp/issues/1874).
