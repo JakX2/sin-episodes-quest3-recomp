@@ -21,6 +21,8 @@ FILES={
     "factory":SRC/"factory_proxy.c",
     "native":PC/"tests/test_native_init_witness_phase1828.c",
     "owner":PC/"Invoke-OwnerSiNStartupTrace.ps1",
+    "wrapper":PC/"Invoke-OwnerSiNHybridBootPhase1831.ps1",
+    "wrapper_test":PC/"tests/Test-OwnerSiNHybridBootPhase1834.ps1",
     "workflow":ROOT/".github/workflows/sin-owner-windows-boot-state-phase1831.yml",
 }
 REQUIRED={
@@ -75,6 +77,18 @@ REQUIRED={
         "ORIGINAL_SERVER_IS_RESTORING_NOT_CALLED:",
         "ORIGINAL_SERVER_IS_RESTORING_UNPROVEN:",
     ),
+    "wrapper":(
+        "[switch]$RecompileServerIsRestoring,",
+        "if ($RecompileServerIsRestoring -and -not $InitWitness)",
+        "RecompileServerIsRestoring requires InitWitness",
+        "if ($RecompileServerIsRestoring) { $params['RecompileServerIsRestoring']=$true }",
+    ),
+    "wrapper_test":(
+        "Restoring method must be off by default",
+        "Phase1856 restoring option lost",
+        "Restoring-only request enabled unrelated options",
+        "Unsafe restoring opt-in staged before authentication prerequisite",
+    ),
     "workflow":(
         "audit_sin_server_is_restoring_phase1856.py",
         "sin_phase1828_native_original_init_witness",
@@ -102,6 +116,9 @@ def main():
     assert "g_server_restoring_byte=NULL;" in runtime
     assert "g_witness.role_server" in runtime
     assert 'server-slot24-recompiled-called' in runtime
+    wrapper=FILES["wrapper"].read_text()
+    assert wrapper.index("if ($RecompileServerIsRestoring -and -not $InitWitness)") < wrapper.index("& $stager -Action Install")
+    assert wrapper.index("if ($RecompileServerIsRestoring) { $params['RecompileServerIsRestoring']=$true }") < wrapper.index("& $launcher @params")
     owner=FILES["owner"].read_text()
     assert len(owner.splitlines())<1000
     assert owner.count("function Format-SiNOwnerExitDiagnostic {")==1

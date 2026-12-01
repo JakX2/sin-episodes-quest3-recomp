@@ -72,7 +72,7 @@ Write-Output ("MOCK_STAGE_ACTION: "+$Action)
 param(
   [string]$GameBin,[string]$GameExecutable,[string]$GameArguments,
   [switch]$DisposableTestCopyConfirmed,[switch]$InitWitness,
-  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$CaptureOwnedNetworkProperties,[switch]$PublishClientClassList,[switch]$PublishServerClassList,[switch]$MirrorServerClassIds,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
+  [switch]$RecompileClientSlot29,[switch]$RecompileClientGetAllClasses,[switch]$RecompileServerGetAllClasses,[switch]$RecompileServerTickInterval,[switch]$RecompileServerIsRestoring,[switch]$CaptureClassRegistry,[switch]$BuildOwnedClassDescriptors,[switch]$BuildOwnedNetworkTableRoots,[switch]$CaptureOwnedNetworkProperties,[switch]$PublishClientClassList,[switch]$PublishServerClassList,[switch]$MirrorServerClassIds,[switch]$ObservePostAssignmentServerClassIds,[switch]$ObserveEngineModules,[int]$BootObservationSeconds
 )
 [pscustomobject]@{
   GameBin=$GameBin
@@ -84,6 +84,7 @@ param(
   RecompileClientGetAllClasses=[bool]$RecompileClientGetAllClasses
   RecompileServerGetAllClasses=[bool]$RecompileServerGetAllClasses
   RecompileServerTickInterval=[bool]$RecompileServerTickInterval
+  RecompileServerIsRestoring=[bool]$RecompileServerIsRestoring
   CaptureClassRegistry=[bool]$CaptureClassRegistry
   BuildOwnedClassDescriptors=[bool]$BuildOwnedClassDescriptors
   BuildOwnedNetworkTableRoots=[bool]$BuildOwnedNetworkTableRoots
@@ -129,6 +130,7 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
   Assert-True ($record.GameArguments -ceq $expected) 'Computed GameInfo -game arguments were lost or reordered'
   Assert-True ($record.InitWitness -and $record.ObserveEngineModules -and $record.DisposableTestCopyConfirmed) 'Opt-in observability parameters were lost'
   Assert-True (!$record.PublishClientClassList -and !$record.PublishServerClassList -and !$record.MirrorServerClassIds -and !$record.CaptureOwnedNetworkProperties) 'Publication, ID mirror and prop capture must be off by default'
+  Assert-True (!$record.RecompileServerIsRestoring) 'Restoring method must be off by default'
   Assert-True ($record.BootObservationSeconds -eq 3) 'Observation duration was lost'
   $changes=@(Read-Events $eventFile)
   Assert-True ($changes.Count -eq 1 -and $changes[0] -eq 'Install') 'Default boot must stage once and never auto-restore'
@@ -200,6 +202,21 @@ Write-Output 'MOCK_LAUNCH_ONLY: original game executable never invoked'
     & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -RecompileServerTickInterval -DisposableTestCopyConfirmed
   } 'requires InitWitness'
   Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Unsafe tick interval opt-in staged before original authentication'
+
+  # Phase1856: forward the existing opt-in, but reject before Install
+  # when InitWitness is absent. Mock launch only, no original game.
+  Reset-Events $eventFile $launchFile
+  & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -InitWitness -RecompileServerIsRestoring -DisposableTestCopyConfirmed | Out-Null
+  $record=Get-Content -LiteralPath $launchFile -Raw | ConvertFrom-Json
+  Assert-True ($record.InitWitness -and $record.RecompileServerIsRestoring) 'Phase1856 restoring option lost'
+  Assert-True (!$record.RecompileServerTickInterval -and !$record.RecompileClientSlot29 -and !$record.PublishClientClassList -and !$record.PublishServerClassList) 'Restoring-only request enabled unrelated options'
+  $changes=@(Read-Events $eventFile)
+  Assert-True ($changes.Count -eq 1 -and $changes[0] -eq 'Install') 'Restoring opt-in did not stage exactly once'
+  Reset-Events $eventFile $launchFile
+  Expect-Error {
+    & $launcher -GameBin $gameBin -GameExecutable $gameExe -ProxyBin $proxyBin -RecompileServerIsRestoring -DisposableTestCopyConfirmed
+  } 'requires InitWitness'
+  Assert-True ((@(Read-Events $eventFile)).Count -eq 0 -and !(Test-Path -LiteralPath $launchFile)) 'Unsafe restoring opt-in staged before authentication prerequisite'
 
   # Phase1839 class registry snapshot is read-only and requires BOTH
   # class getter opt-ins plus InitWitness before staging any game DLL.

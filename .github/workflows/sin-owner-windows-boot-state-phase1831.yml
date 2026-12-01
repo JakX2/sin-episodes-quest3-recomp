@@ -1,5 +1,13 @@
 name: SiN Phase1831 real owner Windows hybrid boot source status and reversible staged launcher
 on:
+  push:
+    branches:
+      - staging/sin-owner-restoring-20261201
+    paths:
+      - 'pc/windows_x86_proxy/Invoke-OwnerSiNHybridBootPhase1831.ps1'
+      - 'pc/windows_x86_proxy/tests/Test-OwnerSiNHybridBootPhase1834.ps1'
+      - 'research/tools/audit_sin_server_is_restoring_phase1856.py'
+      - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'
   pull_request:
     paths:
       - '.github/workflows/sin-owner-windows-boot-state-phase1831.yml'

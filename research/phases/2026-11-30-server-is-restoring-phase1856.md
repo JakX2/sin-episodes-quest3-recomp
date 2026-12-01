@@ -36,3 +36,20 @@ The same portable production branch preserves all existing x86 Source fake-init,
 The original-game test of **Phase1856 is not yet performed**. Once all six CI suites pass, prepare a reversible Windows source-built PE32/i386 owner kit, using the same staged restore guarantees and exact source SHA guard. Owner should run save/load during a normal disposable game session to see whether Source invokes slot24 and check that gameplay is unaffected.
 
 Even a confirmed original-game invocation only verifies **one additional independently compiled server function**. Full recompiled native Windows DLLs without retail binaries will additionally need independent game Init, gameplay/entity creation, AI/weapon/movement behavior, active Send/Recv table graphs, serializers and callback ABI parity; Android/Quest 3 will then require platform adaptation beyond these Windows-source shims.
+
+
+## Owner wrapper follow-up (2026-12-01)
+
+The actual lower-level owner runner already supports the Phase1856
+opt-in. The higher-level reversible hybrid wrapper previously omitted
+it, so that entrypoint could not request the existing test. This change
+adds the same explicit switch and forwards it only when requested;
+requires InitWitness before staging; keeps every other option and
+default unchanged. Mock-launch tests check positive forwarding, default
+off, no unrelated options and refusal before staging without InitWitness.
+The source audit checks the wrapper guards/order. No native production
+method or original byte was changed. A focused original-free owner CI
+run is required for this staging branch before distributing an owner kit.
+The real game invocation and state ownership remain unproven. Do not
+test on an unbacked-up retail installation. Keep original-state borrowing
+explicit and use the existing reversible disposable-copy procedure.

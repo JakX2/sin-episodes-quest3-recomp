@@ -25,6 +25,7 @@ param(
   [switch]$RecompileClientGetAllClasses,
   [switch]$RecompileServerGetAllClasses,
   [switch]$RecompileServerTickInterval,
+  [switch]$RecompileServerIsRestoring,
   [switch]$CaptureClassRegistry,
   [switch]$BuildOwnedClassDescriptors,
   [switch]$BuildOwnedNetworkTableRoots,
@@ -67,6 +68,11 @@ if ($CaptureClassRegistry -and
      -not $RecompileClientGetAllClasses -or
      -not $RecompileServerGetAllClasses)) {
   throw 'CaptureClassRegistry requires InitWitness, RecompileClientGetAllClasses, and RecompileServerGetAllClasses'
+}
+# Phase1856 already exists in the lower-level runner. Refuse before
+# staging anything when its required authenticated Init option is absent.
+if ($RecompileServerIsRestoring -and -not $InitWitness) {
+  throw 'RecompileServerIsRestoring requires InitWitness: exact original server SHA and slot24 source gate'
 }
 if ($RecompileServerTickInterval -and -not $InitWitness) {
   throw 'RecompileServerTickInterval requires InitWitness: exact original server SHA and engine CommandLine API must be verified'
@@ -153,6 +159,7 @@ try {
   if ($RecompileClientGetAllClasses) { $params['RecompileClientGetAllClasses']=$true }
   if ($RecompileServerGetAllClasses) { $params['RecompileServerGetAllClasses']=$true }
   if ($RecompileServerTickInterval) { $params['RecompileServerTickInterval']=$true }
+  if ($RecompileServerIsRestoring) { $params['RecompileServerIsRestoring']=$true }
   if ($CaptureClassRegistry) { $params['CaptureClassRegistry']=$true }
   if ($BuildOwnedClassDescriptors) { $params['BuildOwnedClassDescriptors']=$true }
   if ($BuildOwnedNetworkTableRoots) { $params['BuildOwnedNetworkTableRoots']=$true }
