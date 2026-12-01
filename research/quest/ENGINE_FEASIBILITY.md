@@ -7,7 +7,24 @@ and not a claim that SourceVR itself fails to run its supported games.
 
 **End target:** original SiN campaign on Android ARM64, then Quest 3 VR using owner-held assets. Flat-screen Android is the preferred first milestone; a compatible VR-first engine is also acceptable if it can meet both product goals. Windows is the verification platform, not the primary product.
 
-**Target pin:** UNSELECTED. Engine revision, SDK/headers, custom-module ABI, toolchain/NDK, engine license and authorized access are unresolved. The current portable ARM64 library is not a game module linked to a verified engine.
+**Target pin:** intended family = Source SDK 2013-compatible singleplayer Source; preferred device runtime = SourceVR. Proposed desktop reference = Valve SDK `singleplayer` commit `77567eb4bce8d7b6b7f73e929fcde3a331c0216e`. Exact SourceVR-compatible SDK, ABI, build/toolchain and permissions remain unresolved. The current portable ARM64 library is not a game module linked to a verified engine.
+
+## Existing interface evidence and reference selection
+
+The owner describes SourceVR as derived from the Android Shield HL2/Portal implementation. This lineage is owner-reported; the exact upstream source revision is not independently established.
+
+| Evidence | Client | Server | Scope |
+|---|---|---|---|
+| Original SiN 2006 | VClient011 | ServerGameDLL003 | Archived original PE32 evidence |
+| SourceVR 0.5.5 (seven archived profiles) | VClient017 | ServerGameDLL010; engine tries 010–004 | Archived SHA-pinned AArch64 registration/loader evidence, not a new binary scan |
+| [SDK 2013 singleplayer eiface.h](https://github.com/ValveSoftware/source-sdk-2013/blob/77567eb4bce8d7b6b7f73e929fcde3a331c0216e/src/public/eiface.h) and [cdll_int.h](https://github.com/ValveSoftware/source-sdk-2013/blob/77567eb4bce8d7b6b7f73e929fcde3a331c0216e/src/public/cdll_int.h) | VClient017 | ServerGameDLL009 | Proposed desktop reference; names fit archived request range, not verified ABI |
+| [SDK 2013 master eiface.h](https://github.com/ValveSoftware/source-sdk-2013/blob/3e957b70b167929f120360115d359d1ecb4c1699/src/public/eiface.h) and [cdll_int.h](https://github.com/ValveSoftware/source-sdk-2013/blob/3e957b70b167929f120360115d359d1ecb4c1699/src/public/cdll_int.h) | VClient017 | ServerGameDLL012 | Current public header revision is not a direct version match |
+
+Existing [factory evidence](../phases/sin-sourcevr-055-native-game-factory-abi.md), [loader evidence](../phases/sin-sourcevr-055-native-engine-module-loader.md), [vtable topology](../phases/sin-sourcevr-055-real-game-vtable-topology.md) and [native probe limitations](../../docs/SOURCEVR_NATIVE_MODULE_PROBE_NOV07.md) establish the archived module boundary and explicitly do not establish authorized custom module deployment. No new APK extraction is needed to answer the historical interface-name question.
+
+The singleplayer [license](https://github.com/ValveSoftware/source-sdk-2013/blob/77567eb4bce8d7b6b7f73e929fcde3a331c0216e/LICENSE) describes modified Valve games. Confirm applicable permissions for SiN integration before incorporating/distributing SDK-derived code. Do not equate matching interface names with binary compatibility or permission.
+
+The desktop test bed should validate the actual SDK Base 2013 Singleplayer engine, owner map compatibility, and entity registration before attempting an ARM64 game module. The 49-classname/43-server-class [HL2 runtime crosswalk](../2026-11-04-original-dll/reports/SiN_Original_Missing_Entity_Code_Crosswalk_DeepDive_17.md) is a useful first backlog; it is not the complete SDK class gap. No complete class-gap count is newly verified here.
 
 ## Pinned upstream evidence
 

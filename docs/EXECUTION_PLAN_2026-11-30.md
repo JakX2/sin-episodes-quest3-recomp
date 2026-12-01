@@ -12,7 +12,7 @@
 
 **Means:** Recover actual 2006 game behavior into independently compiled, independently state-owning client and server code. Windows and the compatible original Source engine are the behavioral verification platform, not the final product. Engine availability and custom ARM64 module invocation are the critical path. This is not a remake with similar mechanics.
 
-**Target to pin:** record the authorized engine revision, SDK/header set, compiler/NDK and module ABI in `research/quest/ENGINE_FEASIBILITY.md`. The current engine target is UNSELECTED and Q0 is BLOCKED. Keep portable game logic separate from engine and platform ABI adapters.
+**Target to pin:** record the authorized engine revision, SDK/header set, compiler/NDK and module ABI in `research/quest/ENGINE_FEASIBILITY.md`. The intended engine family is Source SDK 2013-compatible single-player Source, with SourceVR as the preferred Android/Quest runtime. Pin Valve's public `singleplayer` revision `77567eb4bce8d7b6b7f73e929fcde3a331c0216e` as a **desktop reference candidate**, not as a verified SourceVR ABI or granted license. The exact Android SDK/ABI remains UNVERIFIED and Q0 is BLOCKED. Keep portable game logic separate from engine and platform ABI adapters.
 
 **A successful subsystem removes original DLL behavior/state dependencies for a scoped runtime path** and demonstrates that path actually executing under an engine. Independent compiled wrappers that still read original mutable state are intermediate results, not full independence.
 
@@ -32,6 +32,19 @@
 [SourceVR](https://github.com/tinsarfal/SourceVR)'s public README currently supports **content mods**, not drop-in custom `client.dll`/`server.dll` code; its publicly browsable root does not supply an engine source tree (checked 2026-11-30). [Valve's Source SDK 2013](https://github.com/ValveSoftware/source-sdk-2013) has game code but is **not proof** of an Android-ready compatible SiN engine. Find source availability/license/build details first. Do not write a speculative ARM64 loader for an unverified engine interface.
 
 Record evidence in `research/quest/ENGINE_FEASIBILITY.md`, including engine revision, permitted use, ABI/module mechanism, Android build reproducibility and blockers. If there is no authorized modifiable Android engine, keep Windows game-code recovery moving as a parallel means to the Android/Quest objective, not as a substitute deliverable. Seek a maintainer-supported custom module path; if unavailable, evaluate other engines with lawful provenance. Do not equate ARM64 library compilation or WebXR with Android-native gameplay.
+
+### Source SDK 2013 adaptation (desktop test bed, parallel to Q0)
+
+The project already has archived SourceVR 0.5.5 static evidence: separate AArch64 game modules, native `VClient017` and `ServerGameDLL010`, server fallback through 004, and 47/78 server/client virtual entries. Original SiN exposes 003/011 with 31/48 entries. See the [factory report](../research/phases/sin-sourcevr-055-native-game-factory-abi.md) and [topology report](../research/phases/sin-sourcevr-055-real-game-vtable-topology.md). No direct ABI equivalence is established.
+
+Valve's pinned SDK 2013 singleplayer headers advertise 009/017, unlike current master 012/017. Prefer the singleplayer reference, subject to permission and verified interface behavior. The intended artifact is an independently authored SiN gameplay integration against the chosen SDK base classes, not copied original PE32 objects or a mere factory alias. No complete SDK-based SiN mod tree was identified in the current repository.
+
+- **S0 (new desktop adaptation subgate):** verify permission and exact SDK/engine build, then build and load a minimal independently authored client/server module on Source SDK Base 2013 Singleplayer, using its actual interfaces.
+- **S1:** load an owner-held SiN map in that desktop engine; record missing entity factories, BSP/model/material/script compatibility and datamap/network differences. Prior user HL2 map logs are useful evidence, not proof of this exact SDK revision.
+- **S2:** register the real Magnum/player/ammo entity path and connect recovered portable behavior to actual SDK base-class services; verify original behavior against the Windows 2006 oracle. Track each entity/class separately as evidenced, implemented, SDK-compiled, engine-exercised, original-parity tested, and Android/Quest-exercised.
+- **ARM64 boundary:** keep platform-specific types, pointer layouts, calling conventions, engine lifecycle, save/network adapters outside portable gameplay. Verify selected ARM64 module interface and actual invocation independently under Q0/Q2. Desktop 2013 success does not prove SourceVR compatibility.
+
+S0–S2 are additional adaptation checkpoints, not replacements for Q0–Q3 or W1/W2. Avoid treating every recovered RTTI class as a separately required entity; use map evidence, original factory aliases, and shared SDK base functionality to prioritize.
 
 ### First meaningful gameplay target: Magnum
 

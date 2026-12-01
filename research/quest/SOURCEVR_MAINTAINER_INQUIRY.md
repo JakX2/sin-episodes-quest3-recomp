@@ -1,16 +1,15 @@
-# SourceVR maintainer inquiry (draft, not sent)
+# SourceVR maintainer inquiry (revised draft, not sent)
 
-Hi, I'm working on reconstructing the gameplay code for SiN Episodes: Emergence, with the goal of running the original campaign on Android and Quest 3 using players' own retail assets.
+Hi, I'm working on reconstructing SiN Episodes: Emergence's gameplay into a Source SDK 2013-based game module, with the goal of running the original campaign on ARM64 Android and Quest 3 using players' own retail assets.
 
-Your README mentions that mods with their own client.dll/server.dll aren't supported. Is there a planned or possible path for integrating custom native game code on ARM64 Android?
+We understand that SourceVR's current public mod workflow supports content mods, not custom game code. Is there a supported or planned way to integrate an independently built ARM64 client/server game module based on SDK 2013?
 
-In particular:
-- Which Source engine base and SDK/header revision does SourceVR use, and is there a documented custom game-module ABI?
-- Would you be open to collaborating on a supported module integration path, or providing authorized access to the relevant build interfaces?
-- What licensing and distribution terms would apply?
+- Which singleplayer SDK/header revision and game-module ABI would you recommend targeting?
+- Is there a supported custom module/profile development workflow, or would collaboration with the port maintainers be required?
+- What authorization or upstream permissions would be required? We do not assume the maintainer owns or can license the underlying engine.
 
-We would not distribute retail game binaries or assets. Happy to share the independently authored reconstruction and the current integration evidence.
+Our archived 0.5.5 research indicates VClient017 and ServerGameDLL010; we know this does not establish a compatible SDK build or supported custom loading. We would not redistribute proprietary engine/game binaries or assets. Happy to share our independently authored gameplay reconstruction and test results.
 
 Project: https://github.com/JakX2/sin-episodes-quest3-recomp
 
-This draft requires the project owner to choose a contact channel and send it. No maintainer response or permission is assumed. Record any response in ENGINE_FEASIBILITY.md with its provenance.
+Not sent. No permission, access or maintainer response is assumed.
