@@ -18,7 +18,8 @@ int main() {
     float sample=.25f;
     auto draw=[&](float lo,float hi){assert(lo==0.f&&hi==1.f);++calls;return sample;};
     assert(!chance(0.f,draw) && !chance(-0.f,draw));
-    assert(!chance(std::numeric_limits<float>::quiet_NaN(),draw) && calls==0);
+    assert(!chance(std::numeric_limits<float>::quiet_NaN(),draw) && calls==1);
+    calls=0;
     assert(chance(.25f,draw) && chance(-.25f,draw) && calls==2);
     assert(!chance(.125f,draw) && calls==3);
     v[3].current=2.f; v[4].current=0.f;
@@ -27,6 +28,9 @@ int main() {
     assert(!health_kit(v,draw) && calls==3);
     v[3].current=-1.f;
     assert(health_kit(v,draw) && v[3].current==0.f && calls==3);
+    v[3].current=std::numeric_limits<float>::quiet_NaN();
+    assert(health_kit(v,draw) && std::isnan(v[3].current) && calls==3);
+    v[3].current=0.f;
     v[4].current=.25f;
     assert(health_kit(v,draw) && calls==4);
     v[5].current=.25f; v[8].current=.125f;
