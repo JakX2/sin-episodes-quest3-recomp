@@ -19,6 +19,7 @@ struct FrameObservation {
     std::uint32_t timing_arg=0;
     bool simulating=false,transition_pending=false,secondary_requested=false;
     bool owner_ready=false,reloading=false,holstered=false;
+    bool primary_requested=false; // decoded request, not a raw usercmd bit
 };
 enum class FrameCode {
     Invalid,Paused,NoRequest,NotSelected,OwnerBlocked,Reloading,Holstered,
@@ -38,6 +39,8 @@ inline FrameCode admit_frame(State& weapon,Inventory& inventory,FrameCursor& cur
     const FrameObservation& observed,const a::MagnumSecondaryApi* attack,
     const a::CombatAmmoApi* ammo,const a::MagnumSecondaryHost* host,void* context,
     FrameResult& out) noexcept {
+    // Nested calls must not erase the active invocation's report.
+    if(cursor.busy||weapon.busy||inventory.busy)return FrameCode::Unavailable;
     out={};
     const auto frame=observed;
     const auto finish=[&](FrameCode code) noexcept {out.code=code;return code;};
@@ -70,6 +73,47 @@ inline FrameCode admit_frame(State& weapon,Inventory& inventory,FrameCursor& cur
     cursor.busy=false;
     if(!ok)return finish((weapon.failed||inventory.failed)?FrameCode::Uncertain:FrameCode::Refused);
     if(out.attack.attack.code==a::MagSecondaryEmptyClip)return finish(FrameCode::EmptyClip);
+    return finish(FrameCode::AttackCompleted);
+}
+// Primary uses the same owner cursor as secondary. The caller chooses one
+// decoded attack per event; simultaneous button priority remains unknown.
+struct PrimaryFrameResult {
+    FrameCode code=FrameCode::Invalid;
+    bool attempted=false;
+    PrimaryResult attack{};
+};
+inline FrameCode admit_primary_frame(State& weapon,Inventory& inventory,FrameCursor& cursor,
+    const FrameObservation& observed,const p::PrimaryApi* attack,
+    const a::CombatAmmoApi* ammo,const p::PrimaryHost* host,void* context,
+    PrimaryFrameResult& out) noexcept {
+    if(cursor.busy||weapon.busy||inventory.busy)return FrameCode::Unavailable;
+    out={};
+    const auto frame=observed;
+    const auto finish=[&](FrameCode code) noexcept {out.code=code;return code;};
+    const auto invalid=(std::numeric_limits<std::uint32_t>::max)();
+    if(!frame.owner.epoch||frame.owner.index==invalid||frame.owner.generation==invalid||
+       !same(frame.owner,weapon.owner)||!same(frame.owner,inventory.owner)||
+       !same(frame.owner,cursor.owner)||weapon.weapon.epoch!=frame.owner.epoch||
+       weapon.weapon.index==invalid||weapon.weapon.generation==invalid||
+       weapon.weapon.index==frame.owner.index||!std::isfinite(frame.now)||
+       !std::isfinite(weapon.primary_deadline))return finish(FrameCode::Invalid);
+    if(weapon.failed||inventory.failed)return finish(FrameCode::Unavailable);
+    if(!frame.simulating||frame.transition_pending)return finish(FrameCode::Paused);
+    if(!frame.primary_requested)return finish(FrameCode::NoRequest);
+    if(!same(frame.selected_weapon,weapon.weapon))return finish(FrameCode::NotSelected);
+    if(!frame.owner_ready)return finish(FrameCode::OwnerBlocked);
+    if(frame.reloading)return finish(FrameCode::Reloading);
+    if(frame.holstered)return finish(FrameCode::Holstered);
+    if(!frame.event_id)return finish(FrameCode::Invalid);
+    if(frame.event_id<=cursor.last_attempted)return finish(FrameCode::Duplicate);
+    if(frame.now<weapon.primary_deadline)return finish(FrameCode::Cooldown);
+    cursor.last_attempted=frame.event_id;
+    cursor.busy=true;
+    out.attempted=true;
+    const bool ok=invoke_primary(weapon,inventory,attack,ammo,host,context,out.attack);
+    cursor.busy=false;
+    if(!ok)return finish((weapon.failed||inventory.failed)?FrameCode::Uncertain:FrameCode::Refused);
+    if(out.attack.attack.code==p::PrimaryEmptyClip)return finish(FrameCode::EmptyClip);
     return finish(FrameCode::AttackCompleted);
 }
 } // namespace sin_port::magnum_owned
