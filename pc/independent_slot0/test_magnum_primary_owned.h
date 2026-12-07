@@ -1,5 +1,5 @@
 #pragma once
-#include "native_magnum_owned_state.h"
+#include "native_magnum_frame_admission.h"
 #include <cassert>
 namespace sin_port::magnum_primary_owned_tests {
 namespace m=sin_port::magnum_owned;
@@ -106,6 +106,57 @@ inline void run(const p::PrimaryApi* primary,const a::CombatAmmoApi* ammo,const 
         assert(!f.run_secondary()&&f.state.clip==3);}
     {auto f=make();f.nest=true;assert(f.run()&&f.nested_refused&&f.result.attack.code==p::PrimaryCompleted&&f.fires==1);}
     {auto f=make();f.state.primary_ammo_type=-1;assert(!f.run()&&!f.state.failed&&!f.fires);}
+    // Decoded primary requests share the existing character frame cursor.
+    using Code=m::FrameCode;
+    const auto observe=[](const Fixture& f){
+        m::FrameObservation frame{};
+        frame.owner=f.state.owner;frame.selected_weapon=f.state.weapon;
+        frame.event_id=1;frame.now=f.now;frame.simulating=true;
+        frame.owner_ready=true;frame.primary_requested=true;frame.timing_arg=77;
+        return frame;
+    };
+    const auto frame_run=[](Fixture& f,m::FrameCursor& c,const m::FrameObservation& frame,m::PrimaryFrameResult& out){
+        f.now=frame.now;
+        return m::admit_primary_frame(f.state,f.inventory,c,frame,f.primary,f.ammo,&f.host,&f,out);
+    };
+    {auto f=make();m::FrameCursor c{f.state.owner};m::PrimaryFrameResult out{};auto frame=observe(f);
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&out.attempted&&f.state.primary_clip==5&&c.last_attempted==1&&!c.busy);
+        frame.event_id=2;frame.now=10.3f;
+        assert(frame_run(f,c,frame,out)==Code::Cooldown&&!out.attempted&&c.last_attempted==1&&f.fires==1);
+        frame.now=10.375f;
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted&&f.state.primary_clip==4&&c.last_attempted==2);
+        assert(frame_run(f,c,frame,out)==Code::Duplicate&&!out.attempted&&f.fires==2);}
+    {auto f=make();m::FrameCursor c{f.state.owner};m::PrimaryFrameResult out{};auto frame=observe(f);
+        frame.primary_requested=false;assert(frame_run(f,c,frame,out)==Code::NoRequest);
+        frame.primary_requested=true;frame.reloading=true;assert(frame_run(f,c,frame,out)==Code::Reloading);
+        frame.reloading=false;frame.holstered=true;assert(frame_run(f,c,frame,out)==Code::Holstered);
+        frame.holstered=false;frame.owner_ready=false;assert(frame_run(f,c,frame,out)==Code::OwnerBlocked);
+        frame.owner_ready=true;frame.transition_pending=true;assert(frame_run(f,c,frame,out)==Code::Paused);
+        frame.transition_pending=false;++frame.selected_weapon.generation;
+        assert(frame_run(f,c,frame,out)==Code::NotSelected&&!c.last_attempted&&!f.fires);}
+    {auto f=make();m::FrameCursor c{f.state.owner};m::PrimaryFrameResult out{};auto frame=observe(f);
+        f.state.primary_clip=0;
+        assert(frame_run(f,c,frame,out)==Code::EmptyClip&&f.empty==1&&!f.fires);
+        assert(frame_run(f,c,frame,out)==Code::Duplicate&&f.empty==1);}
+    {auto f=make();m::FrameCursor c{f.state.owner};m::PrimaryFrameResult out{};auto frame=observe(f);
+        f.fail=true;assert(frame_run(f,c,frame,out)==Code::Uncertain&&out.attempted&&f.state.failed&&f.inventory.failed);
+        frame.event_id=2;frame.now=20.f;
+        assert(frame_run(f,c,frame,out)==Code::Unavailable&&!out.attempted&&f.fires==1);}
+    {auto f=make();m::FrameCursor c{f.state.owner};m::PrimaryFrameResult out{};auto frame=observe(f);
+        assert(frame_run(f,c,frame,out)==Code::AttackCompleted);
+        const a::MagnumSecondaryHost secondary_host{a::magnum_secondary_version,sizeof(a::MagnumSecondaryHost),
+            &Fixture::secondary_query,&Fixture::secondary_effect,&Fixture::secondary_fire};
+        m::FrameResult second{};frame.secondary_requested=true;frame.primary_requested=false;
+        assert(m::admit_frame(f.state,f.inventory,c,frame,f.secondary,f.ammo,&secondary_host,&f,second)==Code::Duplicate&&f.state.clip==3);
+        frame.event_id=2;frame.now=12.f;
+        assert(m::admit_frame(f.state,f.inventory,c,frame,f.secondary,f.ammo,&secondary_host,&f,second)==Code::AttackCompleted&&f.state.clip==2);
+        frame.event_id=3;frame.primary_requested=true;frame.secondary_requested=false;frame.now=12.99f;
+        assert(frame_run(f,c,frame,out)==Code::Cooldown&&c.last_attempted==2&&f.fires==1);}
+    {auto f=make();m::FrameCursor c{f.state.owner};m::PrimaryFrameResult out{};auto frame=observe(f);
+        out.attempted=true;out.attack.attack.code=p::PrimaryCompleted;c.busy=true;
+        assert(frame_run(f,c,frame,out)==Code::Unavailable&&out.attempted&&out.attack.attack.code==p::PrimaryCompleted&&c.busy);
+        m::FrameResult second{};second.attempted=true;
+        assert(m::admit_frame(f.state,f.inventory,c,frame,nullptr,nullptr,nullptr,nullptr,second)==Code::Unavailable&&second.attempted);}
     assert(map->end_level(epoch)&&campaign->end_campaign());
 }
 }
