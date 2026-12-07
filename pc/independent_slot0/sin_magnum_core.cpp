@@ -262,4 +262,106 @@ int magnum_secondary(Runtime runtime,WeaponAccess weapon,abi::MapEntityRef ref,c
     return finish(abi::MagSecondaryCompleted);
 }
 
+// Original shared CBaseCombatWeapon::PrimaryAttack, inherited by Magnum
+// slot226. See SHA-authenticated 2026-12-07 report. Callback order differs
+// from stock SDK 2013 (one event before catch-up loop, helper before fire).
+int magnum_primary(Runtime runtime,WeaponAccess weapon,abi::MapEntityRef ref,
+    const PrimaryObservation* input,const PrimaryHost* host,void* context,PrimaryReport* out) noexcept {
+    if(!out)return 0;
+    PrimaryReport report{};
+    const auto finish=[&](PrimaryCode code) noexcept {
+        report.code=code;report.needs_resync=weapon.uncertain&&*weapon.uncertain?1u:0u;
+        *out=report;return 1;
+    };
+    if(runtime.output_active||!weapon.identity||!weapon.uncertain||weapon.resync||*weapon.uncertain||
+       !input||input->owner_present>1||!host||host->version!=primary_version||
+       host->size!=sizeof(*host)||!host->query||!host->effect||!host->fire)
+        return finish(PrimaryRejected);
+    const auto in=*input;const auto cb=*host;
+    if(in.owner_present&&(!valid_launch_ref(in.owner,ref.epoch)||in.owner.index==ref.index))
+        return finish(PrimaryRejected);
+    OutputScope scope(runtime.output_active);
+    const auto query=[&](PrimaryQuery op,std::uint32_t arg=0u){
+        abi::MagnumSecondaryValue v{};++report.queries_attempted;
+        AmmoWindow window(runtime.ammo_access,in.owner,op==PrimaryReserveCount?abi::AmmoGetCount:0xffffffffu);
+        if(!cb.query(context,ref,in.owner,op,arg,&v))throw 1;
+        ++report.queries_delivered;return v;
+    };
+    const auto integer=[&](PrimaryQuery op,std::uint32_t arg=0u){return query(op,arg).integer;};
+    const auto boolean=[&](PrimaryQuery op){
+        const auto v=integer(op);if(v!=0&&v!=1)throw 1;return v!=0;
+    };
+    const auto real=[&](PrimaryQuery op){
+        const float v=query(op).real;if(!std::isfinite(v))throw 1;return v;
+    };
+    const auto vector=[&](PrimaryQuery op,std::uint32_t arg=0u){
+        const auto v=query(op,arg).vector;if(!finite_vector(v))throw 1;return v;
+    };
+    const auto effect=[&](PrimaryEffect op,std::int32_t word=0,float value=0.f,std::int32_t extra=0){
+        const abi::MagnumSecondaryValue v{word,value,{}};++report.effects_attempted;
+        AmmoWindow window(runtime.ammo_access,in.owner,op==PrimaryDebitReserve?abi::AmmoRemove:0xffffffffu);
+        if(!cb.effect(context,ref,in.owner,op,&v,extra))throw 1;
+        ++report.effects_delivered;
+    };
+    try {
+        if(boolean(PrimaryUsesClip)&&integer(PrimaryReadClip)==0){
+            effect(PrimaryEmpty);return finish(PrimaryEmptyClip);
+        }
+        if(!in.owner_present||!boolean(PrimaryOwnerCapable))return finish(PrimaryNoPlayer);
+        effect(PrimaryEvent,1);effect(PrimaryOwnerFire);
+        effect(PrimaryActivity,integer(PrimarySelection));effect(PrimaryOwnerAnimation,5);
+        auto& rec=report.record;rec.weapon=ref;
+        rec.origin=vector(PrimaryOrigin);rec.direction=vector(PrimaryDirection,0x3db27eb6u);
+        const float interval=real(PrimaryInterval);
+        // Original permits zero rate (one due step). Negative rates and
+        // stalled f32 deadlines could loop forever; fail-stop port guard.
+        if(interval<0.f)throw 1;
+        float deadline=real(PrimaryDeadline);
+        while(deadline<=real(PrimaryClock)){
+            if(report.cadence_steps>=4096u)throw 1;
+            const double extended=static_cast<double>(deadline)+static_cast<double>(interval);
+            const float next=static_cast<float>(extended);
+            if(!std::isfinite(next))throw 1;
+            // Original compares in x87 before the f32 store.
+            if(extended!=static_cast<double>(deadline))effect(PrimaryWriteDeadline,0,next);
+            ++report.cadence_steps;++rec.shots;
+            if(interval==0.f)break;
+            if(next<=deadline)throw 1;
+            deadline=real(PrimaryDeadline);
+            if(deadline<next)throw 1;
+        }
+        if(boolean(PrimaryUsesClip)){
+            const auto clip=integer(PrimaryReadClip);
+            if(rec.shots>=clip)rec.shots=clip;
+            effect(PrimaryDebitClip,rec.shots);
+        }else{
+            auto type=integer(PrimaryAmmoType);
+            const auto count=integer(PrimaryReserveCount,static_cast<std::uint32_t>(type));
+            if(rec.shots>=count){
+                type=integer(PrimaryAmmoType);
+                rec.shots=integer(PrimaryReserveCount,static_cast<std::uint32_t>(type));
+            }
+            type=integer(PrimaryAmmoType);
+            effect(PrimaryDebitReserve,rec.shots,0.f,type);
+        }
+        rec.ammo_type=integer(PrimaryAmmoType);rec.distance=56755.83984375f;
+        rec.tracer_frequency=2;rec.force_scale=1.f;rec.spread=vector(PrimarySpread);
+        effect(PrimaryPreFireHelper,5);
+        {
+            MagnumImpactWindow window(runtime.impact_target,weapon.identity);
+            report.fire_attempted=1;
+            if(!cb.fire(context,in.owner,&rec))throw 1;
+            report.fire_delivered=1;if(*weapon.uncertain)throw 1;
+        }
+        // Original tests raw primary clip even for clipless weapons.
+        if(integer(PrimaryReadClip)==0){
+            const auto type=integer(PrimaryAmmoType);
+            if(integer(PrimaryReserveCount,static_cast<std::uint32_t>(type))<=0)
+                effect(PrimaryOutOfAmmo);
+        }
+        effect(PrimaryViewKick);
+    }catch(...){*weapon.uncertain=true;return finish(PrimaryUncertain);}
+    return finish(PrimaryCompleted);
+}
+
 } // namespace sin_port::magnum_core

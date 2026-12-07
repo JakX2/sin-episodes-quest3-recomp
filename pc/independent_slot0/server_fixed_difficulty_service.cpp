@@ -620,6 +620,7 @@ const abi::Api api{abi::abi_version,sizeof(abi::Api),abi::metric_count,
 #pragma comment(linker,"/EXPORT:SiN_GetRifleGrenadeApi=_SiN_GetRifleGrenadeApi")
 #pragma comment(linker,"/EXPORT:SiN_GetMagnumApi=_SiN_GetMagnumApi")
 #pragma comment(linker,"/EXPORT:SiN_GetMagnumSecondaryApi=_SiN_GetMagnumSecondaryApi")
+#pragma comment(linker,"/EXPORT:SiN_GetMagnumPrimaryApi=_SiN_GetMagnumPrimaryApi")
 #pragma comment(linker,"/EXPORT:SiN_GetCombatAmmoApi=_SiN_GetCombatAmmoApi")
 #pragma comment(linker,"/EXPORT:SiN_GetWeaponSnapshotApi=_SiN_GetWeaponSnapshotApi")
 #pragma comment(linker,"/EXPORT:SiN_GetInventorySnapshotApi=_SiN_GetInventorySnapshotApi")
@@ -1776,6 +1777,14 @@ int SIN_FIXED_CALL magnum_secondary(abi::MapEntityRef ref,const abi::MagnumSecon
     const magcore::WeaponAccess weapon{e,e?&e->magnum_uncertain:nullptr,e&&e->weapon_resync};
     return magcore::magnum_secondary(magnum_core_runtime(),weapon,ref,input,host,context,out);
 }
+int SIN_FIXED_CALL magnum_primary(abi::MapEntityRef ref,const magcore::PrimaryObservation* input,
+        const magcore::PrimaryHost* host,void* context,magcore::PrimaryReport* out) noexcept {
+    if(!out)return 0;
+    auto* e=find_magnum(ref);
+    const magcore::WeaponAccess weapon{e,e?&e->magnum_uncertain:nullptr,e&&e->weapon_resync};
+    return magcore::magnum_primary(magnum_core_runtime(),weapon,ref,input,host,context,out);
+}
+const magcore::PrimaryApi magnum_primary_api{magcore::primary_version,sizeof(magcore::PrimaryApi),&magnum_primary};
 const abi::MagnumSecondaryApi magnum_secondary_api{abi::magnum_secondary_version,
     sizeof(abi::MagnumSecondaryApi),&magnum_secondary};
 
@@ -1858,6 +1867,11 @@ SiN_GetWeaponSnapshotApi(std::uint32_t version,std::uint32_t bytes) noexcept {
 extern "C" SIN_FIXED_EXPORT const abi::CombatAmmoApi* SIN_FIXED_CALL
 SiN_GetCombatAmmoApi(std::uint32_t version,std::uint32_t bytes) noexcept {
     return version==abi::ammo_version&&bytes==sizeof(abi::CombatAmmoApi)?&ammo_api:nullptr;
+}
+
+extern "C" SIN_FIXED_EXPORT const magcore::PrimaryApi* SIN_FIXED_CALL
+SiN_GetMagnumPrimaryApi(std::uint32_t version,std::uint32_t bytes) noexcept {
+    return version==magcore::primary_version&&bytes==sizeof(magcore::PrimaryApi)?&magnum_primary_api:nullptr;
 }
 
 extern "C" SIN_FIXED_EXPORT const abi::MagnumSecondaryApi* SIN_FIXED_CALL

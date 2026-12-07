@@ -30,6 +30,14 @@ int SIN_FIXED_CALL magnum_secondary(abi::MapEntityRef ref,const abi::MagnumSecon
     auto* e=find_magnum(ref);
     return core::magnum_secondary(runtime(),{e,e?&e->magnum_uncertain:nullptr,e&&e->weapon_resync},ref,input,host,context,out);
 }
+int SIN_FIXED_CALL magnum_primary(abi::MapEntityRef ref,const core::PrimaryObservation* input,
+        const core::PrimaryHost* host,void* context,core::PrimaryReport* out) noexcept {
+    if(!out)return 0;
+    auto* e=find_magnum(ref);
+    const core::WeaponAccess weapon{e,e?&e->magnum_uncertain:nullptr,e&&e->weapon_resync};
+    return core::magnum_primary(runtime(),weapon,ref,input,host,context,out);
+}
+const core::PrimaryApi magnum_primary_api{core::primary_version,sizeof(core::PrimaryApi),&magnum_primary};
 const abi::CombatAmmoApi ammo_api{abi::ammo_version,sizeof(abi::CombatAmmoApi),&combat_ammo};
 const abi::MagnumSecondaryApi magnum_secondary_api{abi::magnum_secondary_version,sizeof(abi::MagnumSecondaryApi),&magnum_secondary};
 const abi::CombatDamageApi combat_api{abi::combat_version,sizeof(abi::CombatDamageApi),nullptr,nullptr,&core::common_health_stage};
@@ -50,3 +58,5 @@ extern "C" const abi::MapEntityApi* SiN_GetMapEntityApi(std::uint32_t v,std::uin
 extern "C" const abi::MagnumSecondaryApi* SiN_GetMagnumSecondaryApi(std::uint32_t v,std::uint32_t s) noexcept{return v==1&&s==sizeof(abi::MagnumSecondaryApi)?&magnum_secondary_api:nullptr;}
 extern "C" const abi::CombatAmmoApi* SiN_GetCombatAmmoApi(std::uint32_t v,std::uint32_t s) noexcept{return v==1&&s==sizeof(abi::CombatAmmoApi)?&ammo_api:nullptr;}
 extern "C" const abi::CombatDamageApi* SiN_GetCombatDamageApi(std::uint32_t v,std::uint32_t s) noexcept{return v==abi::combat_version&&s==sizeof(abi::CombatDamageApi)?&combat_api:nullptr;}
+
+extern "C" const core::PrimaryApi* SiN_GetMagnumPrimaryApi(std::uint32_t v,std::uint32_t s) noexcept{return v==core::primary_version&&s==sizeof(core::PrimaryApi)?&magnum_primary_api:nullptr;}

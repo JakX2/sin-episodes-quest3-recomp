@@ -2,6 +2,7 @@
 // Shared, independently authored gameplay rules. All objects/state are
 // caller-owned and pinned for synchronous game-thread callbacks.
 #include "server_fixed_difficulty_service.h"
+#include "sin_magnum_primary.h"
 
 namespace sin_port::magnum_core {
 namespace abi=sin_port::fixed_service;
@@ -22,6 +23,8 @@ struct WeaponAccess {
 int SIN_FIXED_CALL common_health_stage(const abi::CommonDamageInput*,abi::CommonDamageOutput*) noexcept;
 int combat_ammo(Runtime,bool active_level,abi::MapEntityRef,const abi::AmmoRequest*,
     const abi::AmmoHost*,void*,abi::AmmoReport*) noexcept;
+int magnum_primary(Runtime,WeaponAccess,abi::MapEntityRef,const PrimaryObservation*,
+    const PrimaryHost*,void*,PrimaryReport*) noexcept;
 int magnum_secondary(Runtime,WeaponAccess,abi::MapEntityRef,const abi::MagnumSecondaryObservation*,
     const abi::MagnumSecondaryHost*,void*,abi::MagnumSecondaryReport*) noexcept;
 }

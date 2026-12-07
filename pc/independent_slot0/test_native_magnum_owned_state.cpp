@@ -3,6 +3,7 @@
 #undef NDEBUG
 #endif
 #include "native_magnum_frame_admission.h"
+#include "test_magnum_primary.h"
 #include "test_magnum_resolved_hits.h"
 #include "test_magnum_finalized_damage.h"
 #include <cassert>
@@ -302,13 +303,18 @@ int main(int argc,char** argv){
     const auto get_attack=reinterpret_cast<a::GetMagnumSecondaryApi>(symbol(a::magnum_secondary_export_name));
     const auto get_ammo=reinterpret_cast<a::GetCombatAmmoApi>(symbol(a::ammo_export_name));
     const auto get_combat=reinterpret_cast<a::GetCombatDamageApi>(symbol(a::combat_export_name));
+    namespace primary=sin_port::magnum_core;
+    const auto get_primary=reinterpret_cast<primary::GetPrimaryApi>(symbol(primary::primary_export_name));
+    assert(get_primary);
     assert(get_campaign&&get_map&&get_attack&&get_ammo&&get_combat);
     cases(get_campaign(a::abi_version,sizeof(a::Api)),get_map(a::map_entity_version,sizeof(a::MapEntityApi)),
         get_attack(a::magnum_secondary_version,sizeof(a::MagnumSecondaryApi)),get_ammo(a::ammo_version,sizeof(a::CombatAmmoApi)),get_combat(a::combat_version,sizeof(a::CombatDamageApi)));
+    sin_port::magnum_primary_tests::run(get_primary(primary::primary_version,sizeof(primary::PrimaryApi)),
+        get_map(a::map_entity_version,sizeof(a::MapEntityApi)),get_campaign(a::abi_version,sizeof(a::Api)));
 #if defined(_WIN32)
     FreeLibrary(dll);
 #else
     dlclose(dll);
 #endif
-    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 24 finalized-damage cases passed");
+    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 24 finalized-damage and 12 primary-fire cases passed");
 }
