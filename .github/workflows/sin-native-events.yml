@@ -1,0 +1,33 @@
+name: Native game event reference
+on:
+  push:
+    branches: [research/full-dll-decompilation-20261207]
+    paths:
+      - research/full_dll/native_events/**
+      - .github/workflows/sin-native-events.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  events:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            compiler: g++
+          - os: ubuntu-24.04
+            compiler: clang++
+          - os: ubuntu-24.04-arm
+            compiler: g++
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: research/full_dll/native_events
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run event semantic tests
+        run: |
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -fsanitize=undefined test_event_reference.cpp -o event_tests
+          ./event_tests
