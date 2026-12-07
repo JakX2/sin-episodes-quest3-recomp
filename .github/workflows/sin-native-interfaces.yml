@@ -1,0 +1,34 @@
+name: Native interface registry reference
+on:
+  push:
+    branches: [research/full-dll-decompilation-20261207]
+    paths:
+      - research/full_dll/native_interfaces/**
+      - research/full_dll/native_rng/**
+      - .github/workflows/sin-native-interfaces.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            compiler: g++
+          - os: ubuntu-24.04
+            compiler: clang++
+          - os: ubuntu-24.04-arm
+            compiler: g++
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: research/full_dll/native_interfaces
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and execute registry scenarios
+        run: |
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_registry.cpp -o registry_tests
+          ./registry_tests
