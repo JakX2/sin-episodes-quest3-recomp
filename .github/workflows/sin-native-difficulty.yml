@@ -31,3 +31,5 @@ jobs:
         run: |
           ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_difficulty_reference.cpp -o difficulty_tests
           ./difficulty_tests
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_weighted_selection.cpp -o weighted_tests
+          ./weighted_tests
