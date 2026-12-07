@@ -1,0 +1,137 @@
+name: SiN headless Ghidra export
+on:
+  push:
+    branches: [research/full-dll-decompilation-20261207]
+    paths:
+      - '.github/workflows/sin-full-ghidra.yml'
+      - 'research/full_dll/ExportAllSinFunctions.java'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned Ghidra
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_11.4.3_build/ghidra_11.4.3_PUBLIC_20251203.zip -o "$RUNNER_TEMP/ghidra.zip"
+          echo "b22a8baebb14339f19903c54363ba7e01781930cc43ab430539aabce0d58547a  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_HOME=$RUNNER_TEMP/ghidra/ghidra_11.4.3_PUBLIC" >> "$GITHUB_ENV"
+      - name: Build original synthetic x86 PE fixture and export
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-i686
+          mkdir -p "$RUNNER_TEMP/projects" "$RUNNER_TEMP/output"
+          cat > "$RUNNER_TEMP/fixture.c" <<'EOF'
+          __declspec(dllexport) __attribute__((noinline)) int add(int x,int y) { return x+y; }
+          __declspec(dllexport) int twice(int x) { return add(x,x); }
+          EOF
+          i686-w64-mingw32-gcc -shared -O2 -o "$RUNNER_TEMP/fixture.dll" "$RUNNER_TEMP/fixture.c"
+          "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/projects" Smoke -import "$RUNNER_TEMP/fixture.dll" -scriptPath "$GITHUB_WORKSPACE/research/full_dll" -postScript ExportAllSinFunctions.java "$RUNNER_TEMP/output" -deleteProject
+          python3 - <<'PY'
+          import csv, os, pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'output'/'fixture.dll'
+          rows=list(csv.DictReader((p/'functions.tsv').open(),delimiter='\t'))
+          assert rows and any(r['status']=='ok' for r in rows), 'No successful decompilation'
+          assert (p/'all_functions.c').stat().st_size>0
+          totals=dict(line.split('=') for line in (p/'completed.txt').read_text().splitlines())
+          assert int(totals['ok'])+int(totals['failed'])==len(rows)
+          assert any(r['name'].split('::')[-1].lstrip('_')=='add' and r['status']=='ok' for r in rows), 'Exported add missing'
+          print('Verified synthetic PE function export:',totals)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-ghidra-smoke
+          path: ${{ runner.temp }}/output
+          if-no-files-found: error
+          retention-days: 7
+
+  full:
+    # Private repositories only. No raw game output on public repositories.
+    if: github.event_name == 'workflow_dispatch' && github.event.repository.private == true
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        dll: [server, client]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned Ghidra
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_11.4.3_build/ghidra_11.4.3_PUBLIC_20251203.zip -o "$RUNNER_TEMP/ghidra.zip"
+          echo "b22a8baebb14339f19903c54363ba7e01781930cc43ab430539aabce0d58547a  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_HOME=$RUNNER_TEMP/ghidra/ghidra_11.4.3_PUBLIC" >> "$GITHUB_ENV"
+      - name: Retrieve and authenticate input
+        shell: bash
+        env:
+          DLL: ${{ matrix.dll }}
+          SERVER_URL: ${{ secrets.SIN_SERVER_DOWNLOAD_URL }}
+          CLIENT_URL: ${{ secrets.SIN_CLIENT_DOWNLOAD_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/inputs"
+          case "$DLL" in
+            server) url="$SERVER_URL"; expected=568a0086fde607345adf31d7cfb2a5bf4e4efe9a86f416faa97076ddf9d97650 ;;
+            client) url="$CLIENT_URL"; expected=6535f13e3c5d8f0205b5d198a3124d3b99971404de30c3fdacaf0f8728e1841d ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$url" != https://* ]]; then echo "Missing HTTPS download secret"; exit 1; fi
+          # Never echo the URL; suppress curl diagnostics that might expose it.
+          if ! curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 --silent "$url" -o "$RUNNER_TEMP/inputs/$DLL.dll"; then
+            echo "Input download failed"; exit 1
+          fi
+          echo "$expected  $RUNNER_TEMP/inputs/$DLL.dll" | sha256sum -c -
+      - name: Analyze and decompile discovered functions
+        shell: bash
+        env:
+          DLL: ${{ matrix.dll }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/projects" "$RUNNER_TEMP/output"
+          "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/projects" Full -import "$RUNNER_TEMP/inputs/$DLL.dll" -scriptPath "$GITHUB_WORKSPACE/research/full_dll" -postScript ExportAllSinFunctions.java "$RUNNER_TEMP/output" -deleteProject
+          python3 - <<'PY'
+          import csv, os, pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'output'/(os.environ['DLL']+'.dll')
+          with (p/'functions.tsv').open() as f:
+              rows=list(csv.DictReader(f,delimiter='\t'))
+          totals=dict(line.split('=') for line in (p/'completed.txt').read_text().splitlines())
+          assert rows and int(totals['ok'])>0
+          assert int(totals['ok'])==sum(r['status']=='ok' for r in rows)
+          assert int(totals['failed'])==sum(r['status']=='failed' for r in rows)
+          assert int(totals['ok'])+int(totals['failed'])==len(rows)
+          assert len({r['address'] for r in rows})==len(rows)
+          assert (p/'all_functions.c').stat().st_size>0
+          print('Verified export ledger:',totals)
+          PY
+      - name: Upload private decompilation output (partial if interrupted)
+        if: always() && github.event.repository.private == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: sin-${{ matrix.dll }}-decompilation
+          path: ${{ runner.temp }}/output
+          if-no-files-found: warn
+          retention-days: 7
