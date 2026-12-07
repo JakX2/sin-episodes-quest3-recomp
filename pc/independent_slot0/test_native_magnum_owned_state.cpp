@@ -4,6 +4,7 @@
 #endif
 #include "native_magnum_frame_admission.h"
 #include "test_magnum_primary.h"
+#include "test_magnum_primary_owned.h"
 #include "test_magnum_resolved_hits.h"
 #include "test_magnum_finalized_damage.h"
 #include <cassert>
@@ -311,10 +312,13 @@ int main(int argc,char** argv){
         get_attack(a::magnum_secondary_version,sizeof(a::MagnumSecondaryApi)),get_ammo(a::ammo_version,sizeof(a::CombatAmmoApi)),get_combat(a::combat_version,sizeof(a::CombatDamageApi)));
     sin_port::magnum_primary_tests::run(get_primary(primary::primary_version,sizeof(primary::PrimaryApi)),
         get_map(a::map_entity_version,sizeof(a::MapEntityApi)),get_campaign(a::abi_version,sizeof(a::Api)));
+    sin_port::magnum_primary_owned_tests::run(get_primary(primary::primary_version,sizeof(primary::PrimaryApi)),
+        get_ammo(a::ammo_version,sizeof(a::CombatAmmoApi)),get_attack(a::magnum_secondary_version,sizeof(a::MagnumSecondaryApi)),
+        get_map(a::map_entity_version,sizeof(a::MapEntityApi)),get_campaign(a::abi_version,sizeof(a::Api)));
 #if defined(_WIN32)
     FreeLibrary(dll);
 #else
     dlclose(dll);
 #endif
-    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 24 finalized-damage and 12 primary-fire cases passed");
+    std::puts("20 owned Magnum, 12 frame-admission, 14 resolved-hit and 24 finalized-damage and 12 primary-fire and 6 shared primary/secondary ownership cases passed");
 }
