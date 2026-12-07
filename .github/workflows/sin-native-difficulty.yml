@@ -33,3 +33,5 @@ jobs:
           ./difficulty_tests
           ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_weighted_selection.cpp -o weighted_tests
           ./weighted_tests
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_adjustment_reference.cpp -o adjustment_tests
+          ./adjustment_tests
