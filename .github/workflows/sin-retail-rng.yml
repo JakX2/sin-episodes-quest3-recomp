@@ -1,0 +1,35 @@
+name: Retail RNG native reference
+on:
+  push:
+    branches: [research/full-dll-decompilation-20261207]
+    paths:
+      - research/full_dll/native_rng/**
+      - .github/workflows/sin-retail-rng.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rng:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            compiler: g++
+          - os: ubuntu-24.04
+            compiler: clang++
+          - os: ubuntu-24.04-arm
+            compiler: g++
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: research/full_dll/native_rng
+    steps:
+      - uses: actions/checkout@v4
+      - name: Independent arithmetic checks
+        run: python3 reference_model.py
+      - name: Compile and run native reference
+        run: |
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Werror -O2 -ffp-contract=off -fsanitize=undefined test_retail_rng.cpp -o retail_rng_tests
+          ./retail_rng_tests
