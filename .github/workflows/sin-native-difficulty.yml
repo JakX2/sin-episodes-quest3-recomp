@@ -1,0 +1,33 @@
+name: Native dynamic difficulty reference
+on:
+  push:
+    branches: [research/full-dll-decompilation-20261207]
+    paths:
+      - research/full_dll/native_difficulty/**
+      - .github/workflows/sin-native-difficulty.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  difficulty:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            compiler: g++
+          - os: ubuntu-24.04
+            compiler: clang++
+          - os: ubuntu-24.04-arm
+            compiler: g++
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: research/full_dll/native_difficulty
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run difficulty semantic tests
+        run: |
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_difficulty_reference.cpp -o difficulty_tests
+          ./difficulty_tests
