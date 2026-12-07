@@ -22,20 +22,20 @@ inline float firing_delay(const Variables& v,float base) {
     return static_cast<float>(static_cast<long double>(base)+v[11].current);
 }
 
-// The original ordered nonzero check rejects both +/-0 and unordered
-// values before calling RandomFloat. It compares abs(threshold) >= draw.
+// The x87 parity check rejects equality only (+/-0). Unordered input
+// still consumes a draw, then fails the ordered abs(threshold) >= draw.
 template<class Draw>
 bool chance(float threshold, Draw& draw) {
-    if (threshold==0.f || std::isnan(threshold)) return false;
+    if (threshold==0.f) return false;
     return draw(0.f,1.f)<=std::fabs(threshold);
 }
 
-// Original forced counter is tested for ordered nonzero, not positive.
+// Original forced counter rejects equality only, not negative or NaN.
 // Consume one via original wide-bounds mutation even if it reports no
 // significant change. No ordinary probability draw on this path.
 template<class Draw>
 bool health_kit(Variables& v, Draw& draw) {
-    if (v[3].current!=0.f && !std::isnan(v[3].current)) {
+    if (v[3].current!=0.f) {
         apply_delta(v[3],-1.f,true);
         return true;
     }
