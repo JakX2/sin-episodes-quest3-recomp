@@ -35,3 +35,5 @@ jobs:
           ./weighted_tests
           ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_adjustment_reference.cpp -o adjustment_tests
           ./adjustment_tests
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_rules_consumers.cpp -o consumer_tests
+          ./consumer_tests
