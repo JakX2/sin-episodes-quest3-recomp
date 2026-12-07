@@ -37,3 +37,5 @@ jobs:
           ./adjustment_tests
           ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_rules_consumers.cpp -o consumer_tests
           ./consumer_tests
+          ${{ matrix.compiler }} -std=c++17 -Wall -Wextra -Wpedantic -Werror -O2 -ffp-contract=off -fsanitize=undefined test_npc_variation.cpp -o npc_variation_tests
+          ./npc_variation_tests
